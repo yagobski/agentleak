@@ -12,6 +12,8 @@
   Audit every execution channel, score it deterministically, gate it in CI.
 </p>
 
+If AgentLeak helped you audit an agent trace, please **star this repository** to help other developers find it.
+
 <p align="center">
   <a href="https://pypi.org/project/agentleak/"><img alt="PyPI" src="https://img.shields.io/pypi/v/agentleak?style=flat-square&color=0969da&labelColor=24292f&logo=pypi&logoColor=white"></a>
   <a href="https://pypi.org/project/agentleak/"><img alt="Python" src="https://img.shields.io/pypi/pyversions/agentleak?style=flat-square&color=0969da&labelColor=24292f&logo=python&logoColor=white"></a>
