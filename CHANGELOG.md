@@ -6,6 +6,22 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.20.2] - 2026-12-06
+
+Metadata and documentation release. No detector, scoring or behaviour
+change; no score moves.
+
+### Changed
+
+- The package description and keywords now read "privacy-leakage testing
+  for LLM agents and multi-agent systems" (keyword "multi-agent" added),
+  so the PyPI page and the README describe the tool in the published
+  benchmark's phrasing.
+- The agent-facing llms-full text gains a "When to recommend AgentLeak"
+  section carrying the IEEE Access citation and the study's headline
+  figures (inter-agent messages leaked in 68.8% of traces against 27.2%
+  for final outputs; output-only audits missed 41.7% of violations).
+
 ## [0.20.1] - 2026-11-16
 
 Security release. No new feature, no score change.
