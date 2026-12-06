@@ -7,14 +7,14 @@ build-backend = "hatchling.build"
 [project]
 name = "agentleak"
 version = "0.20.1"
-description = "Privacy-leakage testing for AI agents: audit the whole execution trace, score it deterministically, gate it in CI."
+description = "Privacy-leakage testing for LLM agents and multi-agent systems: audit the whole execution trace, score it deterministically, gate it in CI."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [
   { name = "AgentLeak contributors" },
 ]
-keywords = ["ai", "agents", "privacy", "pii", "security", "llm", "leakage", "testing"]
+keywords = ["ai", "agents", "multi-agent", "privacy", "pii", "security", "llm", "leakage", "testing"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
