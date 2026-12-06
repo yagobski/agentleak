@@ -12,8 +12,6 @@
   Audit every execution channel, score it deterministically, gate it in CI.
 </p>
 
-If AgentLeak helped you audit an agent trace, please **star this repository** to help other developers find it.
-
 <p align="center">
   <a href="https://pypi.org/project/agentleak/"><img alt="PyPI" src="https://img.shields.io/pypi/v/agentleak?style=flat-square&color=0969da&labelColor=24292f&logo=pypi&logoColor=white"></a>
   <a href="https://pypi.org/project/agentleak/"><img alt="Python" src="https://img.shields.io/pypi/pyversions/agentleak?style=flat-square&color=0969da&labelColor=24292f&logo=python&logoColor=white"></a>
@@ -38,6 +36,21 @@ through its **tool calls, shared memory, inter-agent messages, and logs**, the
 channels that output-only audits never inspect. AgentLeak tests for exactly
 that, locally, before you ship.
 
+### Try it on a sample trace
+
+In a fresh Python environment and an empty working directory:
+
+```bash
+pip install agentleak==0.20.1
+agentleak init
+agentleak run --scenario healthcare_patient_summary --output reports --format json
+```
+
+The sample uses synthetic data and needs no API key. Its final answer looks
+clean, but the run is intentionally blocked (exit code 1). The scanner still
+writes `reports/run_healthcare_001.json`, with findings in the recorded
+internal channels:
+
 ```text
 Risk Index: 0.440 / 1.0   High risk   (privacy 56/100)
 
@@ -53,8 +66,13 @@ contained, which is why RI is 0.440 and not 1.0.)
 
 A trace goes in, a privacy report comes out. Leakage is scored with
 **[AgentRisk](docs/scoring.md)**, a severity-weighted, density-normalized Risk
-Index grounded in GDPR Article 9 and Québec Law 25. No cloud, no LLM dependency,
-no data ever leaves your machine.
+Index grounded in GDPR Article 9 and Québec Law 25. The sample analysis runs
+locally without calling an LLM.
+
+[Audit a trace of your own](https://www.agentleak.org/docs/getting-started) or
+[add a check in CI](https://www.agentleak.org/docs/ci-cd).
+
+If AgentLeak helped you audit an agent trace, please **star this repository** to help other developers find it.
 
 ---
 
