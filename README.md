@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <b>Privacy-leakage testing for AI agents.</b><br>
+  <b>Privacy-leakage testing for LLM agents and multi-agent systems.</b><br>
   Audit every execution channel, score it deterministically, gate it in CI.
 </p>
 
