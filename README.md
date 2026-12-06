@@ -47,7 +47,9 @@ agentleak run --scenario healthcare_patient_summary --output reports --format js
 ```
 
 The sample uses synthetic data and needs no API key. Its final answer looks
-clean; the report flags disclosures in the recorded internal channels:
+clean, but the run is intentionally blocked (exit code 1). The scanner still
+writes `reports/run_healthcare_001.json`, with findings in the recorded
+internal channels:
 
 ```text
 Risk Index: 0.440 / 1.0   High risk   (privacy 56/100)
