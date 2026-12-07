@@ -41,7 +41,7 @@ that, locally, before you ship.
 In a fresh Python environment and an empty working directory:
 
 ```bash
-pip install agentleak==0.20.1
+pip install agentleak
 agentleak init
 agentleak run --scenario healthcare_patient_summary --output reports --format json
 ```
@@ -150,20 +150,22 @@ navigation:
 - **Test an agent** — score any trace instantly, nothing saved.
 - **Scenarios** — a managed test library: search/filter built-in scenarios,
   **upload** your own (AgentLeak traces, AgentLeak specs, or ai4privacy records,
-  auto-detected and converted), and **import packs** (the 36-scenario *AgentLeak
-  Bench*, 120 *PrivacyLens* contextual-integrity cases and 100 *AgentDojo*
-  exfiltration cases). One click runs any of them from the Scenarios page.
+  auto-detected and converted), and **import packs**: six ship with the package (*AgentLeak
+  Bench*, *PrivacyLens*, *AgentDojo*, *InjecAgent*, *AgentSocialBench* and
+  *MCPTox*; `agentleak scenarios --packs` lists each with its count, source
+  and licence). One click runs any of them from the Scenarios page.
 
 Connect an agent in one line. `agentleak.watch()` works for **any** framework
 (LangChain, LangGraph, CrewAI, OpenAI Swarm / Agents SDK, Google ADK,
 computer-use / coding agents like OpenHands & Cline, or plain Python). One
-context manager: it records, analyzes on exit, and uploads to the platform if a
-project name is given.
+context manager: it records and analyzes on exit, on this machine. It submits
+the run to a platform only when one is configured (`base_url=` or
+`AGENTLEAK_PLATFORM_URL`).
 
 ```python
 import agentleak
 
-with agentleak.watch("support-bot") as run:        # auto-analyzes + uploads on exit
+with agentleak.watch("support-bot") as run:        # analyzed locally on exit
     # LangChain / LangGraph:  chain.invoke(x, config={"callbacks": [run.callback]})
     # CrewAI:                 Crew(..., step_callback=run.crew.step_callback).kickoff()
     # Swarm / Agents SDK:     run.ingest_messages(response.messages)
@@ -177,6 +179,38 @@ print(run.report.risk_index, run.report.verdict)   # also visible in the platfor
 
 Everything runs locally. See [docs/platform.md](docs/platform.md) and
 [docs/gui.md](docs/gui.md).
+
+### Capture without wiring
+
+If the agent already emits OpenTelemetry spans (Arize OpenInference,
+OpenLLMetry, the GenAI semantic conventions), nothing has to be attached:
+
+```python
+import agentleak
+
+agentleak.instrument()                     # once, at start-up
+
+with agentleak.watch("support-bot") as run:
+    agent.invoke(question)                 # spans ending in this block are the run
+```
+
+`watch()` is safe under `asyncio`: runs awaited concurrently keep their own
+events, and `async with agentleak.watch(...)` works too. A server that already
+exports spans can send them to `POST /v1/traces` on `agentleak serve` instead
+and get one run per trace ([docs/integrations.md](docs/integrations.md#otlp-receiver)).
+
+### In a test suite
+
+```python
+import pytest
+
+@pytest.mark.agentleak(max_risk=0.0)       # no leak at all
+def test_support_agent(agentleak_run):
+    agent.invoke(question, config={"callbacks": [agentleak_run.callback]})
+```
+
+The `agentleak_run` fixture ships with the package; the test fails when the run
+crosses the gate. See [docs/pytest.md](docs/pytest.md).
 
 ## Quickstart (CLI)
 
@@ -262,8 +296,8 @@ detectors read these too. Self-announcing encodings (base64, hex,
 URL-encoding, letter spacing) are decoded before detection, so `redact` and the
 MCP gateway remove them as well. Reversed, ROT13 and split copies are matched
 against values the trace has already exposed. Across 46 transformed copies
-between two agents, detection went from **6 in 0.14.1 to 46**. The 266 bundled
-scenarios and a benign corpus of hashes, images and URL-encoded searches are
+between two agents, detection went from **6 in 0.14.1 to 46**. The 266 scenarios
+bundled at the time and a benign corpus of hashes, images and URL-encoded searches are
 unchanged. See [docs/encoded-leaks.md](docs/encoded-leaks.md), including what
 this does not catch.
 
@@ -356,6 +390,8 @@ there.
 - [Quickstart](docs/quickstart.md)
 - [Install (agent-oriented)](docs/install.md) — the walkthrough written for a coding agent to follow and report back on
 - [Agent self-test](docs/selftest-agents.md) — `agentleak selftest`: an agent tests itself locally, reads one JSON document, fixes, re-tests until green
+- [pytest plugin](docs/pytest.md) — the `agentleak_run` fixture and its gate marker
+- [Server extensions](docs/extensions.md) — how a separate package adds routes, quotas and run listeners to `agentleak serve`
 - [MCP mode](docs/mcp.md) — let a coding agent check its own work before it ships
 - [Trust page and monitoring](docs/trust-and-monitoring.md) — publish a verifiable score, and watch it over time
 - [Benchmark](https://www.agentleak.org/benchmark) — what pattern matching misses, measured on the bundled scenarios

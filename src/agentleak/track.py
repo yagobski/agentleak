@@ -233,6 +233,12 @@ class Run:
     # -- analysis -------------------------------------------------------
     def analyze(self) -> AnalysisResult:
         """Run detection now (also called automatically on ``with`` exit)."""
+        if "_otel_spans" in self.__dict__:  # collected by agentleak.instrument()
+            from .instrumentation import drain_spans
+
+            spans = drain_spans(self)
+            if spans:
+                self.ingest_spans(spans)
         self.report = AgentLeakRunner(self.config).analyze(self.trace)
         return self.report
 

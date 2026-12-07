@@ -6,6 +6,41 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Concurrent runs under `asyncio` shared their events.** The open capture
+  was held in a thread-local, and two agents awaited on one event loop share a
+  thread: `record()` and `@monitor` wrote into whichever run was opened last.
+  In the reproduction, the leaking run scored Pass (RI 0.000) and the clean
+  one Fail (RI 1.000). The capture is now a context variable: per task, and
+  inherited by tasks started inside the run.
+- **`@monitor` on an `async def` recorded the coroutine object**, not what the
+  call returned, so a leak in the result was never analysed. It now awaits and
+  records the value; a plain function that returns an awaitable is handled the
+  same way.
+- **Every run was named `run`.** `watch()` and `capture()` now give each run
+  its own id (`run_` and twelve hex digits) when none is passed.
+
+### Added
+
+- **`agentleak.instrument()`**: collect the OpenTelemetry spans an agent
+  already emits into the open run, with no callback to attach.
+- **OTLP receiver**: `POST /v1/traces` on `agentleak serve` (JSON, or protobuf
+  with the new `otlp` extra), one stored run per completed trace.
+- **pytest plugin**: the `agentleak_run` fixture, `@pytest.mark.agentleak`
+  and `--agentleak-max-risk`, `--agentleak-max-level`, `--agentleak-report`.
+- **Server extensions** (`agentleak.web.extensions`): a separate package can
+  add routes, set an account's monthly quota, react to a stored run or supply
+  the store. Loaded extensions are listed in `/api/meta`; a plain install
+  lists none.
+- `async with agentleak.watch(...)`; `py.typed`; CI on Python 3.13 and 3.14.
+
+### Changed
+
+- The classifier is now "Development Status :: 4 - Beta".
+- The quota message reads "Monthly quota reached" (an extension may set a
+  quota other than the free tier's).
+
 Found by using the platform as a customer would: six realistic traces with
 planted data, an attack campaign against a model that leaks and one that does
 not, and every page of the GUI. Measured on the 491 bundled scenarios with

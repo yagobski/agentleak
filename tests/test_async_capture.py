@@ -59,7 +59,7 @@ def test_task_started_inside_a_run_records_into_it():
         return run
 
     run = asyncio.run(main())
-    assert [str(e.channel) for e in run.trace.events] == ["tool_call", "final_output"]
+    assert [e.channel_value for e in run.trace.events] == ["tool_call", "final_output"]
 
 
 def test_async_with_is_supported():

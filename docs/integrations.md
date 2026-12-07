@@ -387,3 +387,55 @@ agent did.
   AgentLeak trace output. (promptfoo keeps its `test_case` root span open while
   grading, so only the `target` span may lack its parent.) Late or never-created
   spans cannot be detected, and `not-python` would invert an incomplete result.
+
+
+## Capture without wiring: `agentleak.instrument()`
+
+If the agent already produces OpenTelemetry spans, AgentLeak can read them
+instead of asking for a callback:
+
+```python
+import agentleak
+
+agentleak.instrument()            # once, at start-up
+
+with agentleak.watch("support-bot") as run:
+    agent.invoke(question)
+```
+
+`instrument()` registers one span processor on the tracer provider (the global
+one, or the one you pass). A span that ends while a run is open in the current
+context is handed to that run and read with the same OpenInference / GenAI
+converter as `run.ingest_spans(...)`. Spans that end outside a run are ignored,
+nothing is exported, and an exporter you already have keeps working.
+
+It needs `opentelemetry-sdk` and an instrumentor for your framework. By
+default `instrument()` also switches on the OpenInference and GenAI
+instrumentors that are installed; `instrument(auto=False)` registers the
+processor only.
+
+## OTLP receiver
+
+`agentleak serve` accepts OTLP/HTTP spans at `POST /v1/traces` and stores one
+run per trace in the project the key belongs to:
+
+```bash
+export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:8000/v1/traces
+export OTEL_EXPORTER_OTLP_TRACES_HEADERS=x-agentleak-key=ak_...
+```
+
+- **Formats.** OTLP/JSON is read with the standard library. Protobuf, which
+  most SDK exporters send, needs `pip install 'agentleak[otlp]'` on the server.
+  `Content-Encoding: gzip` is accepted.
+- **One run per trace.** Exporters send spans in batches as they end. Spans
+  are held in memory per project and trace id, and analysed when the root span
+  arrives, or after `AGENTLEAK_OTLP_IDLE_SECONDS` (default 30) without a new
+  span when the root lives in another service.
+- **Bounds.** At most 5,000 spans per trace and 50,000 held at once; what does
+  not fit is refused and counted in the response (`partialSuccess`).
+- **Limits.** Held spans are in memory only and are lost if the server stops
+  before the trace completes. Spans that carry nothing an agent emitted (HTTP,
+  database) store no run.
+- **Score before masking.** If your tracing pipeline redacts span attributes,
+  point this exporter at AgentLeak before that step: a masked value cannot be
+  found.
