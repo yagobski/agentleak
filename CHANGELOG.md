@@ -6,6 +6,25 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-07
+
+### Added
+
+- **Terms at sign-up, from extensions.** An extension's `meta()` can list
+  `terms` (`{"label", "href"}`, same-origin paths). When any does, the
+  sign-up page shows a required box, and `POST /api/auth/register` and
+  `POST /api/agent/onboard` refuse an account without `"accept_terms": true`
+  (400). Sign-in buttons offered by extensions start only once the box is
+  ticked and pass `accept_terms=1` on.
+- **`Extension.on_user_created(user, context)`**: called after an account is
+  created, with how (`register` or `agent_onboard`) and whether the terms
+  were accepted. A failing listener is logged and never blocks the sign-up.
+- **Password reset and landing links from extensions.** `meta()` can name a
+  `password_reset` link (shown on the sign-in page) and an `after_sign_up`
+  path the browser opens once a new account exists. Same-origin only.
+
+Nothing changes for a server without extensions. See `docs/extensions.md`.
+
 ## [0.21.1] - 2026-12-06
 
 ### Added
