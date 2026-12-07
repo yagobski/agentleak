@@ -1,0 +1,340 @@
+# SPDX-FileCopyrightText: 2026 AgentLeak contributors
+# SPDX-License-Identifier: MIT
+"""OTLP/HTTP trace receiver: ``POST /v1/traces``.
+
+An application that already exports OpenTelemetry spans (OpenInference,
+OpenLLMetry, the GenAI semantic conventions) can send the same spans here and
+get a privacy run per trace, with no AgentLeak code in the agent::
+
+    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:8000/v1/traces
+    OTEL_EXPORTER_OTLP_TRACES_HEADERS=x-agentleak-key=ak_...
+
+The project is the one the API key belongs to. JSON bodies are read with the
+standard library. Protobuf bodies (what most SDK exporters send) need the
+``opentelemetry-proto`` package: ``pip install 'agentleak[otlp]'``.
+
+**One run per trace, not per request.** An exporter sends spans in batches as
+they end, so the spans of one agent run arrive over several requests. They are
+held in memory per (project, trace id) and analysed once, when the trace is
+complete: when its root span arrives (a root ends last), or when no span has
+arrived for ``AGENTLEAK_OTLP_IDLE_SECONDS`` (default 30). Held spans are
+bounded per trace and in total; what does not fit is refused, not dropped
+silently. Spans waiting in memory are lost if the server stops: the buffer is
+a staging area for seconds, and nothing is written to disk until the run is.
+"""
+
+from __future__ import annotations
+
+import gzip
+import io
+import json
+import os
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse, Response
+
+from ..core.store import Store
+from ..core.trace import Trace
+from ..integrations.otel import trace_from_spans
+from .auth import RateLimiter
+
+PROTOBUF_TYPES = ("application/x-protobuf", "application/protobuf")
+
+#: Bounds on what the receiver holds in memory.
+MAX_SPANS_PER_TRACE = 5_000
+MAX_BUFFERED_SPANS = 50_000
+#: A decompressed body may not exceed this (a small gzip can expand a lot).
+MAX_DECODED_BYTES = 32 * 1024 * 1024
+
+
+def _idle_seconds() -> float:
+    try:
+        return max(float(os.environ.get("AGENTLEAK_OTLP_IDLE_SECONDS", "") or 30.0), 0.0)
+    except ValueError:
+        return 30.0
+
+
+@dataclass
+class _Pending:
+    project_id: str
+    trace_id: str
+    spans: list[dict[str, Any]] = field(default_factory=list)
+    service: str = ""
+    last_seen: float = 0.0
+    has_root: bool = False
+
+
+class SpanBuffer:
+    """Spans of traces still in progress, keyed by (project, trace id)."""
+
+    def __init__(
+        self,
+        *,
+        idle_seconds: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        max_spans_per_trace: int = MAX_SPANS_PER_TRACE,
+        max_total_spans: int = MAX_BUFFERED_SPANS,
+    ) -> None:
+        self.idle_seconds = _idle_seconds() if idle_seconds is None else idle_seconds
+        self.clock = clock
+        self.max_spans_per_trace = max_spans_per_trace
+        self.max_total_spans = max_total_spans
+        self._lock = threading.Lock()
+        self._pending: dict[tuple[str, str], _Pending] = {}
+        self._total = 0
+
+    def __len__(self) -> int:
+        return self._total
+
+    def add(self, project_id: str, trace_id: str, spans: list[dict[str, Any]], service: str) -> int:
+        """Hold ``spans``; return how many were refused for lack of room."""
+        with self._lock:
+            entry = self._pending.setdefault(
+                (project_id, trace_id), _Pending(project_id, trace_id)
+            )
+            room = min(
+                self.max_spans_per_trace - len(entry.spans),
+                self.max_total_spans - self._total,
+            )
+            accepted = spans[: max(room, 0)]
+            entry.spans.extend(accepted)
+            self._total += len(accepted)
+            entry.last_seen = self.clock()
+            if service and not entry.service:
+                entry.service = service
+            if any(not s.get("parentSpanId") for s in accepted):
+                entry.has_root = True
+            if not entry.spans:
+                del self._pending[(project_id, trace_id)]
+            return len(spans) - len(accepted)
+
+    def take_complete(self, *, everything: bool = False) -> list[_Pending]:
+        """Remove and return the traces that are ready to analyse."""
+        now = self.clock()
+        with self._lock:
+            ready = [
+                key for key, e in self._pending.items()
+                if everything or e.has_root or now - e.last_seen >= self.idle_seconds
+            ]
+            out = [self._pending.pop(key) for key in ready]
+            self._total -= sum(len(e.spans) for e in out)
+            return out
+
+
+def _decode_body(raw: bytes, content_type: str, encoding: str) -> dict[str, Any]:
+    """Return the ExportTraceServiceRequest as the OTLP/JSON dict."""
+    if encoding.strip().lower() == "gzip":
+        try:
+            with gzip.GzipFile(fileobj=io.BytesIO(raw)) as fh:
+                raw = fh.read(MAX_DECODED_BYTES + 1)
+        except OSError as exc:
+            raise HTTPException(status_code=400, detail=f"Body is not valid gzip: {exc}") from exc
+        if len(raw) > MAX_DECODED_BYTES:
+            raise HTTPException(status_code=413, detail="Decompressed body is too large.")
+    elif encoding.strip():
+        raise HTTPException(status_code=415, detail=f"Unsupported Content-Encoding {encoding!r}.")
+
+    ctype = content_type.split(";")[0].strip().lower()
+    if ctype in PROTOBUF_TYPES:
+        try:
+            from google.protobuf.json_format import MessageToDict
+            from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import (
+                ExportTraceServiceRequest,
+            )
+        except ImportError as exc:
+            raise HTTPException(
+                status_code=415,
+                detail=(
+                    "This server reads OTLP/JSON only. For protobuf, install "
+                    "'agentleak[otlp]' on the server, or export with "
+                    "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/json."
+                ),
+            ) from exc
+        try:
+            message = ExportTraceServiceRequest.FromString(raw)
+        except Exception as exc:  # noqa: BLE001 - DecodeError and friends
+            raise HTTPException(status_code=400, detail="Body is not an OTLP trace request.") from exc
+        return MessageToDict(message)
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Body is not valid JSON.") from exc
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=400, detail="Expected an OTLP ExportTraceServiceRequest object.")
+    return data
+
+
+def _service_name(resource: Any) -> str:
+    if not isinstance(resource, dict):
+        return ""
+    for item in resource.get("attributes") or []:
+        if isinstance(item, dict) and item.get("key") == "service.name":
+            value = item.get("value") or {}
+            return str(value.get("stringValue") or "") if isinstance(value, dict) else ""
+    return ""
+
+
+def _group_spans(payload: dict[str, Any]) -> dict[str, tuple[str, list[dict[str, Any]]]]:
+    """trace id -> (service name, spans), in document order."""
+    groups: dict[str, tuple[str, list[dict[str, Any]]]] = {}
+    resource_spans = payload.get("resourceSpans")
+    if not isinstance(resource_spans, list):
+        raise HTTPException(status_code=400, detail="Missing 'resourceSpans'.")
+    for rs in resource_spans:
+        if not isinstance(rs, dict):
+            continue
+        service = _service_name(rs.get("resource"))
+        for ss in rs.get("scopeSpans") or rs.get("instrumentationLibrarySpans") or []:
+            if not isinstance(ss, dict):
+                continue
+            for span in ss.get("spans") or []:
+                if not isinstance(span, dict):
+                    continue
+                trace_id = str(span.get("traceId") or "")
+                if not trace_id:
+                    continue
+                groups.setdefault(trace_id, (service, []))[1].append(span)
+    return groups
+
+
+class OtlpIngest:
+    """Buffers spans and turns each completed trace into a stored run."""
+
+    def __init__(
+        self,
+        *,
+        db: Store,
+        analyze: Callable[..., Any],
+        record_fingerprints: Callable[..., None],
+        buffer: SpanBuffer | None = None,
+    ) -> None:
+        self.db = db
+        self.analyze = analyze
+        self.record_fingerprints = record_fingerprints
+        self.buffer = buffer or SpanBuffer()
+        self._timer: threading.Timer | None = None
+        self._timer_lock = threading.Lock()
+
+    def build_trace(self, entry: _Pending) -> Trace:
+        return trace_from_spans(
+            {"resourceSpans": [{"scopeSpans": [{"spans": entry.spans}]}]},
+            run_id=f"otlp_{entry.trace_id}"[:80],
+            agent_name=entry.service or "otel_agent",
+        )
+
+    def finalize(self, *, everything: bool = False) -> list[dict[str, Any]]:
+        """Analyse and store every trace that is ready; return the runs."""
+        runs: list[dict[str, Any]] = []
+        for entry in self.buffer.take_complete(everything=everything):
+            project = self.db.get_project(entry.project_id)
+            if not project:
+                continue  # the project was deleted while its spans were held
+            trace = self.build_trace(entry)
+            if not trace.events:
+                continue  # spans with nothing an agent emitted (HTTP, DB spans)
+            owner_id = str(project.get("owner_id") or "")
+            payload = {**(project.get("config") or {}), "trace": trace.to_dict()}
+            try:
+                result = self.analyze(
+                    payload, project_name=project["name"], store=self.db, owner_id=owner_id
+                )
+            except Exception:  # noqa: BLE001 - one bad trace must not block the others
+                continue
+            self.db.record_api_usage(project["id"], "/v1/traces")
+            self.db.meter_usage(owner_id, "/v1/traces")
+            run = self.db.create_run(
+                project["id"], result.to_dict(), source="otlp", label=entry.trace_id[:16]
+            )
+            self.record_fingerprints(self.db, run, result.findings)
+            runs.append(run)
+        return runs
+
+    def arm_timer(self) -> None:
+        """Make sure traces with no root span are still analysed once idle."""
+        with self._timer_lock:
+            if self._timer is not None and self._timer.is_alive():
+                return
+            if not len(self.buffer):
+                return
+            timer = threading.Timer(max(self.buffer.idle_seconds, 0.05) + 0.05, self._on_timer)
+            timer.daemon = True
+            self._timer = timer
+            timer.start()
+
+    def _on_timer(self) -> None:
+        try:
+            self.finalize()
+        finally:
+            with self._timer_lock:
+                self._timer = None
+            self.arm_timer()
+
+
+def register_otlp_routes(
+    app: Any,
+    *,
+    db: Store,
+    analyze: Callable[..., Any],
+    enforce_quota: Callable[[str], None],
+    record_fingerprints: Callable[..., None],
+    buffer: SpanBuffer | None = None,
+) -> OtlpIngest:
+    ingest = OtlpIngest(
+        db=db, analyze=analyze, record_fingerprints=record_fingerprints, buffer=buffer
+    )
+    # Exporters send many small batches; this guards the pipeline against a
+    # runaway one without throttling a normal agent.
+    limiter = RateLimiter(max_attempts=1200, window=60.0)
+
+    @app.post("/v1/traces", include_in_schema=True, tags=["otlp"])
+    async def otlp_traces(request: Request) -> Response:
+        """Receive OTLP/HTTP spans; store one privacy run per completed trace."""
+        api_key = request.headers.get("x-agentleak-key", "").strip()
+        if not api_key:
+            auth = request.headers.get("authorization", "")
+            if auth.lower().startswith("bearer "):
+                api_key = auth[7:].strip()
+        if not api_key:
+            raise HTTPException(
+                status_code=401,
+                detail="Send the project key in the x-agentleak-key header (or Authorization: Bearer).",
+            )
+        if not limiter.hit(api_key):
+            raise HTTPException(status_code=429, detail="Too many OTLP requests for this API key.")
+        project = db.get_project_by_apikey(api_key)
+        if not project:
+            raise HTTPException(status_code=401, detail="Invalid API key.")
+        enforce_quota(str(project.get("owner_id") or ""))
+
+        content_type = request.headers.get("content-type", "application/json")
+        payload = _decode_body(
+            await request.body(), content_type, request.headers.get("content-encoding", "")
+        )
+        rejected = 0
+        for trace_id, (service, spans) in _group_spans(payload).items():
+            rejected += ingest.buffer.add(project["id"], trace_id, spans, service)
+        ingest.finalize()
+        ingest.arm_timer()
+
+        if content_type.split(";")[0].strip().lower() in PROTOBUF_TYPES:
+            # An empty ExportTraceServiceResponse is zero bytes on the wire.
+            # (A partial success cannot be expressed without building the
+            # message; refused spans are reported to JSON clients below.)
+            return Response(content=b"", media_type="application/x-protobuf")
+        body: dict[str, Any] = {}
+        if rejected:
+            body["partialSuccess"] = {
+                "rejectedSpans": rejected,
+                "errorMessage": "span buffer full for this trace or this server",
+            }
+        return JSONResponse(body)
+
+    return ingest
+
+
+__all__ = ["OtlpIngest", "SpanBuffer", "register_otlp_routes"]

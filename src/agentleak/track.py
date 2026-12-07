@@ -54,6 +54,7 @@ from .core.config import Config
 from .core.report import AnalysisResult
 from .core.runner import AgentLeakRunner
 from .core.trace import Channel, Content, Trace
+
 # Shared active-capture state: record() and @monitor work inside watch().
 from .sdk import _ACTIVE, _activate, _deactivate, new_run_id
 

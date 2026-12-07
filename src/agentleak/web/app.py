@@ -2627,6 +2627,14 @@ def create_app(  # noqa: ANN201
     # as a run id.
     register_triage_routes(app, db=db, require_user=require_user, owned_project=_owned_project)
 
+    # -- OTLP/HTTP receiver (web/otlp_api.py): one run per completed trace.
+    from .otlp_api import register_otlp_routes
+
+    app.state.otlp = register_otlp_routes(
+        app, db=db, analyze=_analyze, enforce_quota=_enforce_quota,
+        record_fingerprints=record_fingerprints,
+    )
+
     # -- runs ----------------------------------------------------------
     @app.get("/api/projects/{pid}/runs")
     def list_runs(pid: str, user: dict[str, Any] = Depends(require_user)) -> list[dict[str, Any]]:

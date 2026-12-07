@@ -16,14 +16,16 @@ authors = [
 ]
 keywords = ["ai", "agents", "multi-agent", "privacy", "pii", "security", "llm", "leakage", "testing"]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
   "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3 :: Only",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Framework :: Pytest",
   "Topic :: Security",
+  "Typing :: Typed",
   "Topic :: Software Development :: Testing",
 ]
 dependencies = [
@@ -52,6 +54,11 @@ presidio = [
   "presidio-analyzer>=2.2",
   "spacy>=3.7",
 ]
+otlp = [
+  # Protobuf bodies on the OTLP receiver (POST /v1/traces). OTLP/JSON needs
+  # nothing; most SDK exporters send protobuf.
+  "opentelemetry-proto>=1.20",
+]
 sign = [
   # Ed25519 signatures on the gateway evidence log (agentleak proxy
   # --sign-key, agentleak evidence --public-key).
@@ -68,6 +75,7 @@ full = [
   "spacy>=3.7",
   "mcp>=2.0,<3",  # mcp.server.MCPServer appeared in the 2.x SDK
   "cryptography>=42",
+  "opentelemetry-proto>=1.20",
 ]
 dev = [
   "cryptography>=42",
@@ -78,6 +86,7 @@ dev = [
   "httpx>=0.27",
   "fastapi>=0.110",
   "uvicorn>=0.27",
+  "opentelemetry-proto>=1.20",
 ]
 
 [project.urls]
@@ -90,6 +99,11 @@ Changelog = "https://github.com/yagobski/agentleak/blob/main/CHANGELOG.md"
 
 [project.scripts]
 agentleak = "agentleak.cli:main"
+
+[project.entry-points.pytest11]
+# A top-level module that imports AgentLeak only when a test asks for the
+# fixture: pytest loads every installed plugin at start-up.
+agentleak = "pytest_agentleak"
 
 [tool.hatch.build]
 # Never ship the frontend toolchain or its deps.
@@ -105,9 +119,11 @@ artifacts = [
   "src/agentleak/scenarios/packs/*.json",
   "src/agentleak/scenarios/packs/NOTICE.md",
   "src/agentleak/web/static/**/*",
+  "src/agentleak/py.typed",
 ]
 
 [tool.hatch.build.targets.wheel.force-include]
+"src/pytest_agentleak.py" = "pytest_agentleak.py"
 "LICENSES/MIT.txt" = "agentleak/licenses/MIT.txt"
 "LICENSES/CC-BY-4.0.txt" = "agentleak/licenses/CC-BY-4.0.txt"
 ".reuse/dep5" = "agentleak/licenses/REUSE_DEP5"
