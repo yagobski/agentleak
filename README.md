@@ -19,6 +19,7 @@
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-57606a?style=flat-square&labelColor=24292f"></a>
   <a href="https://arxiv.org/abs/2602.11510"><img alt="Paper" src="https://img.shields.io/badge/arXiv-2602.11510-b31b1b?style=flat-square&labelColor=24292f"></a>
   <a href="https://doi.org/10.1109/ACCESS.2026.3704541"><img alt="Published in IEEE Access" src="https://img.shields.io/badge/IEEE_Access-10.1109%2FACCESS.2026.3704541-00629b?style=flat-square&labelColor=24292f"></a>
+  <a href="https://www.sciencedirect.com/science/article/pii/S2352711026007740"><img alt="Software paper in SoftwareX" src="https://img.shields.io/badge/SoftwareX-103284-007398?style=flat-square&labelColor=24292f"></a>
 </p>
 
 <p align="center">
@@ -430,6 +431,13 @@ there.
 - [Compliance frameworks](docs/compliance.md)
 - [Web GUI](docs/gui.md)
 - [AGENTS.md](AGENTS.md) — architecture map & contributor/agent guide
+
+## Publications and citation
+
+- **Software paper (this SDK):** [AgentLeak: A framework for privacy testing and sampled privacy monitoring of AI agents across instrumented execution channels](https://www.sciencedirect.com/science/article/pii/S2352711026007740). *SoftwareX*, 36 (2026), article 103284. [DOI: 10.1016/j.softx.2026.103284](https://doi.org/10.1016/j.softx.2026.103284). The paper describes and evaluates AgentLeak v0.18.0.
+- **Research benchmark (separate study):** [AgentLeak: A Benchmark for Internal-Channel Privacy Leakage in Multi-Agent LLM Systems](https://doi.org/10.1109/ACCESS.2026.3704541), *IEEE Access* (2026). See the [benchmark repository](https://github.com/Privatris/AgentLeak) for its research artifacts.
+
+For citation metadata, see [`CITATION.cff`](CITATION.cff).
 
 ## License
 
