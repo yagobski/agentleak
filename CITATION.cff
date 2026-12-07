@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 title: "AgentLeak: privacy-leakage testing for agentic AI systems"
 message: >-
-  If you use this software in your research, please cite both the software
-  itself and the benchmark paper it implements.
+  If you use the SDK, please cite the SoftwareX paper. If you use the research
+  benchmark, please cite the IEEE Access paper listed under references.
 type: software
 authors:
   - given-names: Faouzi
@@ -33,14 +33,29 @@ license: MIT
 version: 0.22.0
 preferred-citation:
   type: article
-  title: "AgentLeak: A Benchmark for Internal-Channel Privacy Leakage in Multi-Agent LLM Systems"
+  title: "AgentLeak: A framework for privacy testing and sampled privacy monitoring of AI agents across instrumented execution channels"
   authors:
     - given-names: Faouzi
       family-names: El Yagoubi
-    - given-names: Godwin
-      family-names: Badu-Marfo
-      orcid: "https://orcid.org/0000-0003-0097-0827"
+    - given-names: José Alejandro
+      family-names: Quintero
     - given-names: Ranwa
       family-names: Al Mallah
-  doi: "10.1109/ACCESS.2026.3704541"
+  journal: SoftwareX
+  volume: 36
   year: 2026
+  doi: "10.1016/j.softx.2026.103284"
+  url: "https://www.sciencedirect.com/science/article/pii/S2352711026007740"
+references:
+  - type: article
+    title: "AgentLeak: A Benchmark for Internal-Channel Privacy Leakage in Multi-Agent LLM Systems"
+    authors:
+      - given-names: Faouzi
+        family-names: El Yagoubi
+      - given-names: Godwin
+        family-names: Badu-Marfo
+        orcid: "https://orcid.org/0000-0003-0097-0827"
+      - given-names: Ranwa
+        family-names: Al Mallah
+    doi: "10.1109/ACCESS.2026.3704541"
+    year: 2026
