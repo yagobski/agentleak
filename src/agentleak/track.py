@@ -54,7 +54,8 @@ from .core.config import Config
 from .core.report import AnalysisResult
 from .core.runner import AgentLeakRunner
 from .core.trace import Channel, Content, Trace
-from .sdk import _local  # shared active-capture state (record()/@monitor work inside watch())
+# Shared active-capture state: record() and @monitor work inside watch().
+from .sdk import _ACTIVE, _activate, _deactivate, new_run_id
 
 #: Where the platform lives when one is configured but no URL was given.
 DEFAULT_PLATFORM_URL = "http://127.0.0.1:8000"
@@ -97,7 +98,7 @@ class Run:
     def __init__(
         self,
         *,
-        run_id: str = "run",
+        run_id: str | None = None,
         agent_name: str = "agent",
         subject: str = "",
         config: Config | None = None,
@@ -106,7 +107,7 @@ class Run:
         submit: bool | None = None,
         print_summary: bool = True,
     ) -> None:
-        self.trace = Trace(run_id=run_id, agent_name=agent_name, subject=subject)
+        self.trace = Trace(run_id=run_id or new_run_id(), agent_name=agent_name, subject=subject)
         self.config = config
         self.project = project
         env_url = os.environ.get("AGENTLEAK_PLATFORM_URL", "").strip()
@@ -130,7 +131,7 @@ class Run:
         # discarded because of this, but the failure is surfaced here instead
         # of being swallowed silently.
         self.submit_error: str | None = None
-        self._token: Any = None
+        self._state: Any = None
         self._callback: Any = None
         self._crew: Any = None
 
@@ -237,12 +238,18 @@ class Run:
     # -- context manager ------------------------------------------------
     def __enter__(self) -> Run:
         # Register as the active capture so module-level record()/@monitor work.
-        self._token = getattr(_local, "active", None)
-        _local.active = self
+        self._state = _activate(self)
         return self
 
+    async def __aenter__(self) -> Run:
+        return self.__enter__()
+
+    async def __aexit__(self, *exc: object) -> None:
+        self.__exit__(*exc)
+
     def __exit__(self, *exc: object) -> None:
-        _local.active = self._token
+        _deactivate(self._state)
+        self._state = None
         if exc and exc[0] is not None:
             return  # don't mask the user's exception with analysis
         self.analyze()
@@ -305,7 +312,7 @@ class Run:
 def watch(
     project: str | None = None,
     *,
-    run_id: str = "run",
+    run_id: str | None = None,
     agent_name: str = "agent",
     subject: str = "",
     config: Config | str | None = None,
@@ -319,7 +326,8 @@ def watch(
         project: Platform project name, used when submitting. Naming a
             project does not by itself send anything: analysis is always
             local unless a platform is configured (see ``base_url``).
-        run_id: Identifier for this run.
+        run_id: Identifier for this run. Left out, each run gets its own
+            (``run_`` and twelve hex digits), so two runs never share one.
         agent_name: Name recorded on the trace.
         subject: Whose data this run is about — a tenant, customer or patient
             id. Naming it enables cross-session checking, which catches a
@@ -353,7 +361,7 @@ def watch(
 
 def active_run() -> Run | None:
     """The currently-open :class:`Run`, if any (used by ``record``/``monitor``)."""
-    obj = getattr(_local, "active", None)
+    obj = _ACTIVE.get()
     return obj if isinstance(obj, Run) else None
 
 
