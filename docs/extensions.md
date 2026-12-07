@@ -15,12 +15,32 @@ contains none.
 | `on_run_recorded(run)` | React to a stored run (an alert, a webhook). An exception here is logged and never loses the run |
 | `create_store()` | Supply the store, when `create_app` was not given one |
 | `meta()` | Add public facts to `GET /api/meta` |
+| `project_access(user, project)` | Let an account that does not own a project open it: `"read"` or `"write"`. `None` (the default) refuses |
+| `shared_project_owners(user_id)` | List whose projects an account sees beside its own, as `{owner_id: "read" or "write"}`, for the project list and the leaderboard |
 
 `meta()` can also return `sign_in`, a list of `{"label": ..., "href": ...}`.
 The app's sign-in page shows one button per entry, linking to `href`. Only a
 same-origin path (one that starts with a single `/`) is shown, so an extension
 can add a sign-in method (single sign-on, for example) whose routes it serves
 itself, and finish it with `ctx.session_response(user)`.
+
+### Shared projects
+
+A project has one owner. `project_access` lets an extension open it to other
+accounts, at one of two levels:
+
+- **read**: the project, its runs, triage, comparisons, code scans, agent card
+  and system map.
+- **write**: also run tests and scans, edit the project, its agents and card,
+  triage findings and delete runs.
+
+Deleting the project, publishing it, its connect snippet and its API key stay
+with the owner: no hook grants them. A collaborator never receives a stored
+credential: the project key is not returned to anyone, and an agent's stored
+key is kept only while its address (URL, base URL, endpoint, host, path,
+method, headers) is unchanged, so a collaborator cannot point an agent at
+another server and send the owner's key there. A refused or missing project
+answers 404 either way, and a hook that raises grants nothing.
 
 ```python
 from fastapi import Depends

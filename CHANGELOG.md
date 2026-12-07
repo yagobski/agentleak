@@ -23,6 +23,13 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ### Added
 
+- **Shared projects through extensions.** `project_access` and
+  `shared_project_owners` let an extension open a project to accounts other
+  than its owner, read-only or with write access. Shared projects appear in
+  the project list (with who shared them) and on the leaderboard; the app
+  hides the actions a level does not allow. Deleting, publishing and the
+  project key stay with the owner, and a collaborator who changes an agent's
+  address loses its stored key. See `docs/extensions.md`.
 - **Sign-in options from extensions.** An extension's `meta()` can list
   `sign_in` entries; the sign-in page shows one button each (same-origin
   paths only). See `docs/extensions.md`.

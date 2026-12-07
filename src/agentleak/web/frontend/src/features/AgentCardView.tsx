@@ -27,12 +27,12 @@ const CARD_TEMPLATE: AgentCardData = {
 }
 
 /** Agent identity (A2A agent card) and static code scans. */
-export function AgentCardView({ project, onChange }: { project: Project; onChange: () => void }) {
+export function AgentCardView({ project, onChange, readOnly = false }: { project: Project; onChange: () => void; readOnly?: boolean }) {
   return (
     <div className="space-y-4">
       {project.agent_card && <CardSummary card={project.agent_card} />}
-      <CardEditor project={project} onChange={onChange} />
-      <CodeScanPanel project={project} />
+      {!readOnly && <CardEditor project={project} onChange={onChange} />}
+      <CodeScanPanel project={project} readOnly={readOnly} />
     </div>
   )
 }
@@ -215,7 +215,7 @@ function CardEditor({ project, onChange }: { project: Project; onChange: () => v
 }
 
 // --------------------------------------------------------- code scans
-function CodeScanPanel({ project }: { project: Project }) {
+function CodeScanPanel({ project, readOnly = false }: { project: Project; readOnly?: boolean }) {
   const uid = useId()
   const [scans, setScans] = useState<CodeScanSummary[] | null>(null)
   const [detail, setDetail] = useState<CodeScanDetail | null>(null)
@@ -306,6 +306,7 @@ function CodeScanPanel({ project }: { project: Project }) {
       title="Static code scan"
       description="Scans the agent's source with the project's detectors plus code rules: hard-coded secrets, personal data in code, sensitive variables written to logs, high-entropy literals."
     >
+      {!readOnly && (
       <form onSubmit={runScan} className="flex flex-wrap items-end gap-2 border-b border-border px-4 py-3">
         <div className="min-w-[12rem] flex-1">
           <label htmlFor={`${uid}-repo`} className="text-[12px] text-muted-foreground">
@@ -323,6 +324,7 @@ function CodeScanPanel({ project }: { project: Project }) {
           {busy && <Loader2 className="animate-spin motion-reduce:animate-none" />} Scan code
         </Button>
       </form>
+      )}
 
       {scans === null ? (
         <p className="px-4 py-3 text-[13px] text-muted-foreground">Loading…</p>

@@ -371,6 +371,16 @@ export interface Project {
   run_count?: number
   avg_risk_index?: number | null
   last_run?: RunSummary | null
+  /** What the signed-in account may do here. Absent on older servers: treat as owner. */
+  access?: ProjectAccess
+  /** Owner's email when the project was shared with this account. */
+  shared_by?: string
+}
+
+export type ProjectAccess = "owner" | "write" | "read"
+
+export function projectAccess(p: Pick<Project, "access">): ProjectAccess {
+  return p.access ?? "owner"
 }
 
 export interface RunSummary {

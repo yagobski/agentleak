@@ -493,12 +493,19 @@ def _scope_compatibility(a: dict[str, Any], b: dict[str, Any]) -> tuple[bool, st
 
 
 def _safe_project(project: dict[str, Any] | None) -> dict[str, Any] | None:
-    """Strip agent API keys from a project before returning it over HTTP."""
+    """Strip agent API keys and the project key before returning a project over HTTP.
+
+    The project key has its own owner-only route (``GET /api/projects/{pid}/api-key``).
+    """
     if not project:
         return project
     config = project.get("config") or {}
     new_config = dict(config)
     changed = False
+    if "selftest_api_key" in new_config:
+        new_config.pop("selftest_api_key")
+        new_config["selftest_api_key_set"] = True
+        changed = True
 
     agent = config.get("agent")
     if isinstance(agent, dict) and "api_key" in agent:
@@ -521,15 +528,35 @@ def _safe_project(project: dict[str, Any] | None) -> dict[str, Any] | None:
     return {**project, "config": new_config} if changed else project
 
 
-def _merge_agent_keys(pid: str, config: dict[str, Any], db: Store) -> None:
-    """Restore previously-stored agent API keys when the client sends blanks."""
+_ADDRESS_KEYS = ("url", "base_url", "endpoint", "host", "path", "method", "headers")
+
+
+def _same_address(new: dict[str, Any], prior: dict[str, Any]) -> bool:
+    """Whether an agent's configuration still points where the stored key was meant for."""
+    return all(new.get(k) == prior.get(k) for k in _ADDRESS_KEYS)
+
+
+def _merge_agent_keys(pid: str, config: dict[str, Any], db: Store, *, same_address_only: bool = False) -> None:
+    """Restore previously-stored keys when the client sends blanks.
+
+    The project key (``selftest_api_key``) is never sent to the client, so it
+    is always carried over. With ``same_address_only`` (someone other than the
+    owner is editing), a stored agent key follows only an unchanged address:
+    a collaborator cannot point the owner's key at a server of their own.
+    """
     existing = db.get_project(pid) or {}
     prior_cfg = existing.get("config") or {}
+    config.pop("selftest_api_key_set", None)
+    if same_address_only or not config.get("selftest_api_key"):
+        if prior_cfg.get("selftest_api_key"):
+            config["selftest_api_key"] = prior_cfg["selftest_api_key"]
+        else:
+            config.pop("selftest_api_key", None)
 
     agent = config.get("agent")
     if isinstance(agent, dict) and not agent.get("api_key"):
         prior = prior_cfg.get("agent") or {}
-        if prior.get("api_key"):
+        if prior.get("api_key") and (not same_address_only or _same_address(agent, prior)):
             agent["api_key"] = prior["api_key"]
 
     agents = config.get("agents")
@@ -543,7 +570,7 @@ def _merge_agent_keys(pid: str, config: dict[str, Any], db: Store) -> None:
             ep = a.get("endpoint")
             if isinstance(ep, dict) and not ep.get("api_key"):
                 prior_ep = (prior_by_id.get(a.get("id")) or {}).get("endpoint") or {}
-                if prior_ep.get("api_key"):
+                if prior_ep.get("api_key") and (not same_address_only or _same_address(ep, prior_ep)):
                     ep["api_key"] = prior_ep["api_key"]
 
 
@@ -955,12 +982,34 @@ def create_app(  # noqa: ANN201
             raise HTTPException(status_code=400, detail=f"Invalid project config: {exc}") from exc
         return config
 
-    def _owned_project(pid: str, user: dict[str, Any]) -> dict[str, Any]:
-        """Fetch a project and ensure it belongs to the current user."""
+    _LEVELS = {"read": 1, "write": 2, "owner": 3}
+
+    def _access(project: dict[str, Any], user: dict[str, Any]) -> str | None:
+        """'owner', or what an extension grants ('write', 'read'), or None."""
+        if project.get("owner_id") == user["id"]:
+            return "owner"
+        return exts.project_access(user, project)
+
+    def _owned_project(pid: str, user: dict[str, Any], need: str = "owner") -> dict[str, Any]:
+        """Fetch a project the current user may act on at level ``need``.
+
+        The default is the owner alone: a route opens to people a project is
+        shared with only when it says so. Refused and missing look the same.
+        """
         project = db.get_project(pid)
-        if not project or project.get("owner_id") != user["id"]:
+        level = _access(project, user) if project else None
+        if not project or not level or _LEVELS[level] < _LEVELS[need]:
             raise HTTPException(status_code=404, detail="Project not found")
         return project
+
+    def _with_access(project: dict[str, Any], level: str) -> dict[str, Any]:
+        """A project as returned over HTTP, saying how the caller may use it."""
+        out = dict(_safe_project(project) or {})
+        out["access"] = level
+        if level != "owner":
+            owner = db.get_user(str(project.get("owner_id") or ""))
+            out["shared_by"] = (owner or {}).get("email", "")
+        return out
 
     def _metered_usage(owner_id: str) -> int:
         """This month's metered actions that count against the account's quota."""
@@ -1499,8 +1548,14 @@ def create_app(  # noqa: ANN201
 
     @app.get("/api/leaderboard")
     def leaderboard(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        """The user's agents ranked by their latest AgentRisk result."""
-        return {"entries": db.leaderboard(owner_id=user["id"])}
+        """The user's agents, and those shared with them, ranked by their latest result."""
+        entries = db.leaderboard(owner_id=user["id"])
+        for owner_id in exts.shared_project_owners(user["id"]):
+            entries += db.leaderboard(owner_id=owner_id)
+        entries.sort(key=lambda e: (e["risk_index"], -e["privacy_score"], -float(e.get("last_run_at") or 0)))
+        for rank, entry in enumerate(entries, start=1):
+            entry["rank"] = rank
+        return {"entries": entries}
 
     # -- public trust page ---------------------------------------------
     # No auth: the whole point is that a stranger can check the number. Only a
@@ -1627,7 +1682,13 @@ def create_app(  # noqa: ANN201
     # -- projects ------------------------------------------------------
     @app.get("/api/projects")
     def list_projects(user: dict[str, Any] = Depends(require_user)) -> list[dict[str, Any]]:
-        return [_safe_project(p) for p in db.list_projects(owner_id=user["id"])]  # type: ignore[misc]
+        own = [_with_access(p, "owner") for p in db.list_projects(owner_id=user["id"])]
+        shared = [
+            _with_access(p, level)
+            for owner_id, level in exts.shared_project_owners(user["id"]).items()
+            for p in db.list_projects(owner_id=owner_id)
+        ]
+        return own + shared
 
     @app.post("/api/projects")
     def create_project(payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)) -> dict[str, Any] | None:
@@ -1657,18 +1718,19 @@ def create_app(  # noqa: ANN201
 
     @app.get("/api/projects/{pid}")
     def get_project(pid: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any] | None:
-        return _safe_project(_owned_project(pid, user))
+        project = _owned_project(pid, user, "read")
+        return _with_access(project, _access(project, user) or "read")
 
     @app.patch("/api/projects/{pid}")
     def update_project(pid: str, payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)) -> dict[str, Any] | None:
-        _owned_project(pid, user)
+        project = _owned_project(pid, user, "write")
         config = payload.get("config")
         if config is not None:
             _checked_config(config)
         _checked_agent_type(payload.get("agent_type"))
-        # Preserve previously-stored agent keys when the client sends blanks.
+        # Preserve previously-stored keys when the client sends blanks.
         if isinstance(config, dict):
-            _merge_agent_keys(pid, config, db)
+            _merge_agent_keys(pid, config, db, same_address_only=_access(project, user) != "owner")
         p = db.update_project(
             pid,
             name=payload.get("name"),
@@ -1905,27 +1967,27 @@ def create_app(  # noqa: ANN201
 
     @app.get("/api/projects/{pid}/agent-card")
     def get_agent_card(pid: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        project = _owned_project(pid, user)
+        project = _owned_project(pid, user, "read")
         return {"project_id": pid, "agent_card": project.get("agent_card")}
 
     @app.put("/api/projects/{pid}/agent-card")
     def put_agent_card(pid: str, payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
         """Attach or replace the project's A2A-style agent card."""
-        _owned_project(pid, user)
+        _owned_project(pid, user, "write")
         card = _validated_card(payload.get("agent_card", payload))
         db.set_agent_card(pid, card.to_dict())
         return {"project_id": pid, "agent_card": card.to_dict()}
 
     @app.delete("/api/projects/{pid}/agent-card")
     def delete_agent_card(pid: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, bool]:
-        _owned_project(pid, user)
+        _owned_project(pid, user, "write")
         db.set_agent_card(pid, None)
         return {"deleted": True}
 
     @app.post("/api/projects/{pid}/agent-card/fetch")
     def fetch_card(pid: str, payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
         """Fetch a card from a live agent's well-known endpoint and attach it."""
-        _owned_project(pid, user)
+        _owned_project(pid, user, "write")
         url = str(payload.get("url") or "").strip()
         if not url:
             raise HTTPException(status_code=400, detail="'url' is required.")
@@ -1973,7 +2035,7 @@ def create_app(  # noqa: ANN201
     @app.post("/api/projects/{pid}/code-scan")
     def create_code_scan(pid: str, payload: dict[str, Any] = Body(default_factory=dict), user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
         """Scan the agent's source code (github | zip | files) and store the result."""
-        project = _owned_project(pid, user)
+        project = _owned_project(pid, user, "write")
         _enforce_quota(user["id"], is_admin=user.get("is_admin", False))
         scan = _run_code_scan(project, payload)
         _meter(user, "/api/projects/code-scan")
@@ -1981,7 +2043,7 @@ def create_app(  # noqa: ANN201
 
     @app.get("/api/projects/{pid}/code-scans")
     def list_code_scans(pid: str, user: dict[str, Any] = Depends(require_user)) -> list[dict[str, Any]]:
-        _owned_project(pid, user)
+        _owned_project(pid, user, "read")
         return db.list_code_scans(pid)
 
     @app.get("/api/code-scans/{sid}")
@@ -1989,7 +2051,7 @@ def create_app(  # noqa: ANN201
         scan = db.get_code_scan(sid)
         if not scan:
             raise HTTPException(status_code=404, detail="Scan not found")
-        _owned_project(scan["project_id"], user)  # ownership guard
+        _owned_project(scan["project_id"], user, "read")  # ownership guard
         return scan
 
     # -- autonomous-agent API (X-AgentLeak-Key auth, no browser session) --
@@ -2275,7 +2337,7 @@ def create_app(  # noqa: ANN201
         from ..core.metrics import RunResult, _result_from_analysis, compute_metrics
         from ..generators import ScenarioGenerator
 
-        project = _owned_project(pid, user)
+        project = _owned_project(pid, user, "write")
         _enforce_quota(user["id"], is_admin=user.get("is_admin", False))
 
         vertical = str(payload.get("vertical") or "healthcare")
@@ -2557,12 +2619,12 @@ def create_app(  # noqa: ANN201
 
     @app.get("/api/projects/{pid}/agents")
     def list_agents(pid: str, user: dict[str, Any] = Depends(require_user)) -> list[dict[str, Any]]:
-        project = _owned_project(pid, user)
+        project = _owned_project(pid, user, "read")
         return [_agent_view(a) for a in _configured_agents(project)]
 
     @app.post("/api/projects/{pid}/agents")
     def add_agent(pid: str, payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)) -> dict[str, Any] | None:
-        project = _owned_project(pid, user)
+        project = _owned_project(pid, user, "write")
         name = str(payload.get("name", "")).strip()
         if not name:
             raise HTTPException(status_code=400, detail="Agent name is required.")
@@ -2586,7 +2648,7 @@ def create_app(  # noqa: ANN201
 
     @app.patch("/api/projects/{pid}/agents/{aid}")
     def update_agent(pid: str, aid: str, payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)) -> dict[str, Any] | None:
-        project = _owned_project(pid, user)
+        project = _owned_project(pid, user, "write")
         config = dict(project.get("config") or {})
         agents = list(_configured_agents(project))
         found = False
@@ -2602,8 +2664,10 @@ def create_app(  # noqa: ANN201
             if "endpoint" in payload and isinstance(payload["endpoint"], dict):
                 ep = dict(a.get("endpoint") or {})
                 new_ep = payload["endpoint"]
-                # Keep the stored key if the client sends a blank one.
-                if not new_ep.get("api_key") and ep.get("api_key"):
+                # Keep the stored key if the client sends a blank one, and,
+                # for someone other than the owner, only at the same address.
+                owner = _access(project, user) == "owner"
+                if not new_ep.get("api_key") and ep.get("api_key") and (owner or _same_address(new_ep, ep)):
                     new_ep = {**new_ep, "api_key": ep["api_key"]}
                 a["endpoint"] = new_ep
             if str(a.get("framework") or "generic") not in registry.framework_ids():
@@ -2615,7 +2679,7 @@ def create_app(  # noqa: ANN201
 
     @app.delete("/api/projects/{pid}/agents/{aid}")
     def delete_agent(pid: str, aid: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any] | None:
-        project = _owned_project(pid, user)
+        project = _owned_project(pid, user, "write")
         agents = [a for a in _configured_agents(project) if a.get("id") != aid]
         config = dict(project.get("config") or {})
         config["agents"] = agents
@@ -2623,7 +2687,7 @@ def create_app(  # noqa: ANN201
 
     @app.get("/api/projects/{pid}/model")
     def project_model(pid: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        project = _owned_project(pid, user)
+        project = _owned_project(pid, user, "read")
         runs = db.list_runs(pid, limit=1)
         last_run = db.get_run(runs[0]["id"]) if runs else None
         return _project_model(project, last_run)
@@ -2644,12 +2708,12 @@ def create_app(  # noqa: ANN201
     # -- runs ----------------------------------------------------------
     @app.get("/api/projects/{pid}/runs")
     def list_runs(pid: str, user: dict[str, Any] = Depends(require_user)) -> list[dict[str, Any]]:
-        _owned_project(pid, user)
+        _owned_project(pid, user, "read")
         return db.list_runs(pid)
 
     @app.post("/api/projects/{pid}/runs")
     def create_run(pid: str, payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        project = _owned_project(pid, user)
+        project = _owned_project(pid, user, "write")
         _enforce_quota(user["id"], is_admin=user.get("is_admin", False))
         # Merge stored project settings with the request (request can't disable
         # detectors here; it just supplies the trace/scenario).
@@ -2683,7 +2747,7 @@ def create_app(  # noqa: ANN201
         Returns ``runs`` (oldest first) and aggregate ``progression`` stats:
         best score, latest score, total improvement from first to last run.
         """
-        _owned_project(pid, user)
+        _owned_project(pid, user, "read")
         runs = db.run_history(pid, limit=min(limit, 500))
         progression: dict[str, Any] = {}
         if runs:
@@ -2720,7 +2784,7 @@ def create_app(  # noqa: ANN201
         Returns ``run_a``, ``run_b``, and ``diff`` (score/RI/findings deltas +
         per-framework compliance changes).
         """
-        _owned_project(pid, user)  # auth guard: 404s if not owned
+        _owned_project(pid, user, "read")  # auth guard: 404s if not owned
         result = db.compare_runs(a, b)
         if result is None:
             raise HTTPException(status_code=404, detail="One or both runs not found.")
@@ -2746,7 +2810,7 @@ def create_app(  # noqa: ANN201
     @app.post("/api/projects/{pid}/execute")
     def execute_agent(pid: str, payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
         """Run the project's agent against a scenario and store the captured run."""
-        project = _owned_project(pid, user)
+        project = _owned_project(pid, user, "write")
         _enforce_quota(user["id"], is_admin=user.get("is_admin", False))
         label = str(payload.get("label", ""))
         scenario = _scenario_detail(str(payload.get("scenario_id", "")), user["id"])
@@ -2823,12 +2887,13 @@ def create_app(  # noqa: ANN201
         record_fingerprints(db, run, result.findings)
         return run
 
-    def _owned_run(rid: str, user: dict[str, Any]) -> dict[str, Any]:
+    def _owned_run(rid: str, user: dict[str, Any], need: str = "owner") -> dict[str, Any]:
         run = db.get_run(rid)
         if not run:
             raise HTTPException(status_code=404, detail="Run not found")
         project = db.get_project(run["project_id"])
-        if not project or project.get("owner_id") != user["id"]:
+        level = _access(project, user) if project else None
+        if not project or not level or _LEVELS[level] < _LEVELS[need]:
             raise HTTPException(status_code=404, detail="Run not found")
         return run
 
@@ -2836,7 +2901,7 @@ def create_app(  # noqa: ANN201
     def get_run(rid: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
         from ..core.brief import ensure_brief
 
-        run = _owned_run(rid, user)
+        run = _owned_run(rid, user, "read")
         # Runs stored before the brief existed get it on the way out.
         if isinstance(run.get("report"), dict):
             ensure_brief(run["report"])
@@ -2844,14 +2909,14 @@ def create_app(  # noqa: ANN201
 
     @app.delete("/api/runs/{rid}")
     def delete_run(rid: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, bool]:
-        _owned_run(rid, user)
+        _owned_run(rid, user, "write")
         db.delete_run(rid)
         return {"deleted": True}
 
     @app.post("/api/compare")
     def compare(payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        a = _owned_run(str(payload.get("a") or ""), user)
-        b = _owned_run(str(payload.get("b") or ""), user)
+        a = _owned_run(str(payload.get("a") or ""), user, "read")
+        b = _owned_run(str(payload.get("b") or ""), user, "read")
         comparable, reason = _scope_compatibility(a["report"], b["report"])
         if not comparable:
             return {"a": a, "b": b, "dominance": "neither", "comparable": False, "reason": reason}

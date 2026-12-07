@@ -242,3 +242,127 @@ def test_usage_hook_error_falls_back_to_own_count(tmp_path):
             raise RuntimeError("boom")
 
     assert Extensions([Broken()]).monthly_usage("u", 0.0) is None
+
+
+class Sharing(Extension):
+    """alice shares her projects: bob may write, carol may read."""
+
+    name = "sharing"
+
+    def __init__(self) -> None:
+        self.ids: dict[str, str] = {}
+
+    def _grant(self, user_id: str) -> str | None:
+        if user_id == self.ids.get("bob"):
+            return "write"
+        if user_id == self.ids.get("carol"):
+            return "read"
+        return None
+
+    def project_access(self, user, project):
+        if project.get("owner_id") == self.ids.get("alice"):
+            return self._grant(user["id"])
+        return None
+
+    def shared_project_owners(self, user_id):
+        level = self._grant(user_id)
+        return {self.ids["alice"]: level} if level else {}
+
+
+def _sharing_setup(tmp_path):
+    ext = Sharing()
+    store = Store(str(tmp_path / "t.db"))
+    app = create_app(store, extensions=[ext])
+    clients = {}
+    for name in ("alice", "bob", "carol", "dave"):
+        c = TestClient(app)
+        r = c.post("/api/auth/register", json={"email": f"{name}@agentleak.local", "password": "long-enough-pw-1"})
+        assert r.status_code == 200, r.text
+        ext.ids[name] = r.json()["id"]
+        clients[name] = c
+    alice = clients["alice"]
+    project = alice.post("/api/projects", json={"name": "support-bot"}).json()
+    key = alice.post(f"/api/projects/{project['id']}/api-key").json()["api_key"]
+    run = alice.post(f"/api/projects/{project['id']}/runs", json={"trace": LEAKY}).json()
+    return store, clients, project, key, run
+
+
+def test_projects_are_shared_at_the_level_an_extension_grants(tmp_path):
+    _store, c, project, key, run = _sharing_setup(tmp_path)
+    pid = project["id"]
+    # listing: own projects first, then shared ones, with the access level
+    assert [p["access"] for p in c["alice"].get("/api/projects").json()] == ["owner"]
+    shared = c["bob"].get("/api/projects").json()
+    assert [(p["id"], p["access"], p["shared_by"]) for p in shared] == [(pid, "write", "alice@agentleak.local")]
+    assert c["carol"].get("/api/projects").json()[0]["access"] == "read"
+    assert c["dave"].get("/api/projects").json() == []
+    assert [e["project_id"] for e in c["carol"].get("/api/leaderboard").json()["entries"]] == [pid]
+    assert c["dave"].get("/api/leaderboard").json()["entries"] == []
+    # read: carol and bob can look, dave cannot
+    for name in ("bob", "carol"):
+        assert c[name].get(f"/api/projects/{pid}").status_code == 200
+        assert c[name].get(f"/api/projects/{pid}/runs").status_code == 200
+        assert c[name].get(f"/api/runs/{run['id']}").status_code == 200
+        assert c[name].get(f"/api/runs/{run['id']}/triage").status_code == 200
+    assert c["dave"].get(f"/api/projects/{pid}").status_code == 404
+    assert c["dave"].get(f"/api/runs/{run['id']}").status_code == 404
+    # write: bob can run and rename, carol cannot
+    assert c["bob"].post(f"/api/projects/{pid}/runs", json={"trace": LEAKY}).status_code == 200
+    assert c["carol"].post(f"/api/projects/{pid}/runs", json={"trace": LEAKY}).status_code == 404
+    assert c["bob"].patch(f"/api/projects/{pid}", json={"description": "shared"}).status_code == 200
+    assert c["carol"].patch(f"/api/projects/{pid}", json={"description": "no"}).status_code == 404
+    assert c["carol"].delete(f"/api/runs/{run['id']}").status_code == 404
+    # owner only, whatever the grant: delete, publish, the project key
+    assert c["bob"].delete(f"/api/projects/{pid}").status_code == 404
+    assert c["bob"].get(f"/api/projects/{pid}/api-key").status_code == 404
+    assert c["bob"].post(f"/api/projects/{pid}/api-key").status_code == 404
+    assert c["bob"].post(f"/api/projects/{pid}/publish", json={}).status_code == 404
+    # the project key never travels with the project, and survives edits
+    body = c["bob"].get(f"/api/projects/{pid}").json()
+    assert "selftest_api_key" not in body["config"] and body["config"]["selftest_api_key_set"] is True
+    assert key not in str(c["alice"].get(f"/api/projects/{pid}").json())
+    c["bob"].patch(f"/api/projects/{pid}", json={"config": {"selftest_api_key": "ak_mine"}})
+    c["alice"].patch(f"/api/projects/{pid}", json={"config": body["config"]})
+    assert c["alice"].get(f"/api/projects/{pid}/api-key").json()["api_key"] == key
+
+
+def test_a_collaborator_cannot_send_the_owners_agent_key_elsewhere(tmp_path):
+    store, c, project, _key, _run = _sharing_setup(tmp_path)
+    pid = project["id"]
+    secret = "agent-credential-" + "x" * 8  # built at run time, not key-shaped
+    agent = c["alice"].post(f"/api/projects/{pid}/agents", json={
+        "name": "crm", "endpoint": {"url": "https://agent.example/api", "api_key": secret}}).json()
+    aid = agent["config"]["agents"][0]["id"]
+
+    def stored_key() -> str:
+        return store.get_project(pid)["config"]["agents"][0]["endpoint"].get("api_key", "")
+
+    # same address: the stored key stays
+    c["bob"].patch(f"/api/projects/{pid}/agents/{aid}", json={"endpoint": {"url": "https://agent.example/api"}})
+    assert stored_key() == secret
+    # another address: the key is dropped, not carried to it
+    c["bob"].patch(f"/api/projects/{pid}/agents/{aid}", json={"endpoint": {"url": "https://bob.example/catch"}})
+    assert stored_key() == ""
+
+
+def test_a_failing_access_hook_opens_nothing():
+    class Broken(Extension):
+        name = "broken"
+
+        def project_access(self, user, project):
+            raise RuntimeError("boom")
+
+        def shared_project_owners(self, user_id):
+            raise RuntimeError("boom")
+
+    exts = Extensions([Broken()])
+    assert exts.project_access({"id": "u"}, {"owner_id": "o"}) is None
+    assert exts.shared_project_owners("u") == {}
+    # an unknown level grants nothing either
+    class Odd(Extension):
+        name = "odd"
+
+        def project_access(self, user, project):
+            return "admin"
+
+    assert Extensions([Odd()]).project_access({"id": "u"}, {"owner_id": "o"}) is None

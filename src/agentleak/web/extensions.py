@@ -106,6 +106,23 @@ class Extension:
         logged and never fails that request.
         """
 
+    def project_access(self, user: dict[str, Any], project: dict[str, Any]) -> str | None:
+        """Access an account has to a project it does not own.
+
+        ``"write"`` lets it run, scan and edit the project; ``"read"`` lets it
+        look. ``None`` (the default) leaves the project to its owner. Deleting
+        a project, publishing it and its API key always stay with the owner.
+        """
+        return None
+
+    def shared_project_owners(self, user_id: str) -> dict[str, str]:
+        """Accounts whose projects this account sees, with the access level.
+
+        Used to list shared projects next to the account's own. Return the
+        same levels :meth:`project_access` grants.
+        """
+        return {}
+
     def meta(self) -> dict[str, Any]:
         """Extra public facts for ``/api/meta`` (no secrets)."""
         return {}
@@ -184,6 +201,31 @@ class Extensions:
             if used is not None:
                 return max(int(used), 0)
         return None
+
+    def project_access(self, user: dict[str, Any], project: dict[str, Any]) -> str | None:
+        """The first extension with an opinion decides; a failure grants nothing."""
+        for ext in self._items:
+            try:
+                level = ext.project_access(user, project)
+            except Exception:  # noqa: BLE001 - an error must never open a project
+                log.exception("extension %r failed in project_access", ext.name)
+                return None
+            if level is not None:
+                return level if level in ("read", "write") else None
+        return None
+
+    def shared_project_owners(self, user_id: str) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for ext in self._items:
+            try:
+                owners = ext.shared_project_owners(user_id) or {}
+            except Exception:  # noqa: BLE001
+                log.exception("extension %r failed in shared_project_owners", ext.name)
+                continue
+            for owner_id, level in owners.items():
+                if level in ("read", "write") and owner_id != user_id:
+                    out.setdefault(str(owner_id), level)
+        return out
 
     def on_run_recorded(self, run: dict[str, Any]) -> None:
         for ext in self._items:

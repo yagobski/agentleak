@@ -77,19 +77,20 @@ def register_triage_routes(
     *,
     db: Store,
     require_user: Callable[..., dict[str, Any]],
-    owned_project: Callable[[str, dict[str, Any]], dict[str, Any]],
+    owned_project: Callable[..., dict[str, Any]],
 ) -> None:
     """Attach the routes. Must run before ``GET /api/runs/{rid}`` is registered."""
 
-    def owned_run(rid: str, user: dict[str, Any]) -> dict[str, Any]:
+    def owned_run(rid: str, user: dict[str, Any], need: str = "owner") -> dict[str, Any]:
         if not _ID_RE.match(rid or ""):
             raise HTTPException(status_code=404, detail="Run not found")
         run = db.get_run(rid)
         if not run:
             raise HTTPException(status_code=404, detail="Run not found")
-        project = db.get_project(run["project_id"])
-        if not project or project.get("owner_id") != user["id"]:
-            raise HTTPException(status_code=404, detail="Run not found")
+        try:
+            owned_project(run["project_id"], user, need)
+        except HTTPException:
+            raise HTTPException(status_code=404, detail="Run not found") from None
         return run
 
     # -- session probe (B5) ---------------------------------------------
@@ -260,7 +261,7 @@ def register_triage_routes(
     @app.get("/api/runs/{rid}/triage")
     def get_triage(rid: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
         """Triage in force for each finding, the audit counts, and both scores."""
-        return triage_view(owned_run(rid, user))
+        return triage_view(owned_run(rid, user, "read"))
 
     @app.post("/api/runs/{rid}/triage")
     def post_triage(
@@ -272,7 +273,7 @@ def register_triage_routes(
         """Record one decision for one or more findings of a run (bulk)."""
         if content_length and content_length.isdigit() and int(content_length) > TRIAGE_BODY_MAX:
             raise HTTPException(status_code=413, detail=f"Triage request over {TRIAGE_BODY_MAX} bytes.")
-        run = owned_run(rid, user)
+        run = owned_run(rid, user, "write")
         if not isinstance(payload, dict):
             raise HTTPException(status_code=400, detail="Body must be a JSON object.")
         state = payload.get("state")
@@ -332,7 +333,7 @@ def register_triage_routes(
         user: dict[str, Any] = Depends(require_user),
     ) -> dict[str, Any]:
         """The audit trail of one finding: every decision on its identity in the project."""
-        run = owned_run(rid, user)
+        run = owned_run(rid, user, "read")
         findings = (run.get("report") or {}).get("findings") or []
         finding = next((f for f in findings if str(f.get("finding_id", "")) == finding_id), None)
         if finding is None:
