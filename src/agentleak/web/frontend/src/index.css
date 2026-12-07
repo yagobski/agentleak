@@ -508,6 +508,9 @@
 .auth-submit { height: 44px; width: 100%; margin-top: 6px; border-radius: 8px; box-shadow: none; background: var(--s-f1f1ed); color: var(--s-0e0e0c); font-size: 14px; font-weight: 560; }
 .auth-submit:hover:not(:disabled) { background: var(--s-ebeae5); color: var(--s-0e0e0c); }
 .auth-submit:disabled { opacity: .6; }
+.auth-alt { display: grid; gap: 8px; margin-top: 14px; }
+.auth-alt-link { display: flex; align-items: center; justify-content: center; height: 44px; border-radius: 8px; border: 1px solid var(--s-8e8e87); color: inherit; font-size: 14px; font-weight: 560; text-decoration: none; }
+.auth-alt-link:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
 .auth-switch { margin: 20px 0 0; text-align: center; font-size: 13px; color: var(--s-8e8e87); }
 .auth-switch a { color: var(--s-ebeae5); text-decoration: underline; text-underline-offset: 4px; }
 

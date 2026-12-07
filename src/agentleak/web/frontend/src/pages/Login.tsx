@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Brand, ThemeSwitch, usePageMeta } from "@/features/SiteChrome"
+import { useMeta } from "@/lib/meta"
+import type { SignInOption } from "@/lib/api"
 
 // The AgentLeak mark, rasterised from the logo's own outline so the shield
 // closes to its point instead of stopping short. The three cuts are the three
@@ -63,6 +65,12 @@ export function Login({ initialMode = "login" }: { initialMode?: "login" | "regi
   const [name, setName] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Other ways to sign in, offered by server extensions. Only same-origin
+  // paths are shown: the server starts the flow, never a third-party link.
+  const meta = useMeta()
+  const signInOptions: SignInOption[] = (meta?.extensions ?? [])
+    .flatMap((ext) => ext.sign_in ?? [])
+    .filter((o) => typeof o.href === "string" && o.href.startsWith("/") && !o.href.startsWith("//") && o.label)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -167,6 +175,14 @@ export function Login({ initialMode = "login" }: { initialMode?: "login" | "regi
                 {isRegister ? "Create account" : "Sign in"}
               </Button>
             </form>
+
+            {signInOptions.length > 0 && (
+              <div className="auth-alt" aria-label="Other ways to sign in">
+                {signInOptions.map((option) => (
+                  <a key={option.href} className="auth-alt-link" href={option.href}>{option.label}</a>
+                ))}
+              </div>
+            )}
 
             <p className="auth-switch">
               {isRegister ? "Already have an account?" : "No account yet?"}{" "}

@@ -23,6 +23,10 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ### Added
 
+- **Sign-in options from extensions.** An extension's `meta()` can list
+  `sign_in` entries; the sign-in page shows one button each (same-origin
+  paths only). See `docs/extensions.md`.
+
 - **`agentleak.instrument()`**: collect the OpenTelemetry spans an agent
   already emits into the open run, with no callback to attach.
 - **OTLP receiver**: `POST /v1/traces` on `agentleak serve` (JSON, or protobuf

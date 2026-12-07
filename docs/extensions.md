@@ -16,6 +16,12 @@ contains none.
 | `create_store()` | Supply the store, when `create_app` was not given one |
 | `meta()` | Add public facts to `GET /api/meta` |
 
+`meta()` can also return `sign_in`, a list of `{"label": ..., "href": ...}`.
+The app's sign-in page shows one button per entry, linking to `href`. Only a
+same-origin path (one that starts with a single `/`) is shown, so an extension
+can add a sign-in method (single sign-on, for example) whose routes it serves
+itself, and finish it with `ctx.session_response(user)`.
+
 ```python
 from fastapi import Depends
 from agentleak.web.extensions import Extension

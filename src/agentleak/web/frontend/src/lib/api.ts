@@ -405,7 +405,16 @@ export interface AgentType {
   label: string
 }
 
+/** A way to sign in that a server extension adds (single sign-on, for example). */
+export interface SignInOption {
+  label: string
+  /** Same-origin path that starts the sign-in. */
+  href: string
+}
+
 export interface Meta {
+  /** Installed server extensions, as each describes itself. */
+  extensions?: { name: string; version?: string; sign_in?: SignInOption[] }[]
   version: string
   channels: string[]
   source_channels?: string[]
