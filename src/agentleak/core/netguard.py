@@ -26,7 +26,14 @@ from typing import Any
 
 from .agentcard import _SAFE_OPENER, UnsafeURLError, _assert_safe_http_url
 
-__all__ = ["UnsafeURLError", "guard_enabled", "open_model_url", "set_outbound_guard"]
+__all__ = [
+    "UnsafeURLError",
+    "assert_public_url",
+    "guard_enabled",
+    "open_model_url",
+    "open_public_url",
+    "set_outbound_guard",
+]
 
 _enabled = False
 
@@ -57,4 +64,29 @@ def open_model_url(request: urllib.request.Request, *, timeout: float) -> Any:
             "This deployment only calls model endpoints on public addresses: "
             f"{str(exc).replace('Agent card URL', 'the URL')}"
         ) from exc
+    return _SAFE_OPENER.open(request, timeout=timeout)
+
+
+def assert_public_url(url: str) -> None:
+    """Raise :class:`UnsafeURLError` unless ``url`` is http(s), carries no
+    credentials and resolves only to public addresses.
+
+    Independent of :func:`set_outbound_guard`: for a URL the server must never
+    call on a private network whatever the deployment (a notification target
+    an account typed in, for instance).
+    """
+    try:
+        _assert_safe_http_url(url)
+    except UnsafeURLError as exc:
+        raise UnsafeURLError(str(exc).replace("Agent card URL", "The URL")) from exc
+
+
+def open_public_url(request: urllib.request.Request, *, timeout: float) -> Any:
+    """``urlopen`` that only ever reaches a public address.
+
+    The checks of :func:`open_model_url` with the guard on, applied always:
+    the name is resolved once, every answer is checked, the socket connects
+    to one of those addresses, and each redirect hop is checked again.
+    """
+    assert_public_url(request.full_url)
     return _SAFE_OPENER.open(request, timeout=timeout)

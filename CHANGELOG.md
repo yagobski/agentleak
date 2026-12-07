@@ -30,9 +30,12 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 - **pytest plugin**: the `agentleak_run` fixture, `@pytest.mark.agentleak`
   and `--agentleak-max-risk`, `--agentleak-max-level`, `--agentleak-report`.
 - **Server extensions** (`agentleak.web.extensions`): a separate package can
-  add routes, set an account's monthly quota, react to a stored run or supply
-  the store. Loaded extensions are listed in `/api/meta`; a plain install
-  lists none.
+  add routes, set an account's monthly quota (or one allowance several
+  accounts share), react to a stored run or supply the store. Loaded
+  extensions are listed in `/api/meta`; a plain install lists none.
+- `netguard.open_public_url()` and `assert_public_url()`: the outbound guard
+  applied whatever the deployment mode, for a URL the server must never call
+  on a private network.
 - `async with agentleak.watch(...)`; `py.typed`; CI on Python 3.13 and 3.14.
 
 ### Changed

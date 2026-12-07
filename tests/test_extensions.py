@@ -188,3 +188,57 @@ def test_local_mode_loads_no_discovered_extension(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTLEAK_LOCAL_MODE", "1")
     client = TestClient(create_app(Store(str(tmp_path / "t.db"))))
     assert client.get("/api/meta").json()["extensions"] == []
+
+
+class Pooled(Extension):
+    """Two accounts draw on one allowance of three actions."""
+
+    name = "pooled"
+
+    def __init__(self) -> None:
+        self.store: Store | None = None
+        self.calls: list[str] = []
+
+    def setup(self, ctx):
+        self.store = ctx.store
+
+    def monthly_quota(self, owner_id, default):
+        return 3
+
+    def monthly_usage(self, owner_id, since):
+        self.calls.append(owner_id)
+        assert self.store is not None
+        with self.store._conn() as c:
+            row = c.execute(
+                "SELECT COUNT(*) n FROM usage_meter WHERE created_at>=?", (since,)
+            ).fetchone()
+        return int(row["n"])
+
+
+def test_shared_allowance_counts_every_account(tmp_path):
+    ext = Pooled()
+    client = _client(tmp_path, ext)
+    client.post("/api/auth/register", json={"email": "admin@agentleak.local", "password": "long-enough-pw-1"})
+    client.cookies.clear()
+    for email in ("a@agentleak.local", "b@agentleak.local"):
+        r = client.post("/api/auth/register", json={"email": email, "password": "long-enough-pw-1"})
+        assert r.status_code == 200, r.text
+        assert client.post("/api/analyze", json={"trace": LEAKY}).status_code == 200
+        client.cookies.clear()
+    client.post("/api/auth/login", json={"email": "a@agentleak.local", "password": "long-enough-pw-1"})
+    assert client.post("/api/analyze", json={"trace": LEAKY}).status_code == 200  # third of three
+    limits = client.get("/api/limits").json()
+    assert limits["limit"] == 3 and limits["used"] == 3 and limits["remaining"] == 0
+    # a alone ran two actions, but b's one counts too
+    assert client.post("/api/analyze", json={"trace": LEAKY}).status_code == 429
+    assert ext.calls
+
+
+def test_usage_hook_error_falls_back_to_own_count(tmp_path):
+    class Broken(Extension):
+        name = "broken"
+
+        def monthly_usage(self, owner_id, since):
+            raise RuntimeError("boom")
+
+    assert Extensions([Broken()]).monthly_usage("u", 0.0) is None

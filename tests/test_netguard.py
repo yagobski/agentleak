@@ -97,3 +97,19 @@ def test_self_hosted_app_leaves_the_guard_off(monkeypatch, tmp_path) -> None:
     monkeypatch.delenv("AGENTLEAK_PUBLIC_MODE", raising=False)
     create_app(store=Store(str(tmp_path / "selfhosted.db")))
     assert netguard.guard_enabled() is False
+
+
+def test_open_public_url_refuses_private_targets_whatever_the_guard():
+    import urllib.request
+
+    import pytest as _pytest
+
+    from agentleak.core import netguard
+
+    netguard.set_outbound_guard(False)
+    for url in ("http://127.0.0.1:9/x", "http://169.254.169.254/latest", "ftp://example.org/x",
+                "http://user:pw@example.org/"):
+        with _pytest.raises(netguard.UnsafeURLError):
+            netguard.open_public_url(urllib.request.Request(url), timeout=1)
+        with _pytest.raises(netguard.UnsafeURLError):
+            netguard.assert_public_url(url)

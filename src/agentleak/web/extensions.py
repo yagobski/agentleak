@@ -5,7 +5,7 @@
 The engine, the CLI and this server are complete on their own. An extension is
 a separate Python package that an operator installs beside AgentLeak to add
 what a particular deployment needs: other routes, another monthly quota for an
-account, a reaction to a stored run, another store. Nothing here knows what an
+account (or one allowance several accounts share), a reaction to a stored run, another store. Nothing here knows what an
 extension is for, and nothing in AgentLeak depends on one being installed.
 
 An extension is found in one of two ways:
@@ -90,6 +90,15 @@ class Extension:
         """
         return None
 
+    def monthly_usage(self, owner_id: str, since: float) -> int | None:
+        """The metered actions that count against this account's quota.
+
+        ``since`` is the start of the current month (epoch seconds). Return
+        ``None`` to count the account's own actions, or a number when several
+        accounts draw on one allowance.
+        """
+        return None
+
     def on_run_recorded(self, run: dict[str, Any]) -> None:
         """A run was stored. ``run`` is the stored row with its report.
 
@@ -163,6 +172,18 @@ class Extensions:
             if quota is not None:
                 return max(int(quota), 0)
         return default
+
+    def monthly_usage(self, owner_id: str, since: float) -> int | None:
+        """The first extension with an opinion decides; ``None`` otherwise."""
+        for ext in self._items:
+            try:
+                used = ext.monthly_usage(owner_id, since)
+            except Exception:  # noqa: BLE001 - never turn a quota lookup into a 500
+                log.exception("extension %r failed in monthly_usage", ext.name)
+                continue
+            if used is not None:
+                return max(int(used), 0)
+        return None
 
     def on_run_recorded(self, run: dict[str, Any]) -> None:
         for ext in self._items:

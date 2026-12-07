@@ -11,6 +11,7 @@ contains none.
 |---|---|
 | `setup(ctx)` | Add routes and middleware. Called after the core API routes and before the page catch-all. `ctx` carries the app, the store, the limits and the `require_user` / `require_admin` dependencies the core routes use |
 | `monthly_quota(owner_id, default)` | Decide how many metered actions an account may run per month. `None` leaves the server's quota, `0` is unlimited |
+| `monthly_usage(owner_id, since)` | Say how many metered actions count against that quota this month, when several accounts draw on one allowance. `None` counts the account's own |
 | `on_run_recorded(run)` | React to a stored run (an alert, a webhook). An exception here is logged and never loses the run |
 | `create_store()` | Supply the store, when `create_app` was not given one |
 | `meta()` | Add public facts to `GET /api/meta` |

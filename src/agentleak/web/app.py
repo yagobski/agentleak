@@ -962,10 +962,16 @@ def create_app(  # noqa: ANN201
             raise HTTPException(status_code=404, detail="Project not found")
         return project
 
+    def _metered_usage(owner_id: str) -> int:
+        """This month's metered actions that count against the account's quota."""
+        since = month_start()
+        shared = exts.monthly_usage(owner_id, since)
+        return db.owner_usage_since(owner_id, since) if shared is None else shared
+
     def _quota_status(owner_id: str) -> dict[str, Any]:
         """Current free-tier usage for an account (0 quota ⇒ unlimited)."""
         quota = exts.monthly_quota(owner_id, limits.free_monthly_quota)
-        used = db.owner_usage_since(owner_id, month_start()) if quota else 0
+        used = _metered_usage(owner_id) if quota else 0
         return {
             "limit": quota,
             "used": used,
@@ -985,7 +991,7 @@ def create_app(  # noqa: ANN201
         quota = exts.monthly_quota(owner_id, limits.free_monthly_quota)
         if not quota:
             return
-        used = db.owner_usage_since(owner_id, month_start())
+        used = _metered_usage(owner_id)
         if used >= quota:
             raise HTTPException(
                 status_code=429,
