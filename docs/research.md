@@ -16,6 +16,13 @@ derived from openly licensed research datasets.
 Every number below is real output from this workflow on the bundled packs
 (package version string 0.18.0).
 
+## How to cite AgentLeak
+
+- **Software and sampled monitoring:** cite [the published SoftwareX article](https://www.sciencedirect.com/science/article/pii/S2352711026007740), vol. 36 (2026), article 103284, [DOI: 10.1016/j.softx.2026.103284](https://doi.org/10.1016/j.softx.2026.103284). The paper evaluates **v0.18.0**. Report the actual version and configuration used in your own run.
+- **Research benchmark and its findings:** cite the separate [IEEE Access benchmark paper](https://doi.org/10.1109/ACCESS.2026.3704541). Its results are not measurements of the SDK's detection performance.
+
+See [`CITATION.cff`](../CITATION.cff) and the publisher's citation export for bibliographic metadata.
+
 ## Contents
 
 1. [Install](#1-install)
@@ -362,8 +369,11 @@ Recall, all leaking fixtures & 0.736 & 192/261 & 0.679--0.785 \\
 > 8a033a39672066aa) with `agentleak bench run`; the row-level output has
 > SHA-256 cfa0a61476b1c938.
 
-**`references.bib`** cites AgentLeak (from `CITATION.cff`) and the AgentLeak
-benchmark article. For PrivacyLens and AgentDojo the repository does not hold a
+**`references.bib`** contains citation metadata exported for the run. Before
+submitting a manuscript, check the export against the published [SoftwareX
+article](https://doi.org/10.1016/j.softx.2026.103284) when citing the SDK and the
+separate [IEEE Access paper](https://doi.org/10.1109/ACCESS.2026.3704541) when
+citing the benchmark. For PrivacyLens and AgentDojo the repository does not hold a
 BibTeX entry, so none is invented; the file says so and gives each dataset's
 source URL and licence:
 
