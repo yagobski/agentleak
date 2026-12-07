@@ -1056,6 +1056,16 @@ def create_app(  # noqa: ANN201
         """Record one billable action against the user's monthly quota."""
         db.meter_usage(user["id"], endpoint)
 
+    def _require_terms(payload: dict[str, Any]) -> bool:
+        """When an extension names terms, a new account must accept them."""
+        accepted = payload.get("accept_terms") is True
+        if exts.terms() and not accepted:
+            raise HTTPException(
+                status_code=400,
+                detail="Accept the terms of service and the privacy policy to create an account.",
+            )
+        return accepted
+
     @app.post("/api/auth/register")
     def register(payload: dict[str, Any] = Body(...)) -> Any:
         email = normalize_email(payload.get("email"))
@@ -1064,9 +1074,11 @@ def create_app(  # noqa: ANN201
             raise HTTPException(status_code=400, detail="A valid email address is required.")
         if len(password) < MIN_PASSWORD_LEN:
             raise HTTPException(status_code=400, detail=f"Password must be at least {MIN_PASSWORD_LEN} characters.")
+        accepted = _require_terms(payload)
         if db.get_user_by_email(email):
             raise HTTPException(status_code=409, detail="An account with this email already exists.")
         user = db.create_user(email, password, name=str(payload.get("name") or "").strip())
+        exts.on_user_created(user, {"via": "register", "accepted_terms": accepted})
         return _session_response(user)
 
     @app.post("/api/agent/onboard")
@@ -1085,6 +1097,7 @@ def create_app(  # noqa: ANN201
         email = normalize_email(payload.get("email"))
         if not valid_email(email):
             raise HTTPException(status_code=400, detail="A valid email address is required.")
+        accepted = _require_terms(payload)
         if db.get_user_by_email(email):
             raise HTTPException(
                 status_code=409,
@@ -1104,6 +1117,7 @@ def create_app(  # noqa: ANN201
 
         agent_name = str(payload.get("agent_name") or "").strip() or "My Agent"
         user = db.create_user(email, password, name=agent_name)
+        exts.on_user_created(user, {"via": "agent_onboard", "accepted_terms": accepted})
         project = db.create_project(agent_name, owner_id=user["id"])
         key = "ak_" + secrets.token_urlsafe(24)
         cfg = dict(project.get("config") or {})

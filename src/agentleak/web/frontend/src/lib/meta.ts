@@ -20,7 +20,7 @@ export function sameOriginLinks<T extends AppLink | SignInOption>(links: readonl
   )
 }
 
-export function extensionLinks(meta: Meta | null, key: "sign_in" | "app_links"): AppLink[] {
+export function extensionLinks(meta: Meta | null, key: "sign_in" | "app_links" | "terms"): AppLink[] {
   return sameOriginLinks<AppLink>((meta?.extensions ?? []).flatMap((ext) => (Array.isArray(ext[key]) ? ext[key]! : [])))
 }
 
@@ -77,4 +77,19 @@ export function channelSplit(meta: Meta | null): ChannelSplit {
   const emissions = meta?.emission_channels ?? all.filter((c) => !sources.includes(c))
   const set = new Set(sources)
   return { all, sources, emissions, isSource: (c) => set.has(c) }
+}
+
+/** The first password-reset link an extension offers, if any. */
+export function passwordResetLink(meta: Meta | null): AppLink | null {
+  const links = sameOriginLinks<AppLink>((meta?.extensions ?? []).map((ext) => ext.password_reset).filter(Boolean))
+  return links[0] ?? null
+}
+
+/** Where to go after a sign-up, when an extension asks for a page of its own. */
+export function afterSignUpPath(meta: Meta | null): string | null {
+  for (const ext of meta?.extensions ?? []) {
+    const path = ext.after_sign_up
+    if (sameOriginLinks<AppLink>([{ label: "x", href: path }]).length) return path as string
+  }
+  return null
 }

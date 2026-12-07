@@ -123,9 +123,30 @@ class Extension:
         """
         return {}
 
+    def on_user_created(self, user: dict[str, Any], context: dict[str, Any]) -> None:
+        """An account was created through ``/api/auth/register`` or
+        ``/api/agent/onboard``.
+
+        ``context`` says how: ``{"via": "register" | "agent_onboard",
+        "accepted_terms": bool}``. An exception here is logged and never fails
+        the sign-up.
+        """
+
     def meta(self) -> dict[str, Any]:
-        """Extra public facts for ``/api/meta`` (no secrets)."""
+        """Extra public facts for ``/api/meta`` (no secrets).
+
+        Keys the app reads, each a list of ``{"label", "href"}`` with a
+        same-origin ``href``: ``sign_in`` (buttons on the sign-in page),
+        ``app_links`` (sidebar links) and ``terms`` (documents a new account
+        must accept). ``after_sign_up`` is a same-origin path the app opens
+        after a sign-up.
+        """
         return {}
+
+
+def same_origin_path(value: Any) -> bool:
+    """A path on this server: ``/x``, never ``//host`` or a backslash."""
+    return isinstance(value, str) and value.startswith("/") and not value.startswith("//") and "\\" not in value
 
 
 def _discovery_enabled() -> bool:
@@ -234,6 +255,22 @@ class Extensions:
             except Exception:  # noqa: BLE001 - a listener never loses a run
                 log.exception("extension %r failed in on_run_recorded", ext.name)
 
+    def on_user_created(self, user: dict[str, Any], context: dict[str, Any]) -> None:
+        for ext in self._items:
+            try:
+                ext.on_user_created(user, dict(context))
+            except Exception:  # noqa: BLE001 - a listener never fails a sign-up
+                log.exception("extension %r failed in on_user_created", ext.name)
+
+    def terms(self) -> list[dict[str, str]]:
+        """Documents a new account must accept, from every extension."""
+        out: list[dict[str, str]] = []
+        for entry in self.meta():
+            for link in entry.get("terms") or []:
+                if isinstance(link, dict) and same_origin_path(link.get("href")) and str(link.get("label") or "").strip():
+                    out.append({"label": str(link["label"]), "href": str(link["href"])})
+        return out
+
     def meta(self) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
         for ext in self._items:
@@ -254,4 +291,5 @@ __all__ = [
     "ExtensionContext",
     "Extensions",
     "discover",
+    "same_origin_path",
 ]

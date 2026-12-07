@@ -17,6 +17,7 @@ contains none.
 | `meta()` | Add public facts to `GET /api/meta` |
 | `project_access(user, project)` | Let an account that does not own a project open it: `"read"` or `"write"`. `None` (the default) refuses |
 | `shared_project_owners(user_id)` | List whose projects an account sees beside its own, as `{owner_id: "read" or "write"}`, for the project list and the leaderboard |
+| `on_user_created(user, context)` | React to a new account (`context`: `via` is `register` or `agent_onboard`, `accepted_terms`). An exception is logged and never fails the sign-up |
 
 `meta()` can also return `sign_in`, a list of `{"label": ..., "href": ...}`.
 The app's sign-in page shows one button per entry, linking to `href`. Only a
@@ -27,6 +28,17 @@ itself, and finish it with `ctx.session_response(user)`.
 It can also return `app_links`, in the same shape. The app's sidebar shows
 each one to a signed-in account, as a full-page link (the extension serves
 that page itself, not the app), under the same same-origin rule.
+
+Three more keys shape sign-up and sign-in:
+
+- `terms`: documents a new account must accept, as `{"label", "href"}`. When
+  any extension names one, `/api/auth/register` and `/api/agent/onboard`
+  refuse a request without `"accept_terms": true`, and the sign-up page shows
+  a required box that links them. A sign-in button offered on the sign-up page
+  starts only once the box is ticked, with `accept_terms=1` added to its link.
+- `password_reset`: one `{"label", "href"}` link shown under the sign-in form.
+- `after_sign_up`: a same-origin path the app opens after a sign-up instead of
+  its own overview, such as an onboarding page the extension serves.
 
 ### Shared projects
 

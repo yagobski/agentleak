@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Brand, ThemeSwitch, usePageMeta } from "@/features/SiteChrome"
-import { extensionLinks, useMeta } from "@/lib/meta"
+import { afterSignUpPath, extensionLinks, passwordResetLink, useMeta } from "@/lib/meta"
 import type { SignInOption } from "@/lib/api"
 
 // The AgentLeak mark, rasterised from the logo's own outline so the shield
@@ -69,13 +69,25 @@ export function Login({ initialMode = "login" }: { initialMode?: "login" | "regi
   // paths are shown: the server starts the flow, never a third-party link.
   const meta = useMeta()
   const signInOptions: SignInOption[] = extensionLinks(meta, "sign_in")
+  // Documents a new account must accept, when the server names any. The
+  // server refuses a sign-up without the box ticked; this only explains why.
+  const terms = extensionLinks(meta, "terms")
+  const [accepted, setAccepted] = useState(false)
+  const resetLink = passwordResetLink(meta)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
     try {
-      if (mode === "register") await register(email, password, name)
-      else await login(email, password)
+      if (mode === "register") {
+        await register(email, password, name, accepted)
+        const next = afterSignUpPath(meta)
+        if (next) {
+          // A page the extension serves itself: a full load, not a route.
+          window.location.assign(next)
+          return
+        }
+      } else await login(email, password)
       navigate("/")
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Something went wrong. Please try again."
@@ -168,6 +180,21 @@ export function Login({ initialMode = "login" }: { initialMode?: "login" | "regi
                   </button>
                 </div>
               </div>
+              {isRegister && terms.length > 0 && (
+                <label className="auth-terms">
+                  <input type="checkbox" required checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+                  <span>
+                    I accept the{" "}
+                    {terms.map((t, i) => (
+                      <span key={t.href}>
+                        {i > 0 && (i === terms.length - 1 ? " and the " : ", the ")}
+                        <a href={t.href} target="_blank" rel="noreferrer">{t.label}</a>
+                      </span>
+                    ))}
+                    .
+                  </span>
+                </label>
+              )}
               <Button type="submit" className="auth-submit" disabled={busy}>
                 {busy && <Loader2 className="animate-spin" />}
                 {isRegister ? "Create account" : "Sign in"}
@@ -176,10 +203,26 @@ export function Login({ initialMode = "login" }: { initialMode?: "login" | "regi
 
             {signInOptions.length > 0 && (
               <div className="auth-alt" aria-label="Other ways to sign in">
-                {signInOptions.map((option) => (
-                  <a key={option.href} className="auth-alt-link" href={option.href}>{option.label}</a>
-                ))}
+                {signInOptions.map((option) => {
+                  // On sign-up, a provider can create the account, so the
+                  // terms apply to it too: it starts only once they are ticked.
+                  const blocked = isRegister && terms.length > 0 && !accepted
+                  const href = isRegister && terms.length > 0
+                    ? `${option.href}${option.href.includes("?") ? "&" : "?"}accept_terms=1`
+                    : option.href
+                  return blocked ? (
+                    <span key={option.href} className="auth-alt-link" aria-disabled="true" title="Accept the terms first">{option.label}</span>
+                  ) : (
+                    <a key={option.href} className="auth-alt-link" href={href}>{option.label}</a>
+                  )
+                })}
               </div>
+            )}
+
+            {!isRegister && resetLink && (
+              <p className="auth-switch">
+                <a href={resetLink.href}>{resetLink.label}</a>
+              </p>
             )}
 
             <p className="auth-switch">

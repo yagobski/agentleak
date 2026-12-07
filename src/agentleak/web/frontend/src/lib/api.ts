@@ -431,7 +431,18 @@ export interface AppLink {
 
 export interface Meta {
   /** Installed server extensions, as each describes itself. */
-  extensions?: { name: string; version?: string; sign_in?: SignInOption[]; app_links?: AppLink[] }[]
+  extensions?: {
+    name: string
+    version?: string
+    sign_in?: SignInOption[]
+    app_links?: AppLink[]
+    /** Documents a new account must accept. */
+    terms?: AppLink[]
+    /** Where a forgotten password is reset. */
+    password_reset?: AppLink
+    /** Same-origin path to open after a sign-up. */
+    after_sign_up?: string
+  }[]
   version: string
   channels: string[]
   source_channels?: string[]
@@ -998,7 +1009,7 @@ export const api = {
 
   // auth
   me: () => jsonFetch<User>("/api/auth/me"),
-  register: (body: { email: string; password: string; name?: string }) =>
+  register: (body: { email: string; password: string; name?: string; accept_terms?: boolean }) =>
     jsonFetch<User>("/api/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
