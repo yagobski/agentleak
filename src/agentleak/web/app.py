@@ -698,7 +698,18 @@ def _project_model(project: dict[str, Any], last_run: dict[str, Any] | None) -> 
 
 
 # ----------------------------------------------------------------------
-def create_app(store: Store | None = None, *, serve_ui: bool | None = None):  # noqa: ANN201
+def create_app(  # noqa: ANN201
+    store: Store | None = None,
+    *,
+    serve_ui: bool | None = None,
+    extensions: Any = None,
+):
+    """Build the FastAPI application.
+
+    ``extensions`` is a list of :class:`agentleak.web.extensions.Extension`.
+    Left as ``None``, the extensions declared by installed packages are loaded
+    (never in local mode); pass ``[]`` to load none.
+    """
     # When AGENTLEAK_NO_UI=1 (or running via the Vite dev server) the backend
     # is a pure API server and never serves the built static bundle.
     _load_dotenv()
@@ -729,10 +740,21 @@ def create_app(store: Store | None = None, *, serve_ui: bool | None = None):  # 
         public_user,
         valid_email,
     )
+    from .extensions import ExtensionContext, Extensions, discover
     from .limits import Limits, client_ip, month_start, next_month_start
     from .triage_api import record_fingerprints, register_triage_routes
 
-    db = store or Store()
+    # Resolve runtime limits (quotas, per-IP throttles, BYOK) from the
+    # environment. Local/self-hosted stays unlimited; AGENTLEAK_PUBLIC_MODE=1
+    # turns on the free-for-agents hosted-service defaults.
+    limits = Limits.from_env()
+    # Add-on packages (see web/extensions.py). A local, single-user workspace
+    # loads none unless they are passed in explicitly.
+    if extensions is None:
+        extensions = [] if limits.local_mode else discover()
+    exts = Extensions(extensions)
+
+    db = store or exts.create_store() or Store()
     app = FastAPI(
         title="AgentLeak",
         description="Privacy-leakage testing for single-agent and multi-agent systems.",
@@ -741,10 +763,6 @@ def create_app(store: Store | None = None, *, serve_ui: bool | None = None):  # 
         redoc_url="/api/redoc",
     )
 
-    # Resolve runtime limits (quotas, per-IP throttles, BYOK) from the
-    # environment. Local/self-hosted stays unlimited; AGENTLEAK_PUBLIC_MODE=1
-    # turns on the free-for-agents hosted-service defaults.
-    limits = Limits.from_env()
     # A hosted, multi-account deployment must not call model endpoints on its
     # own private network on a user's behalf; a self-hosted one usually has to.
     set_outbound_guard(limits.public_mode)
@@ -946,7 +964,7 @@ def create_app(store: Store | None = None, *, serve_ui: bool | None = None):  # 
 
     def _quota_status(owner_id: str) -> dict[str, Any]:
         """Current free-tier usage for an account (0 quota ⇒ unlimited)."""
-        quota = limits.free_monthly_quota
+        quota = exts.monthly_quota(owner_id, limits.free_monthly_quota)
         used = db.owner_usage_since(owner_id, month_start()) if quota else 0
         return {
             "limit": quota,
@@ -962,14 +980,17 @@ def create_app(store: Store | None = None, *, serve_ui: bool | None = None):  # 
         Admins and self-hosted (quota=0) installs are never limited. Call this
         BEFORE running a metered action; record the action with ``_meter``.
         """
-        if not limits.free_monthly_quota or is_admin:
+        if is_admin:
+            return
+        quota = exts.monthly_quota(owner_id, limits.free_monthly_quota)
+        if not quota:
             return
         used = db.owner_usage_since(owner_id, month_start())
-        if used >= limits.free_monthly_quota:
+        if used >= quota:
             raise HTTPException(
                 status_code=429,
                 detail=(
-                    f"Monthly free-tier quota reached ({limits.free_monthly_quota} "
+                    f"Monthly quota reached ({quota} "
                     "actions). It resets on the 1st (UTC), or self-host AgentLeak "
                     "for unlimited use."
                 ),
@@ -1326,6 +1347,9 @@ def create_app(store: Store | None = None, *, serve_ui: bool | None = None):  # 
                     "Self-hosted / local instance — no quota, LLM keys from env allowed."
                 ),
             },
+            # Add-on packages this server loaded (web/extensions.py). Empty on
+            # a plain install; listed so none can run unseen.
+            "extensions": exts.meta(),
         }
 
     @app.get("/api/schemas")
@@ -2826,6 +2850,20 @@ def create_app(store: Store | None = None, *, serve_ui: bool | None = None):  # 
     # Static bundle is only served in production / `agentleak serve` mode.
     # In dev, AGENTLEAK_NO_UI=1 disables this so the Vite dev server is the
     # sole UI (it already proxies /api/* to this FastAPI process).
+    # Extensions add their routes here: after the core API, before the page
+    # catch-all below, which would otherwise answer for them.
+    exts.setup(
+        ExtensionContext(
+            app=app,
+            store=db,
+            limits=limits,
+            require_user=require_user,
+            require_admin=require_admin,
+            public_base_url=_public_base_url,
+            session_response=_session_response,
+        )
+    )
+
     index_file = _STATIC_DIR / "index.html"
     if _serve_ui and index_file.exists():
         assets = _STATIC_DIR / "assets"
