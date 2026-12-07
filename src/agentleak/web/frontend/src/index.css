@@ -511,6 +511,10 @@
 .auth-alt { display: grid; gap: 8px; margin-top: 14px; }
 .auth-alt-link { display: flex; align-items: center; justify-content: center; height: 44px; border-radius: 8px; border: 1px solid var(--s-8e8e87); color: inherit; font-size: 14px; font-weight: 560; text-decoration: none; }
 .auth-alt-link:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.auth-alt-link[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+.auth-terms { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--s-8e8e87); }
+.auth-terms input { margin-top: 3px; width: 15px; height: 15px; flex: none; accent-color: currentColor; }
+.auth-terms a { color: var(--s-ebeae5); text-decoration: underline; text-underline-offset: 3px; }
 .auth-switch { margin: 20px 0 0; text-align: center; font-size: 13px; color: var(--s-8e8e87); }
 .auth-switch a { color: var(--s-ebeae5); text-decoration: underline; text-underline-offset: 4px; }
 

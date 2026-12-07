@@ -7,7 +7,7 @@ interface AuthState {
   user: User | null
   loading: boolean
   login: (email: string, password: string) => Promise<void>
-  register: (email: string, password: string, name?: string) => Promise<void>
+  register: (email: string, password: string, name?: string, acceptTerms?: boolean) => Promise<void>
   logout: () => Promise<void>
   refresh: () => Promise<void>
   setUser: (user: User | null) => void
@@ -43,8 +43,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(await api.login({ email, password }))
   }, [])
 
-  const register = useCallback(async (email: string, password: string, name?: string) => {
-    setUser(await api.register({ email, password, name }))
+  const register = useCallback(async (email: string, password: string, name?: string, acceptTerms?: boolean) => {
+    setUser(await api.register({ email, password, name, ...(acceptTerms ? { accept_terms: true } : {}) }))
   }, [])
 
   const logout = useCallback(async () => {

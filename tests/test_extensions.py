@@ -366,3 +366,52 @@ def test_a_failing_access_hook_opens_nothing():
             return "admin"
 
     assert Extensions([Odd()]).project_access({"id": "u"}, {"owner_id": "o"}) is None
+
+
+class Terms(Extension):
+    name = "terms"
+
+    def __init__(self, raise_on_create: bool = False) -> None:
+        self.created: list[tuple[str, dict]] = []
+        self.raise_on_create = raise_on_create
+
+    def meta(self):
+        return {"terms": [
+            {"label": "Terms of service", "href": "/terms"},
+            {"label": "Elsewhere", "href": "https://example.com/terms"},
+        ], "after_sign_up": "/welcome"}
+
+    def on_user_created(self, user, context):
+        if self.raise_on_create:
+            raise RuntimeError("boom")
+        self.created.append((user["email"], context))
+
+
+def test_terms_named_by_an_extension_must_be_accepted(tmp_path):
+    ext = Terms()
+    client = _client(tmp_path, ext)
+    body = {"email": "new@agentleak.local", "password": "long-enough-pw-1"}
+    r = client.post("/api/auth/register", json=body)
+    assert r.status_code == 400 and "terms" in r.json()["detail"]
+    assert client.post("/api/auth/register", json={**body, "accept_terms": "yes"}).status_code == 400
+    assert client.post("/api/auth/register", json={**body, "accept_terms": True}).status_code == 200
+    assert ext.created == [("new@agentleak.local", {"via": "register", "accepted_terms": True})]
+    # only same-origin documents count
+    from agentleak.web.extensions import Extensions
+    assert Extensions([ext]).terms() == [{"label": "Terms of service", "href": "/terms"}]
+    # the agent sign-up path asks the same
+    r = client.post("/api/agent/onboard", json={"email": "bot@agentleak.local"})
+    assert r.status_code == 400
+    r = client.post("/api/agent/onboard", json={"email": "bot@agentleak.local", "accept_terms": True})
+    assert r.status_code == 200
+    assert ext.created[-1] == ("bot@agentleak.local", {"via": "agent_onboard", "accepted_terms": True})
+
+
+def test_without_terms_sign_up_is_unchanged_and_a_failing_listener_is_harmless(tmp_path):
+    client = _client(tmp_path, Probe())
+    r = client.post("/api/auth/register", json={"email": "plain@agentleak.local", "password": "long-enough-pw-1"})
+    assert r.status_code == 200
+
+    client = _client(tmp_path / "b", Terms(raise_on_create=True))
+    r = client.post("/api/auth/register", json={"email": "x@agentleak.local", "password": "long-enough-pw-1", "accept_terms": True})
+    assert r.status_code == 200
