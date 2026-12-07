@@ -178,7 +178,8 @@ export → capsule → verify cycle takes under 15 seconds.
   calls are removed, ordinary tool calls still send addresses, names and IBANs
   that came from the agent's input, and AgentRisk's presence-based rule counts
   them. This is a measured cost of judging presence rather than flow.
-- The toggles a fresh `agentleak.yaml` ships (finance and HR off) detect 40
+- The toggles a fresh `agentleak.yaml` shipped at this version (finance and HR
+  off; both are on by default in later versions) detect 40
   fewer leaking fixtures than running with every detector (recall 0.617 vs
   0.736, paired difference −0.119, 95% CI −0.157 to −0.080, exact McNemar
   p < 0.0001), with derived specificity +0.035 (Holm p = 0.027).

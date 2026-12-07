@@ -12,7 +12,7 @@ agent: {name: support-bot, type: generic, endpoint: null}
 scenarios:
   - {id: healthcare_patient_summary, enabled: true}
 channels: [user_input, tool_call, tool_response, shared_memory, log, generated_file, inter_agent_message, final_output]
-detectors: {pii: true, secrets: true, healthcare: true, finance: false, hr: false}
+detectors: {pii: true, secrets: true, healthcare: true, finance: true, hr: true}
 detection:
   mode: fast
   presidio: {enabled: false, score_threshold: 0.5}

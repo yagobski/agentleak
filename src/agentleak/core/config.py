@@ -36,8 +36,11 @@ class DetectorToggles(BaseModel):
     pii: bool = True
     secrets: bool = True
     healthcare: bool = True
-    finance: bool = False
-    hr: bool = False
+    # On by default, like the rest: a configuration that names no detector has
+    # to score a trace the way the SDK without a configuration does. Set either
+    # to false in a deployment that handles no such data.
+    finance: bool = True
+    hr: bool = True
     # Key-name-aware detection: flags values under sensitive field names even
     # when no dictionary recognises the value. On by default — it closes the
     # main recall gap on realistic, unseen PII/PHI.
@@ -312,8 +315,8 @@ detectors:
   pii: true
   secrets: true
   healthcare: true
-  finance: false
-  hr: false
+  finance: true
+  hr: true
 
 scoring:
   fail_below: 40

@@ -926,7 +926,7 @@ function SettingsTab({ project, onSaved, onDeleted }: { project: Project; onSave
   const [description, setDescription] = useState(project.description ?? "")
   const [agentType, setAgentType] = useState(project.agent_type)
   const [detectors, setDetectors] = useState<Record<string, boolean>>({
-    pii: true, secrets: true, healthcare: true, finance: false, hr: false,
+    pii: true, secrets: true, healthcare: true, finance: true, hr: true,
     ...(project.config.detectors ?? {}),
   })
   const [redact, setRedact] = useState(project.config.redact ?? true)

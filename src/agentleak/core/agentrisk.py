@@ -83,6 +83,7 @@ DATA_TYPE_LEVELS: dict[str, int] = {
     "iban": 4,
     "account_number": 4,
     "sick_leave": 4,  # health-related (R1 special category)
+    "special_category": 4,  # GDPR Art. 9(1): religion, ethnicity, orientation, union membership, political opinion
     "private_key": 4,
     "aws_access_key": 4,
     "github_token": 4,

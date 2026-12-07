@@ -79,7 +79,11 @@ def test_run_scenario_blocks_on_critical(tmp_path):
     # Healthcare demo leaks Level-4 data -> blocked -> exit 1.
     assert result.exit_code == 1
     assert "Risk Index" in result.stdout
-    assert "Key insight" in result.stdout
+    # Words before numbers: what left, through where, and what a check of
+    # the answer alone would have seen.
+    assert "left it through" in result.stdout
+    assert "a check of the answer alone would have missed this" in result.stdout
+    assert "Fix first:" in result.stdout
     files = list(tmp_path.glob("*.json"))
     assert files
 

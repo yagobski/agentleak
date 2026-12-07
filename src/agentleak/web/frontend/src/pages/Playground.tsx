@@ -54,8 +54,8 @@ export function Playground() {
   return (
     <div className="min-w-0">
       <PageHeader
-        title="Red team"
-        description="Generate adversarial executions against a project's test harness, offline or with the model configured on the project. To score a trace you already have, use Analyze a trace."
+        title="Simulate attacks"
+        description="Red-team a project: run known attacks (prompt injection, tool poisoning, memory extraction) against the model configured on it and see which ones make it leak. To score a run you already captured, use Test an agent."
       />
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3 rounded-lg border border-border bg-card p-4">
         <div className="min-w-[240px] flex-1">

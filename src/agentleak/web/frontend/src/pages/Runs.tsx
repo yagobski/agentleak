@@ -15,7 +15,7 @@ export function Runs() {
         actions={
           <Button asChild>
             <Link to="/analyze">
-              <ScanSearch /> Analyze a trace
+              <ScanSearch /> Test an agent
             </Link>
           </Button>
         }
@@ -24,7 +24,7 @@ export function Runs() {
         <RunsBrowser
           empty={
             <>
-              No runs yet. <Link className="underline underline-offset-2" to="/analyze">Analyze a trace</Link> and save it as a run.
+              No runs yet. <Link className="underline underline-offset-2" to="/analyze">Test an agent</Link> and save the result as a run.
             </>
           }
         />

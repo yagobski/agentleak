@@ -13,8 +13,8 @@ run offline, need no API key and use synthetic data only.
 python examples/research/compare_detectors.py research-demo
 ```
 
-Runs the bundled corpus twice (every detector, then the default
-`agentleak.yaml` toggles with finance and HR off), compares the runs paired by
+Runs the bundled corpus twice (every detector, then with finance and HR off,
+the `agentleak.yaml` default through 0.20.1), compares the runs paired by
 scenario, and writes the paper exports. Takes a few seconds.
 
 The same thing from the shell:
