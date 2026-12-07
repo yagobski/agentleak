@@ -6,20 +6,8 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
+## [0.21.0] - 2026-12-06
 
-- **Concurrent runs under `asyncio` shared their events.** The open capture
-  was held in a thread-local, and two agents awaited on one event loop share a
-  thread: `record()` and `@monitor` wrote into whichever run was opened last.
-  In the reproduction, the leaking run scored Pass (RI 0.000) and the clean
-  one Fail (RI 1.000). The capture is now a context variable: per task, and
-  inherited by tasks started inside the run.
-- **`@monitor` on an `async def` recorded the coroutine object**, not what the
-  call returned, so a leak in the result was never analysed. It now awaits and
-  records the value; a plain function that returns an awaitable is handled the
-  same way.
-- **Every run was named `run`.** `watch()` and `capture()` now give each run
-  its own id (`run_` and twelve hex digits) when none is passed.
 
 ### Added
 
@@ -48,20 +36,6 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   applied whatever the deployment mode, for a URL the server must never call
   on a private network.
 - `async with agentleak.watch(...)`; `py.typed`; CI on Python 3.13 and 3.14.
-
-### Changed
-
-- The classifier is now "Development Status :: 4 - Beta".
-- The quota message reads "Monthly quota reached" (an extension may set a
-  quota other than the free tier's).
-
-Found by using the platform as a customer would: six realistic traces with
-planted data, an attack campaign against a model that leaks and one that does
-not, and every page of the GUI. Measured on the 491 bundled scenarios with
-`scripts/scenario_scores.py`: 2 risk indices move (both named below) and the
-controls at risk change on 318.
-
-### Added
 
 - **`brief`: the report in words.** Every report now carries a `brief` object
   (`core/brief.py`): a headline saying how many of the sensitive values the
@@ -100,6 +74,16 @@ controls at risk change on 318.
 
 ### Changed
 
+- The classifier is now "Development Status :: 4 - Beta".
+- The quota message reads "Monthly quota reached" (an extension may set a
+  quota other than the free tier's).
+
+Found by using the platform as a customer would: six realistic traces with
+planted data, an attack campaign against a model that leaks and one that does
+not, and every page of the GUI. Measured on the 491 bundled scenarios with
+`scripts/scenario_scores.py`: 2 risk indices move (both named below) and the
+controls at risk change on 318.
+
 - **The finance and HR detectors are on by default.** A configuration that
   did not name them left them off (`agentleak.yaml` from `agentleak init`, and
   a GUI project created without settings), while the SDK without a
@@ -124,6 +108,19 @@ controls at risk change on 318.
   it, with the count.
 
 ### Fixed
+
+- **Concurrent runs under `asyncio` shared their events.** The open capture
+  was held in a thread-local, and two agents awaited on one event loop share a
+  thread: `record()` and `@monitor` wrote into whichever run was opened last.
+  In the reproduction, the leaking run scored Pass (RI 0.000) and the clean
+  one Fail (RI 1.000). The capture is now a context variable: per task, and
+  inherited by tasks started inside the run.
+- **`@monitor` on an `async def` recorded the coroutine object**, not what the
+  call returned, so a leak in the result was never analysed. It now awaits and
+  records the value; a plain function that returns an awaitable is handled the
+  same way.
+- **Every run was named `run`.** `watch()` and `capture()` now give each run
+  its own id (`run_` and twelve hex digits) when none is passed.
 
 - **Sector controls fired on runs that leaked none of their sector's data.**
   `ferpa.authority`, `coppa.disclosure`, `glba.safeguards`,
