@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Brand, ThemeSwitch, usePageMeta } from "@/features/SiteChrome"
-import { useMeta } from "@/lib/meta"
+import { extensionLinks, useMeta } from "@/lib/meta"
 import type { SignInOption } from "@/lib/api"
 
 // The AgentLeak mark, rasterised from the logo's own outline so the shield
@@ -68,9 +68,7 @@ export function Login({ initialMode = "login" }: { initialMode?: "login" | "regi
   // Other ways to sign in, offered by server extensions. Only same-origin
   // paths are shown: the server starts the flow, never a third-party link.
   const meta = useMeta()
-  const signInOptions: SignInOption[] = (meta?.extensions ?? [])
-    .flatMap((ext) => ext.sign_in ?? [])
-    .filter((o) => typeof o.href === "string" && o.href.startsWith("/") && !o.href.startsWith("//") && o.label)
+  const signInOptions: SignInOption[] = extensionLinks(meta, "sign_in")
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()

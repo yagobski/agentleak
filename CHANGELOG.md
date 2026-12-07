@@ -6,6 +6,16 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-06
+
+### Added
+
+- **Sidebar links from extensions.** An extension's `meta()` can list
+  `app_links` (`{"label", "href"}`); the app's sidebar shows them to a
+  signed-in account, same-origin paths only, as `sign_in` already was. A
+  hosted service uses it to link its organization page. See
+  `docs/extensions.md`.
+
 ## [0.21.0] - 2026-12-06
 
 

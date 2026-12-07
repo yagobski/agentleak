@@ -24,6 +24,10 @@ same-origin path (one that starts with a single `/`) is shown, so an extension
 can add a sign-in method (single sign-on, for example) whose routes it serves
 itself, and finish it with `ctx.session_response(user)`.
 
+It can also return `app_links`, in the same shape. The app's sidebar shows
+each one to a signed-in account, as a full-page link (the extension serves
+that page itself, not the app), under the same same-origin rule.
+
 ### Shared projects
 
 A project has one owner. `project_access` lets an extension open it to other

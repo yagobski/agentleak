@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useState } from "react"
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom"
 import {
+  Building2,
   FolderKanban,
   LayoutDashboard,
   Library,
@@ -13,7 +14,8 @@ import {
   Swords,
   UserCog,
 } from "lucide-react"
-import { loadMeta } from "@/lib/meta"
+import { extensionLinks, loadMeta } from "@/lib/meta"
+import type { AppLink } from "@/lib/api"
 import { useAuth } from "@/lib/auth"
 import {
   Breadcrumb,
@@ -80,8 +82,15 @@ function AppSidebar() {
   const { setOpenMobile } = useSidebar()
   const { user, logout } = useAuth()
   const [version, setVersion] = useState("")
+  // Pages a server extension serves itself (an organization console, say).
+  const [extraLinks, setExtraLinks] = useState<AppLink[]>([])
   useEffect(() => {
-    loadMeta().then((m) => setVersion(m.version)).catch(() => {})
+    loadMeta()
+      .then((m) => {
+        setVersion(m.version)
+        setExtraLinks(extensionLinks(m, "app_links"))
+      })
+      .catch(() => {})
   }, [])
   useEffect(() => {
     setOpenMobile(false)
@@ -127,6 +136,18 @@ function AppSidebar() {
 
       <SidebarFooter>
         <SidebarMenu>
+          {user &&
+            extraLinks.map((link) => (
+              <SidebarMenuItem key={link.href}>
+                <SidebarMenuButton asChild tooltip={link.label}>
+                  {/* A full page load: the extension serves this page, not the app. */}
+                  <a href={link.href}>
+                    <Building2 />
+                    <span>{link.label}</span>
+                  </a>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
           {user?.is_admin && (
             <SidebarMenuItem>
               <SidebarMenuButton asChild isActive={isActivePath(pathname, "/admin", false)} tooltip="Administration">

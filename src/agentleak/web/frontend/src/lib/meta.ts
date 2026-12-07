@@ -1,7 +1,28 @@
 // SPDX-FileCopyrightText: 2026 AgentLeak contributors
 // SPDX-License-Identifier: MIT
 import { useEffect, useState } from "react"
-import { api, type Meta } from "./api"
+import { api, type AppLink, type Meta, type SignInOption } from "./api"
+
+/**
+ * Links an extension asks the app to show. Only a same-origin path is kept:
+ * the server it runs on serves the page, never a third-party address.
+ */
+export function sameOriginLinks<T extends AppLink | SignInOption>(links: readonly unknown[]): T[] {
+  return links.filter(
+    (o): o is T =>
+      !!o &&
+      typeof (o as T).href === "string" &&
+      typeof (o as T).label === "string" &&
+      (o as T).label.trim() !== "" &&
+      (o as T).href.startsWith("/") &&
+      !(o as T).href.startsWith("//") &&
+      !(o as T).href.includes("\\"),
+  )
+}
+
+export function extensionLinks(meta: Meta | null, key: "sign_in" | "app_links"): AppLink[] {
+  return sameOriginLinks<AppLink>((meta?.extensions ?? []).flatMap((ext) => (Array.isArray(ext[key]) ? ext[key]! : [])))
+}
 
 // /api/meta is static for the life of the server process: fetch it once and
 // share the promise, instead of every page re-requesting it.
