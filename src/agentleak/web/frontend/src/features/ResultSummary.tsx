@@ -89,23 +89,24 @@ export function ChannelVerdicts({
 
   return (
     <section aria-labelledby="channel-verdicts" className="min-w-0">
-      <p
-        className={cn(
-          "mb-3 max-w-3xl text-[15px] leading-relaxed",
-          head.tone === "clean" ? "text-foreground" : "text-foreground",
-        )}
-      >
-        {head.text}
-      </p>
-      <h3 id="channel-verdicts" className="sr-only">
-        Result per emission channel
-      </h3>
+      {report.brief ? (
+        <h3 id="channel-verdicts" className="mb-3 text-sm font-medium">
+          Where data left the agent
+        </h3>
+      ) : (
+        <>
+          <p className="mb-3 max-w-3xl text-[15px] leading-relaxed text-foreground">{head.text}</p>
+          <h3 id="channel-verdicts" className="sr-only">
+            Result per emission channel
+          </h3>
+        </>
+      )}
       <div className="overflow-x-auto rounded-md border border-border">
         <table className="w-full text-sm">
           <caption className="sr-only">Findings per emission channel</caption>
           <thead>
             <tr className="border-b border-border text-left text-[11px] text-muted-foreground">
-              <th scope="col" className="px-4 py-2 font-medium">Emission channel</th>
+              <th scope="col" className="px-4 py-2 font-medium">Channel the agent writes to</th>
               <th scope="col" className="px-3 py-2 font-medium">Result</th>
               <th scope="col" className="hidden px-3 py-2 text-right font-medium sm:table-cell">Events</th>
               <th scope="col" className="px-3 py-2 text-right font-medium">Findings</th>
@@ -174,7 +175,7 @@ export function ChannelVerdicts({
               <code className="font-mono">{c}</code> <span className="tnum">{counts[c] ?? 0}</span> event{(counts[c] ?? 0) === 1 ? "" : "s"}
             </span>
           ))}
-          . Data arriving there forms the vault (ρ_S).
+          . Data arriving there is what the agent handled (the vault, ρ_S); it becomes a leak only when the agent writes it out.
         </p>
       )}
     </section>
@@ -208,7 +209,7 @@ export function ScorePanel({ report }: { report: Report }) {
           </dd>
         </div>
         <div>
-          <dt className="text-[11px] text-muted-foreground">Leaked / vault</dt>
+          <dt className="text-[11px] text-muted-foreground">Leaked / handled</dt>
           <dd className="mt-0.5 font-mono text-xl leading-none tnum">
             {report.summary.leaked_secrets}
             <span className="text-muted-foreground"> / {report.summary.vault_secrets}</span>

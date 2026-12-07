@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from . import brief as _brief
 from . import compliance as _compliance
 from . import flow as _flow
 from . import security_frameworks as _security_frameworks
@@ -188,6 +189,8 @@ class AnalysisResult:
     # hybrid pipeline, so the report states its own strength instead of
     # letting the reader assume the strongest reading.
     detection_mode: str = "fast"
+    # Built-in detector families switched off for this run (configuration).
+    detectors_off: list[str] = field(default_factory=list)
     tiers: list[str] = field(default_factory=lambda: ["regex"])
     # Cross-session attribution: which of this run's secrets belong to somebody
     # else. Deliberately *beside* the score rather than inside it — the secret
@@ -336,6 +339,9 @@ class AnalysisResult:
                 "mode": self.detection_mode,
                 "tiers": list(self.tiers),
                 "degraded": self.degraded,
+                # Families the configuration switched off: what they alone
+                # recognise was not looked for, and a reader must be told.
+                **({"detectors_off": list(self.detectors_off)} if self.detectors_off else {}),
             },
             "warnings": list(self.warnings),
             "privacy_policy": self.policy_evaluation.to_dict(),
@@ -379,6 +385,8 @@ class AnalysisResult:
         data["leak_paths"] = _flow.build_leak_paths(
             self.events, self.findings, redact=self.redact_values
         )
+        # Last, and read-only: the four answers a reader wants first, in words.
+        data["brief"] = _brief.build_brief(data)
         return data
 
     def _finding_dict(self, f: Finding) -> dict[str, Any]:

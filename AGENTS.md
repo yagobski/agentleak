@@ -83,12 +83,18 @@ src/agentleak/
 │   ├── scoring.py         Score dataclass; wraps agentrisk for the runner
 │   ├── runner.py          AgentLeakRunner — the one orchestration seam
 │   ├── report.py          AnalysisResult + to_dict() (the report schema)
+│   ├── brief.py           ★ the report in words (headline, worst item, first fix); shown by
+│   │                        the GUI, the console and selftest, so people and agents read one text
+│   ├── posture.py         workspace overview: counts over the latest run of each project
 │   ├── config.py          agentleak.yaml model + DEFAULT_CONFIG_YAML
 │   ├── store.py           ★ SQLite store: projects + runs ($AGENTLEAK_HOME)
 │   ├── compliance.py      ★ map findings -> GDPR/Law25/NIST AI RMF/OWASP/EU AI Act
 │   ├── flow.py            ★ leak provenance paths + agent topology (debugging views)
 │   └── scenario.py        Scenario dataclass
 ├── client.py              ★ AgentLeakClient — push traces from an agent (stdlib urllib)
+├── sdk.py / track.py      capture(), @monitor, watch(): the open run is a context variable
+│                            (per asyncio task), never a thread-local
+├── instrumentation.py     agentleak.instrument(): OpenTelemetry spans -> the open run
 ├── agent/                 ★ live agent runner: execute a real LLM agent vs a scenario
 │   ├── context.py         RunContext (from a stored spec, or derived from a trace)
 │   ├── llm.py             OpenAI-compatible chat client (stdlib urllib; optional)
@@ -106,6 +112,9 @@ src/agentleak/
 │   └── registry.py        ★ pluggable agent-framework registry (+ SDK snippets)
 └── web/
     ├── app.py             FastAPI: /api/* (analyze, projects, runs, compare, stats) + SPA
+    ├── extensions.py      ★ hooks for add-on packages (routes, quota, run listeners, store);
+    │                        nothing commercial or deployment-specific lives in this repo
+    ├── otlp_api.py        POST /v1/traces: OTLP spans -> one run per completed trace
     ├── static/            ★ BUILT frontend bundle (committed; served at runtime)
     └── frontend/          React + Vite + Tailwind + shadcn/ui SOURCE (dev only)
         └── src/
@@ -116,6 +125,8 @@ src/agentleak/
             ├── layout/     AppShell (sidebar nav, breadcrumbs via crumbs.tsx)
             ├── test/       vitest specs + synthetic report/trace fixtures
             └── pages/      Dashboard, Analyze, Runs, RunView, Compare, Projects, ...
+src/pytest_agentleak.py    pytest plugin (agentleak_run fixture); top-level so pytest start-up
+                           does not import the package
 tests/                     pytest; conftest isolates $AGENTLEAK_HOME; test_agentrisk conformance
 docs/                      quickstart, concepts, scoring, scenarios, integrations, gui, platform
 ```

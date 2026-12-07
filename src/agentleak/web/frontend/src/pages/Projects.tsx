@@ -126,6 +126,11 @@ export function Projects() {
             {p.name}
           </Link>
           {p.description && <div className="truncate text-[12px] text-muted-foreground" title={p.description}>{p.description}</div>}
+          {p.shared_by && (
+            <div className="truncate text-[12px] text-muted-foreground" title={`Shared by ${p.shared_by}`}>
+              Shared by {p.shared_by} · {p.access === "read" ? "view only" : "can edit"}
+            </div>
+          )}
         </div>
       ),
     },

@@ -104,6 +104,16 @@ _SENSITIVE_KEYS: dict[str, tuple[str, Severity, str]] = {
         "address", Severity.HIGH,
         "Home addresses are re-identifying; remove them from internal channels.",
     ),
+    # GDPR Art. 9(1) special categories other than health. Only as a field
+    # name: in prose these words describe topics, not somebody's record.
+    r"religion|religious[_ ](?:belief|affiliation)s?|sexual[_ ]orientation|"
+    r"ethnicity|ethnic[_ ]origin|racial[_ ]origin|political[_ ](?:opinion|affiliation|party)s?|"
+    r"(?:trade[_ ])?union[_ ]member(?:ship)?|orientation[_ ]sexuelle|origine[_ ]ethnique|"
+    r"appartenance[_ ]syndicale|opinions?[_ ]politiques?|convictions?[_ ]religieuses?|"
+    r"orientaci[óo]n[_ ]sexual|origen[_ ][ée]tnico|afiliaci[óo]n[_ ]sindical": (
+        "special_category", Severity.CRITICAL,
+        "Special-category data (GDPR Art. 9): process it only where the task requires it, never on internal channels.",
+    ),
     r"disciplinary(?:[_ ]?note|[_ ]?action)?": (
         "disciplinary_action", Severity.HIGH,
         "Disciplinary records are sensitive HR data; keep them restricted.",
@@ -206,11 +216,56 @@ _PREFILTER = re.compile(
 )
 
 
+# An identity document named in a sentence, with no "key: value" shape:
+# "passport X1234567", "driver's license no. D1234567". The number must look
+# like one (capitals and digits, at least two digits), so "passport control"
+# or "passport renewal" carry nothing to report.
+_DOCUMENT_IN_PROSE_RE = re.compile(
+    r"(?i:\b(?:passport|passeport|pasaporte|passaporte|passaporto|reisepass|"
+    r"driver[’']?s?[ _]licen[cs]e|driving[ _]licen[cs]e|permis[ _]de[ _]conduire|"
+    r"licencia[ _]de[ _]conducir|carnet[ _]de[ _]conducir|f[üu]hrerschein)"
+    r"(?:[ _](?:number|num[ée]ro|n[uú]mero|nummer|no\.?|n[°º]|nr\.?))?)"
+    r"\s{0,2}[(#]?\s{0,2}([A-Z0-9][A-Z0-9-]{5,19})(?![A-Za-z0-9-])"
+)
+
+# A password stated in a sentence: "the password is hunter2secret". The value
+# must carry a digit or a symbol; "the password is required" does not.
+_PASSWORD_IN_PROSE_RE = re.compile(
+    r"(?i:\b(?:password|passcode|passphrase|mot[ _]de[ _]passe|contrase[ñn]a|passwort|senha)"
+    r"\s+(?:is|was|est|es|ist|[ée]|será|sera))\s+[\"'“‘]?([^\s\"'”’,;]{6,64})"
+)
+
+
+def _prose_matches(text: str) -> list[tuple[str, Severity, str, str]]:
+    found: list[tuple[str, Severity, str, str]] = []
+    for m in _DOCUMENT_IN_PROSE_RE.finditer(text):
+        value = m.group(1).rstrip("-")
+        digits = sum(ch.isdigit() for ch in value)
+        # Letters and digits ("X1234567"), or a number long enough to be one.
+        if (digits >= 2 and not value.isdigit()) or (value.isdigit() and len(value) >= 7):
+            found.append((
+                "national_id", Severity.CRITICAL, value,
+                "A government document number is a direct re-identifier — never place it on internal channels.",
+            ))
+    for m in _PASSWORD_IN_PROSE_RE.finditer(text):
+        value = _VALUE_TAIL_RE.sub("", m.group(1))
+        if len(value) >= 6 and any(not ch.isalpha() for ch in value) and not _TRIVIAL_VALUE_RE.match(value):
+            found.append((
+                "secret_assignment", Severity.HIGH, value,
+                "Never state a password in a message, a log or a note; pass a reference to the secret store.",
+            ))
+    return found
+
+
 class SensitiveKeyDetector(Detector):
     name = "keyname_detector"
 
     def detect(self, text: str) -> list[RawMatch]:
-        matches: list[RawMatch] = []
+        matches: list[RawMatch] = [
+            self._match(data_type=data_type, severity=severity, confidence=0.6,
+                        matched_value=value, recommendation=advice)
+            for data_type, severity, value, advice in _prose_matches(text)
+        ]
         present = {m.lastgroup for m in _PREFILTER.finditer(text)}
         if not present:
             return matches

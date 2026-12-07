@@ -114,9 +114,14 @@ detectors:
   pii: true
   secrets: true
   healthcare: true
-  finance: false
-  hr: false
+  finance: true
+  hr: true
 ```
+
+All five are on by default, so a configuration that does not name a group runs
+it. Turn a group off for a deployment that handles no such data; the report
+then lists it under `detection.detectors_off` and the summary says what was
+not looked for.
 
 Add custom regex rules:
 

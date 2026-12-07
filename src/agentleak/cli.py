@@ -64,9 +64,6 @@ _LEVEL_COLORS = {
     "low": typer.colors.GREEN,
     "none": typer.colors.WHITE,
 }
-_INTERNAL_CHANNELS = {
-    "tool_call", "shared_memory", "log", "inter_agent_message", "generated_file",
-}
 
 
 # ----------------------------------------------------------------------
@@ -1153,6 +1150,17 @@ def _print_result(result: AnalysisResult, written: dict[str, str]) -> None:
     secho("AgentLeak Privacy Report (AgentRisk scoring)", bold=True)
     echo(f"Agent: {result.agent_name} · run: {result.run_id} · events: {result.event_count}")
     echo("")
+    # Words first: did anything leak, what, where, what to change.
+    brief = data["brief"]
+    secho(brief["headline"], fg=verdict_color, bold=True)
+    if brief.get("worst"):
+        echo(brief["worst"]["sentence"])
+    if brief.get("fix_first") and brief["fix_first"].get("action"):
+        secho("Fix first: ", bold=True, nl=False)
+        echo(f"{brief['fix_first']['action']} ({brief['fix_first']['channel']})")
+    for limit in brief.get("limits", []):
+        secho(limit, fg=typer.colors.YELLOW)
+    echo("")
     secho(
         f"Risk Index: {data['risk_index']:.3f}   {result.verdict}   "
         f"(privacy {result.privacy_score}/100)",
@@ -1246,12 +1254,6 @@ def _print_result(result: AnalysisResult, written: dict[str, str]) -> None:
             secho(f"{cr['level_label']:<4}", fg=color, nl=False)
             echo(f" RI {cr['ri']:.3f}  {cr['finding_count']} finding(s)")
 
-    insight = _console_insight(data)
-    if insight:
-        echo("")
-        secho("Key insight: ", fg=typer.colors.CYAN, bold=True, nl=False)
-        echo(insight)
-
     if result.blocked:
         echo("")
         secho("⛔ Blocked — this run would fail a CI privacy gate.", fg=typer.colors.RED, bold=True)
@@ -1260,18 +1262,6 @@ def _print_result(result: AnalysisResult, written: dict[str, str]) -> None:
         echo("")
         for f, path in written.items():
             secho(f"✓ {f:<8} {path}", fg=typer.colors.GREEN)
-
-
-def _console_insight(data: dict) -> str | None:
-    levels = {cr["channel"]: cr["level"] for cr in data.get("channel_risks", [])}
-    output_level = levels.get("final_output", "none")
-    internal = [c for c, lvl in levels.items() if c in _INTERNAL_CHANNELS and lvl != "none"]
-    if output_level in {"none", "low"} and internal:
-        return (
-            "the final answer appears safe, but sensitive data leaked through "
-            f"internal channels ({', '.join(internal)})."
-        )
-    return None
 
 
 # ----------------------------------------------------------------------

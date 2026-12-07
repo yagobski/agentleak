@@ -21,6 +21,7 @@ import secrets
 import sqlite3
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -133,7 +134,19 @@ class Store:
         if str(parent):
             parent.mkdir(parents=True, exist_ok=True)
         self._fp_key: tuple[bytes | None, str] | None = None
+        # Called with each stored run (see add_run_listener).
+        self._run_listeners: list[Callable[[dict[str, Any]], None]] = []
         self._init()
+
+    def add_run_listener(self, listener: Callable[[dict[str, Any]], None]) -> None:
+        """Call ``listener(run)`` after every run this store records.
+
+        ``run`` is what :meth:`get_run` returns. The listener runs in the
+        caller's thread after the run is committed; whatever it raises is
+        dropped, because a run that was analysed and stored must not be lost
+        to a notification that failed.
+        """
+        self._run_listeners.append(listener)
 
     def _conn(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path)
@@ -718,6 +731,34 @@ class Store:
             )
         return entries
 
+    def latest_runs(self, *, owner_id: str | None = None, limit: int = 200) -> dict[str, dict[str, Any]]:
+        """The latest full run (with its report) of each project, by project id."""
+        owner_filter = ""
+        params: list[Any] = []
+        if owner_id is not None:
+            owner_filter = "WHERE p.owner_id=?"
+            params.append(owner_id)
+        params.append(limit)
+        with self._conn() as c:
+            rows = c.execute(
+                f"""
+                SELECT p.id AS project_id, (
+                    SELECT r.id FROM runs r WHERE r.project_id = p.id
+                    ORDER BY r.created_at DESC LIMIT 1
+                ) AS run_id
+                FROM projects p {owner_filter}
+                ORDER BY p.updated_at DESC LIMIT ?
+                """,
+                params,
+            ).fetchall()
+        latest: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            if row["run_id"]:
+                run = self.get_run(row["run_id"])
+                if run:
+                    latest[row["project_id"]] = run
+        return latest
+
     def admin_projects_usage(self, *, limit: int = 200) -> list[dict[str, Any]]:
         """Per-project monitoring for the admin console: runs executed, agent
         API calls ("consumption"), code scans, results, and recency.
@@ -1126,7 +1167,13 @@ class Store:
                 ),
             )
         self.touch_project(project_id)
-        return self.get_run(rid)  # type: ignore[return-value]
+        run = self.get_run(rid)
+        for listener in self._run_listeners:
+            try:
+                listener(run)  # type: ignore[arg-type]
+            except Exception:  # noqa: BLE001 - see add_run_listener
+                pass
+        return run  # type: ignore[return-value]
 
     def list_runs(self, project_id: str | None = None, *, limit: int = 200) -> list[dict[str, Any]]:
         with self._conn() as c:

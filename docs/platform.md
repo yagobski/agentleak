@@ -20,13 +20,18 @@ agentleak serve            # http://127.0.0.1:8000
 
 ## Pages
 
-- **Dashboard** — projects, runs, average Risk Index, blocked-run count, recent runs.
+- **Overview** — over the latest run of each project: agents tested, leaking and
+  stopped by the gate; the agents to look at first, each with its latest run
+  said in one sentence; the channels data leaves through; the data types; the
+  compliance controls at risk. A project with no run is listed as untested.
+  An empty workspace shows a three-step start instead. Data: `GET /api/overview`.
+- **Test an agent** — score a trace instantly; nothing is saved unless you save it as a run.
+- **Simulate attacks** — red-team campaigns against a project (see [redteam.md](redteam.md)).
 - **Projects** — create and open projects.
 - **Project → Audit** — run a scenario or pasted trace using the project's config.
 - **Project → Runs** — history + **Compare** two runs (weight-robust dominance).
 - **Project → Connect** — copy-paste SDK snippet for that agent framework.
 - **Project → Settings** — edit detectors, vault, custom rules, redaction.
-- **Playground** — score a trace instantly, nothing saved.
 - **Scenarios** — the built-in synthetic scenario library.
 - **Administration** (admins only) — accounts, usage, and platform health.
 

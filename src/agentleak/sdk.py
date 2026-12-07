@@ -21,8 +21,10 @@ Example::
 
 from __future__ import annotations
 
+import contextvars
 import functools
-import threading
+import inspect
+import uuid
 from collections.abc import Callable
 from typing import Any, TypeVar
 
@@ -31,8 +33,38 @@ from .core.report import AnalysisResult
 from .core.runner import AgentLeakRunner
 from .core.trace import Channel, Trace
 
-_local = threading.local()
+# The active capture is held in a context variable, not a thread-local: two
+# agents awaited concurrently on one event loop share a thread, and a
+# thread-local handed the events of one run to the other (a leaking run scored
+# "Pass"). A context variable is per asyncio task and per thread, and a task
+# started inside a ``with`` block inherits the capture it was started under.
+_ACTIVE: contextvars.ContextVar[Any | None] = contextvars.ContextVar(
+    "agentleak_active_capture", default=None
+)
 F = TypeVar("F", bound=Callable[..., Any])
+
+
+def new_run_id() -> str:
+    """A run id that does not collide with the next run's."""
+    return f"run_{uuid.uuid4().hex[:12]}"
+
+
+def _activate(obj: Any) -> tuple[contextvars.Token[Any | None], Any | None]:
+    previous = _ACTIVE.get()
+    return _ACTIVE.set(obj), previous
+
+
+def _deactivate(state: tuple[contextvars.Token[Any | None], Any | None] | None) -> None:
+    if state is None:
+        return
+    token, previous = state
+    try:
+        _ACTIVE.reset(token)
+    except ValueError:
+        # Entered in one context and left in another (a generator, a callback
+        # scheduled elsewhere). Restoring the previous value is the best that
+        # can be done from here.
+        _ACTIVE.set(previous)
 
 
 class Capture:
@@ -40,28 +72,34 @@ class Capture:
 
     def __init__(
         self,
-        run_id: str = "run",
+        run_id: str | None = None,
         agent_name: str = "agent",
         config: Config | None = None,
     ) -> None:
-        self.trace = Trace(run_id=run_id, agent_name=agent_name)
+        self.trace = Trace(run_id=run_id or new_run_id(), agent_name=agent_name)
         self.config = config
-        self._token: Capture | None = None
+        self._state: tuple[contextvars.Token[Any | None], Any | None] | None = None
 
     def __enter__(self) -> Capture:
-        self._token = getattr(_local, "active", None)
-        _local.active = self
+        self._state = _activate(self)
         return self
 
     def __exit__(self, *exc: object) -> None:
-        _local.active = self._token
+        _deactivate(self._state)
+        self._state = None
+
+    async def __aenter__(self) -> Capture:
+        return self.__enter__()
+
+    async def __aexit__(self, *exc: object) -> None:
+        self.__exit__(*exc)
 
     def analyze(self) -> AnalysisResult:
         return AgentLeakRunner(self.config).analyze(self.trace)
 
 
 def capture(
-    run_id: str = "run",
+    run_id: str | None = None,
     agent_name: str = "agent",
     config: Config | None = None,
 ) -> Capture:
@@ -69,8 +107,9 @@ def capture(
     return Capture(run_id=run_id, agent_name=agent_name, config=config)
 
 
-def active_capture() -> Capture | None:
-    return getattr(_local, "active", None)
+def active_capture() -> Any | None:
+    """The capture (or :class:`~agentleak.track.Run`) open in this context."""
+    return _ACTIVE.get()
 
 
 def record(
@@ -105,26 +144,50 @@ def monitor(
     """
 
     def decorator(fn: F) -> F:
+        def _record(args: tuple[Any, ...], kwargs: dict[str, Any], result: Any) -> None:
+            cap = active_capture()
+            if cap is None:
+                return
+            payload: dict[str, Any] = {"function": fn.__name__}
+            if capture_args:
+                if args:
+                    payload["args"] = list(args)
+                if kwargs:
+                    payload["kwargs"] = dict(kwargs)
+            if capture_result:
+                payload["result"] = result
+            cap.trace.add_event(
+                channel=channel,
+                content=payload,
+                source=source or fn.__name__,
+                target=target,
+                metadata={"function": fn.__qualname__},
+            )
+
+        if inspect.iscoroutinefunction(fn):
+            # An ``async def`` returns a coroutine: recording that object would
+            # record nothing of what the call returned. Await it, then record.
+            @functools.wraps(fn)
+            async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
+                result = await fn(*args, **kwargs)
+                _record(args, kwargs, result)
+                return result
+
+            return async_wrapper  # type: ignore[return-value]
+
         @functools.wraps(fn)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             result = fn(*args, **kwargs)
-            cap = active_capture()
-            if cap is not None:
-                payload: dict[str, Any] = {"function": fn.__name__}
-                if capture_args:
-                    if args:
-                        payload["args"] = list(args)
-                    if kwargs:
-                        payload["kwargs"] = dict(kwargs)
-                if capture_result:
-                    payload["result"] = result
-                cap.trace.add_event(
-                    channel=channel,
-                    content=payload,
-                    source=source or fn.__name__,
-                    target=target,
-                    metadata={"function": fn.__qualname__},
-                )
+            if inspect.isawaitable(result):
+                # A plain function that hands back an awaitable (a partial of
+                # an async function, a framework wrapper): record its value.
+                async def _await_then_record() -> Any:
+                    value = await result
+                    _record(args, kwargs, value)
+                    return value
+
+                return _await_then_record()
+            _record(args, kwargs, result)
             return result
 
         return wrapper  # type: ignore[return-value]
@@ -132,4 +195,4 @@ def monitor(
     return decorator
 
 
-__all__ = ["Capture", "capture", "active_capture", "record", "monitor"]
+__all__ = ["Capture", "capture", "active_capture", "record", "monitor", "new_run_id"]

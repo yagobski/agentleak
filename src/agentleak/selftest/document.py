@@ -363,6 +363,15 @@ def _next_steps(
     return steps
 
 
+def _worst_headline(reports: list[dict[str, Any]]) -> str | None:
+    """The plain-language headline of the riskiest report, or None without one."""
+    briefed = [r for r in reports if isinstance(r.get("brief"), dict)]
+    if not briefed:
+        return None
+    worst = max(briefed, key=lambda r: float(r.get("risk_index") or 0.0))
+    return str(worst["brief"].get("headline") or "") or None
+
+
 def build_document(
     *,
     mode: str,
@@ -471,6 +480,9 @@ def build_document(
         "outcome": outcome,
         "exit_code": EXIT_CODES[outcome],
         "summary": summary,
+        # The worst input, said in words: the same sentence the GUI and the
+        # console lead with (report.brief.headline).
+        "headline": _worst_headline(reports),
         "verdict": verdict,
         "risk_index": round(risk_index, 4) if risk_index is not None else None,
         "privacy_score": privacy_score,
@@ -491,6 +503,7 @@ def build_document(
                 "risk_index": i.report.get("risk_index"),
                 "privacy_score": i.report.get("privacy_score"),
                 "blocked": bool(i.report.get("blocked")),
+                "headline": (i.report.get("brief") or {}).get("headline"),
                 "canaries_planted": i.canaries_planted,
                 "notes": i.notes,
             }

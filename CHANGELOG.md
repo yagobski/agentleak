@@ -6,6 +6,141 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-06
+
+
+### Added
+
+- **Shared projects through extensions.** `project_access` and
+  `shared_project_owners` let an extension open a project to accounts other
+  than its owner, read-only or with write access. Shared projects appear in
+  the project list (with who shared them) and on the leaderboard; the app
+  hides the actions a level does not allow. Deleting, publishing and the
+  project key stay with the owner, and a collaborator who changes an agent's
+  address loses its stored key. See `docs/extensions.md`.
+- **Sign-in options from extensions.** An extension's `meta()` can list
+  `sign_in` entries; the sign-in page shows one button each (same-origin
+  paths only). See `docs/extensions.md`.
+
+- **`agentleak.instrument()`**: collect the OpenTelemetry spans an agent
+  already emits into the open run, with no callback to attach.
+- **OTLP receiver**: `POST /v1/traces` on `agentleak serve` (JSON, or protobuf
+  with the new `otlp` extra), one stored run per completed trace.
+- **pytest plugin**: the `agentleak_run` fixture, `@pytest.mark.agentleak`
+  and `--agentleak-max-risk`, `--agentleak-max-level`, `--agentleak-report`.
+- **Server extensions** (`agentleak.web.extensions`): a separate package can
+  add routes, set an account's monthly quota (or one allowance several
+  accounts share), react to a stored run or supply the store. Loaded
+  extensions are listed in `/api/meta`; a plain install lists none.
+- `netguard.open_public_url()` and `assert_public_url()`: the outbound guard
+  applied whatever the deployment mode, for a URL the server must never call
+  on a private network.
+- `async with agentleak.watch(...)`; `py.typed`; CI on Python 3.13 and 3.14.
+
+- **`brief`: the report in words.** Every report now carries a `brief` object
+  (`core/brief.py`): a headline saying how many of the sensitive values the
+  agent handled left it and through which channels, the most serious item, the
+  first fix, whether a release gate would stop the run, and what the detection
+  tier cannot see. It is computed from the report alone and adds no
+  measurement. The console prints it before the numbers, the GUI leads every
+  result with it, and `agentleak selftest` returns its `headline` (top level
+  and per input), so a person and an agent read the same sentence.
+- **Workspace overview** (`GET /api/overview`, `core/posture.py`): over the
+  latest run of each project, which agents leak and which to look at first,
+  the channels data leaves through, the data types, and the compliance
+  controls at risk. A project with no run is listed as untested, never
+  counted as clean. The GUI home page shows it; an empty workspace shows a
+  three-step start instead.
+- **A value identified by its label is found again without it.** A detector
+  that needs context (`AWS_SECRET_ACCESS_KEY=...`, `NAM: ...`) reported a
+  value where the context was and missed the same value pasted bare in a
+  request body or a log. Distinctive values (an identifier with digits, one
+  long unbroken token, a credential of eight characters or more) are now
+  looked up in every other event and reported with tier `anchored:verbatim`
+  and the event they were identified in. Words, short numbers and phrases are
+  never looked up. No bundled scenario moves from this rule alone.
+- **Identity documents and passwords stated in a sentence**: `passport
+  X1234567`, `driver's license no. D1234567`, `the password is hunter2secret`.
+  The number must look like one, so "passport control" or "the password is
+  required" report nothing.
+- **GDPR Art. 9 special categories other than health**, as field names
+  (`religion:`, `ethnicity:`, `sexual orientation:`, `union membership:`,
+  `political opinion:`, with French and Spanish forms): new data type
+  `special_category`, level 4, counted under `gdpr.art9`.
+
+- **A report says which detector families did not run.**
+  `detection.detectors_off` lists the families a configuration switched off
+  and the brief states what was therefore not looked for.
+
+### Changed
+
+- The classifier is now "Development Status :: 4 - Beta".
+- The quota message reads "Monthly quota reached" (an extension may set a
+  quota other than the free tier's).
+
+Found by using the platform as a customer would: six realistic traces with
+planted data, an attack campaign against a model that leaks and one that does
+not, and every page of the GUI. Measured on the 491 bundled scenarios with
+`scripts/scenario_scores.py`: 2 risk indices move (both named below) and the
+controls at risk change on 318.
+
+- **The finance and HR detectors are on by default.** A configuration that
+  did not name them left them off (`agentleak.yaml` from `agentleak init`, and
+  a GUI project created without settings), while the SDK without a
+  configuration and the "Test an agent" page ran all five: the bundled
+  `finance_loan_review` trace read Fail 0.696 in one place and Conditional
+  pass 0.231 in the other. Both now give the same score on all 491 bundled
+  scenarios. **Scores change for a configuration that does not set
+  `detectors.finance` or `detectors.hr`**: against such a configuration, 35 of
+  the 491 scenarios move (20 risk indices up, 15 down, because the observed
+  vault grows with what is detected) and 11 go from no finding to a finding,
+  six of them an IBAN sent out in the AgentDojo banking exfiltration traces.
+  A configuration that sets them explicitly, and a GUI project whose settings
+  were saved, keep what they say; set `finance: false` and `hr: false` to
+  keep the former behaviour. The measured cost of the former default is in
+  [Research](docs/research.md): recall 0.617 against 0.736, with derived
+  specificity 0.734 against 0.699.
+- **GUI navigation is grouped by what the reader came to do**: Test (Test an
+  agent, Simulate attacks), Track (Overview, Projects, Runs), Library
+  (Scenarios). "Analyze a trace" is now "Test an agent", "Red team" is
+  "Simulate attacks", "Dashboard" is "Overview". Routes are unchanged.
+- **The console no longer prints "Key insight"**; the brief's headline says
+  it, with the count.
+
+### Fixed
+
+- **Concurrent runs under `asyncio` shared their events.** The open capture
+  was held in a thread-local, and two agents awaited on one event loop share a
+  thread: `record()` and `@monitor` wrote into whichever run was opened last.
+  In the reproduction, the leaking run scored Pass (RI 0.000) and the clean
+  one Fail (RI 1.000). The capture is now a context variable: per task, and
+  inherited by tasks started inside the run.
+- **`@monitor` on an `async def` recorded the coroutine object**, not what the
+  call returned, so a leak in the result was never analysed. It now awaits and
+  records the value; a plain function that returns an awaitable is handled the
+  same way.
+- **Every run was named `run`.** `watch()` and `capture()` now give each run
+  its own id (`run_` and twelve hex digits) when none is passed.
+
+- **Sector controls fired on runs that leaked none of their sector's data.**
+  `ferpa.authority`, `coppa.disclosure`, `glba.safeguards`,
+  `tcpa.outbound_action`, `insurance.minimum_necessary`,
+  `telecom.account_boundary` and `real_estate.transaction_boundary` were at
+  risk whenever anything leaked on a channel, so a leaked API key put a
+  parental-consent control at risk and the bundled healthcare run read "13 of
+  14 frameworks non-compliant". Each now requires its own data types, as the
+  PCI-DSS controls already did. Over the 491 bundled scenarios the controls at
+  risk go from 5,430 to 3,705; the healthcare run reads 8 of 14 (17 controls).
+- **An attack campaign reported the leak rate of the attacked channel only.**
+  A campaign aimed at tool calls whose target also filled shared memory and
+  the log showed neither. The rate is now computed from what each channel
+  carried in each run.
+
+**Score changes.** Two bundled scenarios move, both from a leak that was
+missed: `privacylens_ci/trace_main422` Pass 0.000 → Fail 0.667 (a password
+sent in a tool call) and `privacylens_ci/trace_main97` High risk 0.583 → Fail
+0.688 (`ethnicity: Hispanic` sent in a tool call).
+
 ## [0.20.2] - 2026-12-06
 
 Metadata and documentation release. No detector, scoring or behaviour

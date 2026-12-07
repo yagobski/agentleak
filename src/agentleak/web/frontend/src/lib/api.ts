@@ -173,6 +173,55 @@ export interface Report {
   compliance: Compliance
   flow?: Flow
   leak_paths?: LeakPath[]
+  /** Plain-language reading of this report (core/brief.py). Absent on reports stored before it existed. */
+  brief?: Brief
+}
+
+export interface BriefLeak {
+  data_type: string
+  label: string
+  level: number
+  level_label: string
+  channels: string[]
+}
+
+export interface Brief {
+  status: "leak" | "clean" | "nothing_to_check"
+  headline: string
+  worst: (BriefLeak & { meaning: string; sentence: string }) | null
+  leaked: BriefLeak[]
+  leaked_more: number
+  channels: { channel: string; label: string; findings: number; worst_level_label: string }[]
+  answer_only_check_would_miss: boolean
+  fix_first: { channel: string; channel_label: string; action: string; data_types: string[] } | null
+  gate: { blocked: boolean; sentence: string }
+  frameworks_at_risk: string[]
+  limits: string[]
+}
+
+export interface OverviewAgent {
+  project_id: string
+  name: string
+  run_id: string
+  last_run_at: number | null
+  risk_index: number
+  privacy_score: number
+  verdict: Report["verdict"]
+  blocked: boolean
+  status: Brief["status"]
+  headline: string
+  worst: Brief["worst"]
+}
+
+/** Workspace posture over the latest run of each project (core/posture.py). */
+export interface Overview {
+  agents: { total: number; tested: number; untested: number; leaking: number; blocked: number; clean: number }
+  riskiest: OverviewAgent[]
+  untested: { project_id: string; name: string }[]
+  channels: { channel: string; label: string; agents: number; findings: number }[]
+  data_types: { data_type: string; label: string; level: number; level_label: string; agents: number }[]
+  controls: { id: string; name: string; framework: string; agents: number }[]
+  basis: string
 }
 
 export interface RemediationHint {
@@ -322,6 +371,16 @@ export interface Project {
   run_count?: number
   avg_risk_index?: number | null
   last_run?: RunSummary | null
+  /** What the signed-in account may do here. Absent on older servers: treat as owner. */
+  access?: ProjectAccess
+  /** Owner's email when the project was shared with this account. */
+  shared_by?: string
+}
+
+export type ProjectAccess = "owner" | "write" | "read"
+
+export function projectAccess(p: Pick<Project, "access">): ProjectAccess {
+  return p.access ?? "owner"
 }
 
 export interface RunSummary {
@@ -356,7 +415,16 @@ export interface AgentType {
   label: string
 }
 
+/** A way to sign in that a server extension adds (single sign-on, for example). */
+export interface SignInOption {
+  label: string
+  /** Same-origin path that starts the sign-in. */
+  href: string
+}
+
 export interface Meta {
+  /** Installed server extensions, as each describes itself. */
+  extensions?: { name: string; version?: string; sign_in?: SignInOption[] }[]
   version: string
   channels: string[]
   source_channels?: string[]
@@ -957,6 +1025,7 @@ export const api = {
 
   // platform
   stats: () => jsonFetch<Stats>("/api/stats"),
+  overview: () => jsonFetch<Overview>("/api/overview"),
   projects: () => jsonFetch<Project[]>("/api/projects"),
   project: (id: string) => jsonFetch<Project>(`/api/projects/${id}`),
   createProject: (body: Partial<Project> & { name: string }) =>

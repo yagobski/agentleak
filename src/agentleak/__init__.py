@@ -19,7 +19,7 @@ Quick start::
 
 from __future__ import annotations
 
-__version__ = "0.20.2"
+__version__ = "0.21.0"
 
 from .client import AgentLeakClient, AgentSelfClient, connect
 from .core.agentcard import AgentCard, fetch_agent_card, parse_agent_card
@@ -41,6 +41,7 @@ from .core.scenario import Scenario
 from .core.scoring import Score, score_findings, verdict_for
 from .core.store import Store
 from .core.trace import CHANNELS, Channel, Event, Trace
+from .instrumentation import instrument
 from .monitor import Alert, Monitor
 from .sdk import Capture, capture, monitor, record
 from .track import Run, watch
@@ -78,6 +79,7 @@ __all__ = [
     "record",
     # unified one-line API
     "watch",
+    "instrument",
     "Monitor",
     "Alert",
     "Run",

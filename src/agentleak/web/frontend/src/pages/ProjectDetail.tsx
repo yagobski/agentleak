@@ -17,6 +17,7 @@ import {
   DETECTORS,
   DETECTOR_LABEL,
 } from "@/lib/api"
+import { projectAccess } from "@/lib/api"
 import { agentLabel } from "@/lib/agents"
 import { useAgentTypes } from "@/lib/hooks"
 import { Button } from "@/components/ui/button"
@@ -51,7 +52,7 @@ export function ProjectDetail() {
   const [runs, setRuns] = useState<RunSummary[]>([])
   const [notFound, setNotFound] = useState(false)
   const [params, setParams] = useSearchParams()
-  const tab = params.get("tab") ?? "audit"
+  const requested = params.get("tab")
 
   const reload = useCallback(() => {
     api.project(id).then(setProject).catch(() => setNotFound(true))
@@ -69,6 +70,15 @@ export function ProjectDetail() {
     )
   if (!project) return <div className="h-40 rounded-lg bg-muted motion-safe:animate-pulse" aria-busy="true" aria-label="Loading project" />
 
+  // The server enforces access; the page only hides what would be refused.
+  const access = projectAccess(project)
+  const canWrite = access !== "read"
+  const isOwner = access === "owner"
+  const tabs = ["audit", "card", "agents", "model", "runs", "redteam", "connect", "settings"].filter(
+    (t) => (canWrite || !["audit", "redteam", "settings"].includes(t)) && (isOwner || t !== "connect"),
+  )
+  const tab = requested && tabs.includes(requested) ? requested : tabs[0]
+
   return (
     <div className="min-w-0">
       <PageHeader
@@ -80,6 +90,11 @@ export function ProjectDetail() {
             <span className="tnum">{project.run_count ?? runs.length} runs</span>
             {project.avg_risk_index != null ? <span className="tnum"> · mean RI {project.avg_risk_index.toFixed(3)}</span> : null}
             {project.description ? <span className="mt-1 block">{project.description}</span> : null}
+            {project.shared_by ? (
+              <span className="mt-1 block">
+                Shared by {project.shared_by} · {canWrite ? "you can run tests and edit it" : "view only"}
+              </span>
+            ) : null}
           </>
         }
       />
@@ -87,41 +102,49 @@ export function ProjectDetail() {
       <Tabs value={tab} onValueChange={(v) => setParams((p) => { const n = new URLSearchParams(p); n.set("tab", v); return n })}>
         <div className="overflow-x-auto">
         <TabsList className="h-auto justify-start">
-          <TabsTrigger value="audit">Test</TabsTrigger>
+          {canWrite && <TabsTrigger value="audit">Test</TabsTrigger>}
           <TabsTrigger value="card">Identity &amp; code</TabsTrigger>
           <TabsTrigger value="agents">Test agents ({project.config.agents?.length ?? 0})</TabsTrigger>
           <TabsTrigger value="model">System map</TabsTrigger>
           <TabsTrigger value="runs">Runs ({project.run_count ?? runs.length})</TabsTrigger>
-          <TabsTrigger value="redteam">Adversarial</TabsTrigger>
-          <TabsTrigger value="connect">Integrate</TabsTrigger>
-          <TabsTrigger value="settings">Settings</TabsTrigger>
+          {canWrite && <TabsTrigger value="redteam">Adversarial</TabsTrigger>}
+          {isOwner && <TabsTrigger value="connect">Integrate</TabsTrigger>}
+          {canWrite && <TabsTrigger value="settings">Settings</TabsTrigger>}
         </TabsList>
         </div>
 
-        <TabsContent value="audit">
-          <AuditTab project={project} onRan={reload} />
-        </TabsContent>
+        {canWrite && (
+          <TabsContent value="audit">
+            <AuditTab project={project} onRan={reload} />
+          </TabsContent>
+        )}
         <TabsContent value="card">
-          <AgentCardView project={project} onChange={reload} />
+          <AgentCardView project={project} onChange={reload} readOnly={!canWrite} />
         </TabsContent>
         <TabsContent value="agents">
-          <AgentsTab project={project} onChange={reload} />
+          <AgentsTab project={project} onChange={reload} readOnly={!canWrite} />
         </TabsContent>
         <TabsContent value="model">
           <ModelTab project={project} />
         </TabsContent>
         <TabsContent value="runs">
-          <RunsTab projectId={project.id} runs={runs} onChange={reload} />
+          <RunsTab projectId={project.id} runs={runs} onChange={reload} readOnly={!canWrite} />
         </TabsContent>
-        <TabsContent value="redteam">
-          <RedTeamView projectId={project.id} />
-        </TabsContent>
-        <TabsContent value="connect">
-          <ConnectTab project={project} />
-        </TabsContent>
-        <TabsContent value="settings">
-          <SettingsTab project={project} onSaved={reload} onDeleted={() => nav("/projects")} />
-        </TabsContent>
+        {canWrite && (
+          <TabsContent value="redteam">
+            <RedTeamView projectId={project.id} />
+          </TabsContent>
+        )}
+        {isOwner && (
+          <TabsContent value="connect">
+            <ConnectTab project={project} />
+          </TabsContent>
+        )}
+        {canWrite && (
+          <TabsContent value="settings">
+            <SettingsTab project={project} onSaved={reload} onDeleted={() => nav("/projects")} canDelete={isOwner} />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   )
@@ -327,7 +350,7 @@ function AuditTab({ project, onRan }: { project: Project; onRan: () => void }) {
 // ---------------------------------------------------------------- Agents
 const BLANK_AGENT = { name: "", role: "assistant", framework: "generic", description: "", base_url: "", model: "", api_key: "", tools: [] as ToolConfig[] }
 
-function AgentsTab({ project, onChange }: { project: Project; onChange: () => void }) {
+function AgentsTab({ project, onChange, readOnly = false }: { project: Project; onChange: () => void; readOnly?: boolean }) {
   const agentTypes = useAgentTypes()
   const agents = project.config.agents ?? []
   const [editing, setEditing] = useState<string | null>(null) // agent id, "new", or null
@@ -406,9 +429,11 @@ function AgentsTab({ project, onChange }: { project: Project; onChange: () => vo
               mirror your deployed system; use <b className="text-foreground">Integrate</b> to submit real traces.
             </p>
           </div>
-          <Button size="sm" onClick={startNew}>
-            <Plus /> Add agent
-          </Button>
+          {!readOnly && (
+            <Button size="sm" onClick={startNew}>
+              <Plus /> Add agent
+            </Button>
+          )}
         </div>
 
         {agents.length === 0 ? (
@@ -448,12 +473,16 @@ function AgentsTab({ project, onChange }: { project: Project; onChange: () => vo
                       </div>
                     )}
                   </div>
-                  <Button variant="ghost" size="icon" className="size-7" onClick={() => startEdit(a)}>
-                    <Pencil className="size-3.5" />
-                  </Button>
-                  <Button variant="ghost" size="icon" className="size-7 text-sev-l4" onClick={() => remove(a)}>
-                    <Trash2 className="size-3.5" />
-                  </Button>
+                  {!readOnly && (
+                    <>
+                      <Button variant="ghost" size="icon" className="size-7" aria-label={`Edit ${a.name}`} onClick={() => startEdit(a)}>
+                        <Pencil className="size-3.5" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="size-7 text-sev-l4" aria-label={`Remove ${a.name}`} onClick={() => remove(a)}>
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </>
+                  )}
                 </div>
               )
             })}
@@ -461,7 +490,7 @@ function AgentsTab({ project, onChange }: { project: Project; onChange: () => vo
         )}
       </Card>
 
-      {editing && (
+      {editing && !readOnly && (
         <Card className="space-y-4 p-5">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium">{editing === "new" ? "New agent" : "Edit agent"}</h3>
@@ -627,7 +656,7 @@ function ModelTab({ project }: { project: Project }) {
 }
 
 // ---------------------------------------------------------------- Runs
-function RunsTab({ projectId, runs, onChange }: { projectId: string; runs: RunSummary[]; onChange: () => void }) {
+function RunsTab({ projectId, runs, onChange, readOnly = false }: { projectId: string; runs: RunSummary[]; onChange: () => void; readOnly?: boolean }) {
   const [pending, setPending] = useState<RunSummary | null>(null)
 
   if (!runs.length) {
@@ -647,7 +676,7 @@ function RunsTab({ projectId, runs, onChange }: { projectId: string; runs: RunSu
           showProject={false}
           caption="Runs in this project"
           exportName={`runs-${projectId}`}
-          extraColumns={[
+          extraColumns={readOnly ? [] : [
             {
               id: "delete",
               header: "",
@@ -916,7 +945,7 @@ export function gateToPolicy(g: Gate, existing?: Record<string, unknown>): { pol
   return { policy: out }
 }
 
-function SettingsTab({ project, onSaved, onDeleted }: { project: Project; onSaved: () => void; onDeleted: () => void }) {
+function SettingsTab({ project, onSaved, onDeleted, canDelete = true }: { project: Project; onSaved: () => void; onDeleted: () => void; canDelete?: boolean }) {
   const agentTypes = useAgentTypes()
   const meta = useMeta()
   const emissions = channelSplit(meta).emissions
@@ -926,7 +955,7 @@ function SettingsTab({ project, onSaved, onDeleted }: { project: Project; onSave
   const [description, setDescription] = useState(project.description ?? "")
   const [agentType, setAgentType] = useState(project.agent_type)
   const [detectors, setDetectors] = useState<Record<string, boolean>>({
-    pii: true, secrets: true, healthcare: true, finance: false, hr: false,
+    pii: true, secrets: true, healthcare: true, finance: true, hr: true,
     ...(project.config.detectors ?? {}),
   })
   const [redact, setRedact] = useState(project.config.redact ?? true)
@@ -1184,9 +1213,13 @@ function SettingsTab({ project, onSaved, onDeleted }: { project: Project; onSave
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button type="button" variant="ghost" className="text-sev-l4 hover:text-sev-l4" onClick={() => setConfirmDelete(true)}>
-          <Trash2 /> Delete project
-        </Button>
+        {canDelete ? (
+          <Button type="button" variant="ghost" className="text-sev-l4 hover:text-sev-l4" onClick={() => setConfirmDelete(true)}>
+            <Trash2 /> Delete project
+          </Button>
+        ) : (
+          <span className="text-[12px] text-muted-foreground">Only the owner can delete this project.</span>
+        )}
         <Button type="submit" disabled={busy}>
           {busy && <Loader2 className="animate-spin motion-reduce:animate-none" />} Save changes
         </Button>

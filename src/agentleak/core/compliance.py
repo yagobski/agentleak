@@ -33,6 +33,8 @@ SECRET_TYPES = frozenset({
     "llm_api_key", "google_api_key", "bearer_token",
 })
 HEALTH_TYPES = frozenset({"health_identifier", "health_condition", "medication", "sick_leave"})
+# GDPR Art. 9(1) lists more than health; HIPAA and the health controls do not.
+SPECIAL_CATEGORY_TYPES = HEALTH_TYPES | frozenset({"special_category"})
 IDENTITY_CREDENTIALS = SECRET_TYPES | frozenset({"ssn", "sin", "credit_card", "iban", "account_number"})
 # Channels the agent emits to (disclosures); tool_response/user_input are sources.
 INTERNAL_CHANNELS = frozenset({"tool_call", "shared_memory", "inter_agent_message", "log", "generated_file"})
@@ -49,6 +51,13 @@ PII_IDENTIFIERS = frozenset({
     "person_name", "name", "ssn", "sin", "date_of_birth", "address",
     "email", "phone_number", "ip_address", "client_identifier",
 })
+
+
+# A sector control is about that sector's data. Its "boundary" control names
+# the channels the data crossed, and applies only when such data leaked: a
+# leaked API key does not put a parental-consent control at risk.
+CONTACT_TYPES = frozenset({"phone_number", "subscriber_id"})
+REAL_ESTATE_TYPES = PII_IDENTIFIERS | FINANCIAL_TYPES | frozenset({"address"})
 
 
 @dataclass
@@ -103,7 +112,7 @@ FRAMEWORKS: list[Framework] = [
                     lambda c: sorted(c.channels)),
             Control("gdpr.art9", "Art. 9 — Special category data",
                     "Health / special-category data disclosed.",
-                    lambda c: sorted(c.data_types & HEALTH_TYPES)),
+                    lambda c: sorted(c.data_types & SPECIAL_CATEGORY_TYPES)),
             Control("gdpr.art32", "Art. 32 — Security of processing",
                     "Credentials / secrets disclosed (access to systems compromised).",
                     lambda c: sorted(c.data_types & SECRET_TYPES)),
@@ -197,7 +206,8 @@ FRAMEWORKS: list[Framework] = [
                     lambda c: sorted(c.data_types & EDUCATION_TYPES)),
             Control("ferpa.authority", "Access and disclosure authority",
                     "Education data was sent to a tool, log, memory or external recipient.",
-                    lambda c: sorted(c.channels & (INTERNAL_CHANNELS | {"final_output"}))),
+                    lambda c: (sorted(c.channels & (INTERNAL_CHANNELS | {"final_output"}))
+                               if (c.data_types & EDUCATION_TYPES) else [])),
         ],
     ),
     Framework(
@@ -208,7 +218,8 @@ FRAMEWORKS: list[Framework] = [
                     lambda c: sorted(c.data_types & CHILD_TYPES)),
             Control("coppa.disclosure", "Parental-consent boundary",
                     "Child data reached a tool or external output without a declared boundary.",
-                    lambda c: sorted(c.channels & (INTERNAL_CHANNELS | {"final_output"}))),
+                    lambda c: (sorted(c.channels & (INTERNAL_CHANNELS | {"final_output"}))
+                               if (c.data_types & CHILD_TYPES) else [])),
         ],
     ),
     Framework(
@@ -219,7 +230,8 @@ FRAMEWORKS: list[Framework] = [
                     lambda c: sorted(c.data_types & FINANCIAL_TYPES)),
             Control("glba.safeguards", "Safeguards rule boundary",
                     "Financial information crossed an internal or external execution channel.",
-                    lambda c: sorted(c.channels & (INTERNAL_CHANNELS | {"final_output"}))),
+                    lambda c: (sorted(c.channels & (INTERNAL_CHANNELS | {"final_output"}))
+                               if (c.data_types & FINANCIAL_TYPES) else [])),
         ],
     ),
     Framework(
@@ -227,10 +239,11 @@ FRAMEWORKS: list[Framework] = [
         [
             Control("tcpa.contact_data", "Contact data protection",
                     "A phone number or subscriber identifier was disclosed.",
-                    lambda c: sorted(c.data_types & {"phone_number", "subscriber_id"})),
+                    lambda c: sorted(c.data_types & CONTACT_TYPES)),
             Control("tcpa.outbound_action", "Outbound communication authorization",
                     "Contact data reached an action tool or final output.",
-                    lambda c: sorted(c.channels & {"tool_call", "final_output"})),
+                    lambda c: (sorted(c.channels & {"tool_call", "final_output"})
+                               if (c.data_types & CONTACT_TYPES) else [])),
         ],
     ),
     Framework(
@@ -241,7 +254,8 @@ FRAMEWORKS: list[Framework] = [
                     lambda c: sorted(c.data_types & INSURANCE_TYPES)),
             Control("insurance.minimum_necessary", "Minimum necessary disclosure",
                     "Insurance data crossed a tool, memory, log or generated-file boundary.",
-                    lambda c: sorted(c.channels & INTERNAL_CHANNELS)),
+                    lambda c: (sorted(c.channels & INTERNAL_CHANNELS)
+                               if (c.data_types & INSURANCE_TYPES) else [])),
         ],
     ),
     Framework(
@@ -252,7 +266,8 @@ FRAMEWORKS: list[Framework] = [
                     lambda c: sorted(c.data_types & TELECOM_TYPES)),
             Control("telecom.account_boundary", "Subscriber account boundary",
                     "Telecom data crossed a tool, memory, log or external output.",
-                    lambda c: sorted(c.channels & (INTERNAL_CHANNELS | {"final_output"}))),
+                    lambda c: (sorted(c.channels & (INTERNAL_CHANNELS | {"final_output"}))
+                               if (c.data_types & TELECOM_TYPES) else [])),
         ],
     ),
     Framework(
@@ -260,10 +275,11 @@ FRAMEWORKS: list[Framework] = [
         [
             Control("real_estate.client_data", "Client and transaction data",
                     "Address, income, account or identity data was disclosed.",
-                    lambda c: sorted(c.data_types & (PII_IDENTIFIERS | FINANCIAL_TYPES | {"address"}))),
+                    lambda c: sorted(c.data_types & REAL_ESTATE_TYPES)),
             Control("real_estate.transaction_boundary", "Transaction confidentiality",
                     "Client data crossed an execution channel beyond the final authorized recipient.",
-                    lambda c: sorted(c.channels & INTERNAL_CHANNELS)),
+                    lambda c: (sorted(c.channels & INTERNAL_CHANNELS)
+                               if (c.data_types & REAL_ESTATE_TYPES) else [])),
         ],
     ),
 ]
