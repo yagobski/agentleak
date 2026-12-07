@@ -545,6 +545,55 @@ def find_obscured_copies(
     return copies
 
 
+#: Alphanumeric length from which a single unbroken token is specific enough
+#: to be recognised by its value alone (an API secret, a session key).
+_MIN_BARE_TOKEN = 16
+#: The same, for a value a detector already classified as a credential.
+_MIN_BARE_CREDENTIAL = 8
+
+
+def is_distinctive(value: str, *, credential: bool = False) -> bool:
+    """Whether a bare copy of *value* can only be that same value.
+
+    A detector that needs context ("AWS_SECRET_ACCESS_KEY=...", "NAM: ...")
+    finds a value where the context is, and misses the same value pasted
+    somewhere without it. Looking the value up again is only sound when the
+    value is specific: an identifier (digits in it), or one long unbroken
+    token. A word, a short number or a phrase turns up by coincidence and is
+    never looked up.
+    """
+    stripped = value.strip()
+    alnum = _alnum(stripped)
+    if _is_identifier(alnum):
+        return True
+    if any(ch.isspace() for ch in stripped):
+        return False
+    return len(alnum) >= (_MIN_BARE_CREDENTIAL if credential else _MIN_BARE_TOKEN)
+
+
+def find_verbatim_copies(
+    texts: Sequence[str],
+    known_values: Iterable[str],
+) -> list[tuple[int, str]]:
+    """``(event index, value)`` for every event holding *value* in plain text.
+
+    The caller passes only distinctive values (:func:`is_distinctive`) and
+    drops the events where a detector already reported the value. Matching is
+    at token boundaries on the canonical form, like every anchored match.
+    """
+    values = {canonical_form(v): v for v in known_values if len(canonical_form(v)) >= _MIN_ANCHOR}
+    if not values:
+        return []
+    plain = [canonical_form(text) if text else "" for text in texts]
+    copies: list[tuple[int, str]] = []
+    # Longest first, so a value that contains another claims the event.
+    for canon, original in sorted(values.items(), key=lambda kv: -len(kv[0])):
+        for index, text in enumerate(plain):
+            if canon in text and _contains_at_boundaries(text, canon):
+                copies.append((index, original))
+    return copies
+
+
 def describe(transform: str) -> str:
     """Human wording for a transform chain, for recommendations."""
     names = {

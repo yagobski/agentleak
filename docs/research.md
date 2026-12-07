@@ -252,9 +252,10 @@ How to read it:
 
 ## 5. Compare two configurations
 
-A fresh `agentleak.yaml` turns the finance and HR detectors off; running with
-no configuration turns everything on. Does that matter? Make a second manifest,
-change one line, run it, compare:
+Through 0.20.1 a fresh `agentleak.yaml` turned the finance and HR detectors
+off, while running with no configuration turned everything on. Did that matter?
+Make a second manifest, change one line, run it, compare (the measurement below
+is the reason both are now on by default):
 
 ```console
 $ agentleak bench init default-config.yaml

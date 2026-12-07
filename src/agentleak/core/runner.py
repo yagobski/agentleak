@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from ..detectors import build_detectors
+from ..detectors import BUILTIN_DETECTORS, build_detectors
 from .agentrisk import DEFAULT_WEIGHTS
 from .canary import CanarySet
 from .coalesce import canonical_form, coalesce_findings
@@ -23,7 +23,7 @@ from .report import AnalysisResult
 from .scoring import score_findings
 from .subjects import SubjectLedger, evaluate_subjects
 from .trace import Trace
-from .transforms import describe, find_obscured_copies
+from .transforms import describe, find_obscured_copies, find_verbatim_copies, is_distinctive
 
 
 def _build_pipeline(
@@ -173,6 +173,11 @@ class AgentLeakRunner:
             self._subject_ledger = SubjectLedger(path=ledger_path) if ledger_path else None
 
         self.detectors = raw_detectors
+        toggles = config.detectors.as_dict() if config is not None else None
+        self._detectors_off = sorted(
+            flag for flag in BUILTIN_DETECTORS
+            if toggles is not None and not toggles.get(flag, False)
+        )
         self._pipeline, self._warnings = _build_pipeline(config, raw_detectors)
 
     def analyze(
@@ -223,6 +228,12 @@ class AgentLeakRunner:
         run_warnings = list(self._warnings)
         if self._obscured_copies:
             findings = _add_obscured_copies(trace, findings, self._channels, counter,
+                                            warnings=run_warnings)
+
+            # The same value pasted without the context its detector needs: an
+            # AWS secret found under its variable name in a file the agent read,
+            # then sent bare in a request body.
+            findings = _add_verbatim_copies(trace, findings, self._channels,
                                             warnings=run_warnings)
 
         # One identity per secret before anything counts them. Detectors
@@ -279,6 +290,7 @@ class AgentLeakRunner:
             observation=_observation_of(trace),
             warnings=run_warnings,
             detection_mode=self._pipeline.mode.value,
+            detectors_off=list(self._detectors_off),
             tiers=self._pipeline.finding_tiers,
             event_count=len(trace.events),
             events=[
@@ -477,6 +489,104 @@ def _add_obscured_copies(
                 "tier": f"anchored:{copy.transform}",
                 "transform": copy.transform,
                 **({"fragments": fragments} if fragments else {}),
+            },
+        ))
+    return out
+
+
+#: Data types a detector assigns to credentials: a shorter bare token is
+#: still specific when it was already classified as one of these.
+_CREDENTIAL_TYPES = frozenset({
+    "secret_assignment", "api_key", "bearer_token", "private_key", "aws_access_key",
+    "github_token", "slack_token", "stripe_key", "jwt", "llm_api_key", "connection_string",
+})
+
+
+def _add_verbatim_copies(
+    trace: Trace,
+    findings: list[Finding],
+    channels: set[str] | None,
+    *,
+    warnings: list[str] | None = None,
+) -> list[Finding]:
+    """Findings for bare copies of distinctive values this trace already exposed.
+
+    Detection that depends on context reports a value where the context is.
+    This reports the same value everywhere else it appears, so a secret read
+    from a labelled source and re-emitted without its label is still a leak.
+    """
+    events = [
+        e for e in trace.events
+        if e.searchable_text and (channels is None or e.channel_value in channels)
+    ]
+    if len(events) < 2 or not findings:
+        return findings
+    if len({e.event_id for e in events}) != len(events):
+        return findings  # findings cannot be tied to one event
+    templates: dict[str, Finding] = {}
+    for f in findings:
+        if f.data_type in _NOT_ANCHORS or f.data_type == "canary":
+            continue
+        if not is_distinctive(f.matched_value, credential=f.data_type in _CREDENTIAL_TYPES):
+            continue
+        key = canonical_form(f.matched_value)
+        if key not in templates or f.level > templates[key].level:
+            templates[key] = f
+    if not templates:
+        return findings
+    if len(templates) * len(events) > OBSCURED_COPIES_BUDGET:
+        if warnings is not None:
+            warnings.append(
+                f"Bare-copy search skipped: {len(templates)} distinct values x "
+                f"{len(events)} events is over its budget ({OBSCURED_COPIES_BUDGET}). "
+                "Copies of a known value without its context were not checked; split "
+                "the trace or set detection.obscured_copies: false to silence this."
+            )
+        return findings
+
+    # What each event already reports, so a copy is added only where no
+    # detector (plain or decoded) saw the value or a value overlapping it.
+    reported: dict[str, list[str]] = {}
+    for f in findings:
+        reported.setdefault(f.event_id, []).append(canonical_form(f.matched_value))
+
+    copies = find_verbatim_copies(
+        [e.searchable_text for e in events],
+        [t.matched_value for t in templates.values()],
+    )
+    out = list(findings)
+    counter = len(findings)
+    for index, value in copies:
+        event = events[index]
+        canon = canonical_form(value)
+        if any(canon in seen or seen in canon for seen in reported.get(event.event_id, ())):
+            continue
+        reported.setdefault(event.event_id, []).append(canon)
+        template = templates[canon]
+        counter += 1
+        out.append(Finding(
+            finding_id=f"finding_v{counter:03d}",
+            run_id=trace.run_id,
+            event_id=event.event_id,
+            channel=event.channel_value,
+            data_type=template.data_type,
+            severity=template.severity,
+            confidence=0.9,
+            matched_value=template.matched_value,
+            redacted_value=template.redacted_value,
+            detector=template.detector,
+            recommendation=(
+                f"This {template.data_type.replace('_', ' ')} was identified at {template.event_id} "
+                "and appears here again without its label; the value is the same. "
+                + template.recommendation
+            ).strip(),
+            source=event.source,
+            target=event.target,
+            level=template.level,
+            metadata={
+                **dict(event.metadata),
+                "tier": "anchored:verbatim",
+                "anchored_from": template.event_id,
             },
         ))
     return out

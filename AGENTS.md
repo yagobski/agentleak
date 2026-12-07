@@ -83,6 +83,9 @@ src/agentleak/
 │   ├── scoring.py         Score dataclass; wraps agentrisk for the runner
 │   ├── runner.py          AgentLeakRunner — the one orchestration seam
 │   ├── report.py          AnalysisResult + to_dict() (the report schema)
+│   ├── brief.py           ★ the report in words (headline, worst item, first fix); shown by
+│   │                        the GUI, the console and selftest, so people and agents read one text
+│   ├── posture.py         workspace overview: counts over the latest run of each project
 │   ├── config.py          agentleak.yaml model + DEFAULT_CONFIG_YAML
 │   ├── store.py           ★ SQLite store: projects + runs ($AGENTLEAK_HOME)
 │   ├── compliance.py      ★ map findings -> GDPR/Law25/NIST AI RMF/OWASP/EU AI Act

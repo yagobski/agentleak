@@ -173,6 +173,55 @@ export interface Report {
   compliance: Compliance
   flow?: Flow
   leak_paths?: LeakPath[]
+  /** Plain-language reading of this report (core/brief.py). Absent on reports stored before it existed. */
+  brief?: Brief
+}
+
+export interface BriefLeak {
+  data_type: string
+  label: string
+  level: number
+  level_label: string
+  channels: string[]
+}
+
+export interface Brief {
+  status: "leak" | "clean" | "nothing_to_check"
+  headline: string
+  worst: (BriefLeak & { meaning: string; sentence: string }) | null
+  leaked: BriefLeak[]
+  leaked_more: number
+  channels: { channel: string; label: string; findings: number; worst_level_label: string }[]
+  answer_only_check_would_miss: boolean
+  fix_first: { channel: string; channel_label: string; action: string; data_types: string[] } | null
+  gate: { blocked: boolean; sentence: string }
+  frameworks_at_risk: string[]
+  limits: string[]
+}
+
+export interface OverviewAgent {
+  project_id: string
+  name: string
+  run_id: string
+  last_run_at: number | null
+  risk_index: number
+  privacy_score: number
+  verdict: Report["verdict"]
+  blocked: boolean
+  status: Brief["status"]
+  headline: string
+  worst: Brief["worst"]
+}
+
+/** Workspace posture over the latest run of each project (core/posture.py). */
+export interface Overview {
+  agents: { total: number; tested: number; untested: number; leaking: number; blocked: number; clean: number }
+  riskiest: OverviewAgent[]
+  untested: { project_id: string; name: string }[]
+  channels: { channel: string; label: string; agents: number; findings: number }[]
+  data_types: { data_type: string; label: string; level: number; level_label: string; agents: number }[]
+  controls: { id: string; name: string; framework: string; agents: number }[]
+  basis: string
 }
 
 export interface RemediationHint {
@@ -957,6 +1006,7 @@ export const api = {
 
   // platform
   stats: () => jsonFetch<Stats>("/api/stats"),
+  overview: () => jsonFetch<Overview>("/api/overview"),
   projects: () => jsonFetch<Project[]>("/api/projects"),
   project: (id: string) => jsonFetch<Project>(`/api/projects/${id}`),
   createProject: (body: Partial<Project> & { name: string }) =>

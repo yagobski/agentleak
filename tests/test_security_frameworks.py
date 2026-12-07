@@ -4,7 +4,11 @@
 
 The pinned report was written from the 0.19.0 code before the mapping
 existed; the report of the same bundled scenario must still match it key for
-key once ``security_frameworks`` is set aside.
+key once the keys added since (``security_frameworks``, ``brief``) are set
+aside. It was re-pinned once, when the sector boundary controls (FERPA, COPPA,
+GLBA, TCPA, telecom) stopped firing on runs that leaked none of their sector's
+data: those five controls and the totals that count them are the whole
+difference from the 0.19.0 pin.
 """
 
 from __future__ import annotations
@@ -34,6 +38,7 @@ def test_existing_report_output_is_unchanged() -> None:
     report = _report()
     mapping = report.pop("security_frameworks")
     assert mapping["findings"]
+    assert report.pop("brief")["status"] == "leak"
     report.pop("generated_at")
     report["compliance"]["integrity"].pop("digest")
     pinned = json.loads(PIN.read_text("utf-8"))

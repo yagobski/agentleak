@@ -1455,6 +1455,18 @@ def create_app(store: Store | None = None, *, serve_ui: bool | None = None):  # 
     def stats(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
         return db.stats(owner_id=user["id"])
 
+    @app.get("/api/overview")
+    def overview(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+        """Workspace posture: the latest run of every project, taken together.
+
+        Which agent to look at first, through which channels data leaves, which
+        kinds of data, and which compliance controls are touched.
+        """
+        from ..core.posture import build_posture
+
+        projects = db.list_projects(owner_id=user["id"])
+        return build_posture(projects, db.latest_runs(owner_id=user["id"]))
+
     @app.get("/api/leaderboard")
     def leaderboard(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
         """The user's agents ranked by their latest AgentRisk result."""
@@ -2784,7 +2796,13 @@ def create_app(store: Store | None = None, *, serve_ui: bool | None = None):  # 
 
     @app.get("/api/runs/{rid}")
     def get_run(rid: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-        return _owned_run(rid, user)
+        from ..core.brief import ensure_brief
+
+        run = _owned_run(rid, user)
+        # Runs stored before the brief existed get it on the way out.
+        if isinstance(run.get("report"), dict):
+            ensure_brief(run["report"])
+        return run
 
     @app.delete("/api/runs/{rid}")
     def delete_run(rid: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, bool]:

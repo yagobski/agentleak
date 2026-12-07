@@ -186,8 +186,8 @@ export function Analyze() {
   return (
     <div className="min-w-0">
       <PageHeader
-        title="Analyze a trace"
-        description="Score one captured agent trace. Nothing is executed and nothing leaves this machine; the result is kept only if you save it as a run."
+        title="Test an agent"
+        description="Score one captured run of your agent (a trace): what it wrote to tools, memory, other agents, logs and files. Nothing is executed and nothing leaves this machine; the result is kept only if you save it as a run."
       />
 
       {/* input */}

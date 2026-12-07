@@ -16,7 +16,8 @@ def test_default_config_yaml_parses(tmp_path):
     p.write_text(DEFAULT_CONFIG_YAML)
     cfg = Config.load(str(p))
     assert cfg.detectors.pii is True
-    assert cfg.detectors.finance is False
+    assert cfg.detectors.finance is True
+    assert cfg.detectors.hr is True
     assert cfg.scoring.fail_below == 40
     assert "tool_call" in cfg.channels
 

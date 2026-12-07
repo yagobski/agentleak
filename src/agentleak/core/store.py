@@ -718,6 +718,34 @@ class Store:
             )
         return entries
 
+    def latest_runs(self, *, owner_id: str | None = None, limit: int = 200) -> dict[str, dict[str, Any]]:
+        """The latest full run (with its report) of each project, by project id."""
+        owner_filter = ""
+        params: list[Any] = []
+        if owner_id is not None:
+            owner_filter = "WHERE p.owner_id=?"
+            params.append(owner_id)
+        params.append(limit)
+        with self._conn() as c:
+            rows = c.execute(
+                f"""
+                SELECT p.id AS project_id, (
+                    SELECT r.id FROM runs r WHERE r.project_id = p.id
+                    ORDER BY r.created_at DESC LIMIT 1
+                ) AS run_id
+                FROM projects p {owner_filter}
+                ORDER BY p.updated_at DESC LIMIT ?
+                """,
+                params,
+            ).fetchall()
+        latest: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            if row["run_id"]:
+                run = self.get_run(row["run_id"])
+                if run:
+                    latest[row["project_id"]] = run
+        return latest
+
     def admin_projects_usage(self, *, limit: int = 200) -> list[dict[str, Any]]:
         """Per-project monitoring for the admin console: runs executed, agent
         API calls ("consumption"), code scans, results, and recency.

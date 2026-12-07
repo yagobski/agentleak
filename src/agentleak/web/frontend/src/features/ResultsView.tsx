@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 AgentLeak contributors
 // SPDX-License-Identifier: MIT
+import { BriefPanel } from "@/features/Brief"
 import { useState, type ReactNode } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Check, Copy, Download, TriangleAlert } from "lucide-react"
@@ -176,7 +177,14 @@ export function ResultsView({
         </div>
       )}
 
-      {/* verdict first: per channel, then the score */}
+      {/* words first: did anything leak, what, what to change */}
+      <BriefPanel
+        report={report}
+        onShowRemediation={() => update({ tab: "remediation" }, true)}
+        onShowCompliance={report.compliance ? () => update({ tab: "compliance" }, true) : undefined}
+      />
+
+      {/* then the evidence: per channel, and the score */}
       <div className="grid min-w-0 gap-6 rounded-lg border border-border bg-card p-4 sm:p-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <ChannelVerdicts report={report} trace={trace} onSelectChannel={(c) => update({ tab: "trace", event: null, channel: c }, true)} />
         <div className="min-w-0 border-t border-border pt-5 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">

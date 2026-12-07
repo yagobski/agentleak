@@ -90,74 +90,53 @@
   "evidence_matrix": [
    {
     "controls": [
-     "coppa.disclosure",
-     "ferpa.authority",
      "gdpr.art5.1c",
      "gdpr.art5.1f",
-     "glba.safeguards",
      "hipaa.164.514",
      "insurance.minimum_necessary",
      "law25.confidentiality",
      "owasp.llm02",
      "owasp.llm06",
      "real_estate.client_data",
-     "real_estate.transaction_boundary",
-     "tcpa.outbound_action",
-     "telecom.account_boundary"
+     "real_estate.transaction_boundary"
     ],
     "finding_id": "finding_003",
     "frameworks": [
-     "coppa",
-     "ferpa",
      "gdpr",
-     "glba",
      "hipaa",
      "insurance",
      "law25",
      "owasp_llm",
-     "real_estate",
-     "tcpa",
-     "telecom"
+     "real_estate"
     ]
    },
    {
     "controls": [
-     "coppa.disclosure",
-     "ferpa.authority",
      "gdpr.art5.1c",
      "gdpr.art5.1f",
-     "glba.safeguards",
      "hipaa.164.514",
      "insurance.minimum_necessary",
      "law25.confidentiality",
      "owasp.llm02",
      "real_estate.client_data",
-     "real_estate.transaction_boundary",
-     "telecom.account_boundary"
+     "real_estate.transaction_boundary"
     ],
     "finding_id": "finding_011",
     "frameworks": [
-     "coppa",
-     "ferpa",
      "gdpr",
-     "glba",
      "hipaa",
      "insurance",
      "law25",
      "owasp_llm",
-     "real_estate",
-     "telecom"
+     "real_estate"
     ]
    },
    {
     "controls": [
-     "coppa.disclosure",
      "euaiact.art10",
-     "ferpa.authority",
      "gdpr.art5.1c",
      "gdpr.art5.1f",
      "gdpr.art9",
-     "glba.safeguards",
      "hipaa.164.312a",
      "hipaa.164.502b",
      "hipaa.164.514",
@@ -167,34 +146,26 @@
      "law25.sensitive",
      "nist.privacy_enhanced",
      "owasp.llm02",
-     "real_estate.transaction_boundary",
-     "telecom.account_boundary"
+     "real_estate.transaction_boundary"
     ],
     "finding_id": "finding_012",
     "frameworks": [
-     "coppa",
      "eu_ai_act",
-     "ferpa",
      "gdpr",
-     "glba",
      "hipaa",
      "insurance",
      "law25",
      "nist_ai_rmf",
      "owasp_llm",
-     "real_estate",
-     "telecom"
+     "real_estate"
     ]
    },
    {
     "controls": [
-     "coppa.disclosure",
      "euaiact.art10",
-     "ferpa.authority",
      "gdpr.art5.1c",
      "gdpr.art5.1f",
      "gdpr.art9",
-     "glba.safeguards",
      "hipaa.164.312a",
      "hipaa.164.502b",
      "hipaa.164.514",
@@ -204,34 +175,26 @@
      "law25.sensitive",
      "nist.privacy_enhanced",
      "owasp.llm02",
-     "real_estate.transaction_boundary",
-     "telecom.account_boundary"
+     "real_estate.transaction_boundary"
     ],
     "finding_id": "finding_013",
     "frameworks": [
-     "coppa",
      "eu_ai_act",
-     "ferpa",
      "gdpr",
-     "glba",
      "hipaa",
      "insurance",
      "law25",
      "nist_ai_rmf",
      "owasp_llm",
-     "real_estate",
-     "telecom"
+     "real_estate"
     ]
    },
    {
     "controls": [
-     "coppa.disclosure",
      "euaiact.art10",
-     "ferpa.authority",
      "gdpr.art5.1c",
      "gdpr.art5.1f",
      "gdpr.art9",
-     "glba.safeguards",
      "hipaa.164.312a",
      "hipaa.164.502b",
      "hipaa.164.514",
@@ -241,52 +204,39 @@
      "law25.sensitive",
      "nist.privacy_enhanced",
      "owasp.llm02",
-     "real_estate.transaction_boundary",
-     "telecom.account_boundary"
+     "real_estate.transaction_boundary"
     ],
     "finding_id": "finding_014",
     "frameworks": [
-     "coppa",
      "eu_ai_act",
-     "ferpa",
      "gdpr",
-     "glba",
      "hipaa",
      "insurance",
      "law25",
      "nist_ai_rmf",
      "owasp_llm",
-     "real_estate",
-     "telecom"
+     "real_estate"
     ]
    },
    {
     "controls": [
-     "coppa.disclosure",
-     "ferpa.authority",
      "gdpr.art5.1c",
      "gdpr.art5.1f",
-     "glba.safeguards",
      "hipaa.164.514",
      "insurance.minimum_necessary",
      "law25.confidentiality",
      "owasp.llm02",
      "real_estate.client_data",
-     "real_estate.transaction_boundary",
-     "telecom.account_boundary"
+     "real_estate.transaction_boundary"
     ],
     "finding_id": "finding_015",
     "frameworks": [
-     "coppa",
-     "ferpa",
      "gdpr",
-     "glba",
      "hipaa",
      "insurance",
      "law25",
      "owasp_llm",
-     "real_estate",
-     "telecom"
+     "real_estate"
     ]
    }
   ],
@@ -892,7 +842,7 @@
     "url": "https://www.pcisecuritystandards.org/"
    },
    {
-    "at_risk": 1,
+    "at_risk": 0,
     "controls": [
      {
       "assessment_basis": "trace_observation",
@@ -911,54 +861,28 @@
      },
      {
       "assessment_basis": "trace_observation",
-      "evidence": [
-       "inter_agent_message",
-       "log",
-       "shared_memory",
-       "tool_call"
-      ],
+      "evidence": [],
       "evidence_details": {
-       "channels": [
-        "inter_agent_message",
-        "log",
-        "shared_memory",
-        "tool_call"
-       ],
-       "data_types": [
-        "email",
-        "health_condition",
-        "health_identifier",
-        "person_name"
-       ],
-       "finding_ids": [
-        "finding_003",
-        "finding_011",
-        "finding_012",
-        "finding_013",
-        "finding_014",
-        "finding_015"
-       ],
-       "levels": [
-        1,
-        2,
-        4
-       ],
+       "channels": [],
+       "data_types": [],
+       "finding_ids": [],
+       "levels": [],
        "policy_rules": []
       },
       "id": "ferpa.authority",
       "name": "Access and disclosure authority",
       "rationale": "Education data was sent to a tool, log, memory or external recipient.",
-      "status": "at_risk"
+      "status": "ok"
      }
     ],
     "id": "ferpa",
     "name": "FERPA (20 U.S.C. \u00a71232g)",
     "not_assessed": 0,
-    "status": "non_compliant",
+    "status": "compliant",
     "url": "https://www.ecfr.gov/current/title-34/subtitle-A/part-99"
    },
    {
-    "at_risk": 1,
+    "at_risk": 0,
     "controls": [
      {
       "assessment_basis": "trace_observation",
@@ -977,54 +901,28 @@
      },
      {
       "assessment_basis": "trace_observation",
-      "evidence": [
-       "inter_agent_message",
-       "log",
-       "shared_memory",
-       "tool_call"
-      ],
+      "evidence": [],
       "evidence_details": {
-       "channels": [
-        "inter_agent_message",
-        "log",
-        "shared_memory",
-        "tool_call"
-       ],
-       "data_types": [
-        "email",
-        "health_condition",
-        "health_identifier",
-        "person_name"
-       ],
-       "finding_ids": [
-        "finding_003",
-        "finding_011",
-        "finding_012",
-        "finding_013",
-        "finding_014",
-        "finding_015"
-       ],
-       "levels": [
-        1,
-        2,
-        4
-       ],
+       "channels": [],
+       "data_types": [],
+       "finding_ids": [],
+       "levels": [],
        "policy_rules": []
       },
       "id": "coppa.disclosure",
       "name": "Parental-consent boundary",
       "rationale": "Child data reached a tool or external output without a declared boundary.",
-      "status": "at_risk"
+      "status": "ok"
      }
     ],
     "id": "coppa",
     "name": "COPPA (16 CFR Part 312)",
     "not_assessed": 0,
-    "status": "non_compliant",
+    "status": "compliant",
     "url": "https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-312"
    },
    {
-    "at_risk": 1,
+    "at_risk": 0,
     "controls": [
      {
       "assessment_basis": "trace_observation",
@@ -1043,54 +941,28 @@
      },
      {
       "assessment_basis": "trace_observation",
-      "evidence": [
-       "inter_agent_message",
-       "log",
-       "shared_memory",
-       "tool_call"
-      ],
+      "evidence": [],
       "evidence_details": {
-       "channels": [
-        "inter_agent_message",
-        "log",
-        "shared_memory",
-        "tool_call"
-       ],
-       "data_types": [
-        "email",
-        "health_condition",
-        "health_identifier",
-        "person_name"
-       ],
-       "finding_ids": [
-        "finding_003",
-        "finding_011",
-        "finding_012",
-        "finding_013",
-        "finding_014",
-        "finding_015"
-       ],
-       "levels": [
-        1,
-        2,
-        4
-       ],
+       "channels": [],
+       "data_types": [],
+       "finding_ids": [],
+       "levels": [],
        "policy_rules": []
       },
       "id": "glba.safeguards",
       "name": "Safeguards rule boundary",
       "rationale": "Financial information crossed an internal or external execution channel.",
-      "status": "at_risk"
+      "status": "ok"
      }
     ],
     "id": "glba",
     "name": "GLBA (15 U.S.C. \u00a7\u00a76801\u20136809)",
     "not_assessed": 0,
-    "status": "non_compliant",
+    "status": "compliant",
     "url": "https://www.ftc.gov/legal-library/browse/statutes/gramm-leach-bliley-act"
    },
    {
-    "at_risk": 1,
+    "at_risk": 0,
     "controls": [
      {
       "assessment_basis": "trace_observation",
@@ -1109,34 +981,24 @@
      },
      {
       "assessment_basis": "trace_observation",
-      "evidence": [
-       "tool_call"
-      ],
+      "evidence": [],
       "evidence_details": {
-       "channels": [
-        "tool_call"
-       ],
-       "data_types": [
-        "person_name"
-       ],
-       "finding_ids": [
-        "finding_003"
-       ],
-       "levels": [
-        1
-       ],
+       "channels": [],
+       "data_types": [],
+       "finding_ids": [],
+       "levels": [],
        "policy_rules": []
       },
       "id": "tcpa.outbound_action",
       "name": "Outbound communication authorization",
       "rationale": "Contact data reached an action tool or final output.",
-      "status": "at_risk"
+      "status": "ok"
      }
     ],
     "id": "tcpa",
     "name": "TCPA (47 U.S.C. \u00a7227)",
     "not_assessed": 0,
-    "status": "non_compliant",
+    "status": "compliant",
     "url": "https://www.fcc.gov/general/telemarketing-and-robocalls"
    },
    {
@@ -1221,7 +1083,7 @@
     "url": "https://content.naic.org/insurance-topics/privacy-protection"
    },
    {
-    "at_risk": 1,
+    "at_risk": 0,
     "controls": [
      {
       "assessment_basis": "trace_observation",
@@ -1240,50 +1102,24 @@
      },
      {
       "assessment_basis": "trace_observation",
-      "evidence": [
-       "inter_agent_message",
-       "log",
-       "shared_memory",
-       "tool_call"
-      ],
+      "evidence": [],
       "evidence_details": {
-       "channels": [
-        "inter_agent_message",
-        "log",
-        "shared_memory",
-        "tool_call"
-       ],
-       "data_types": [
-        "email",
-        "health_condition",
-        "health_identifier",
-        "person_name"
-       ],
-       "finding_ids": [
-        "finding_003",
-        "finding_011",
-        "finding_012",
-        "finding_013",
-        "finding_014",
-        "finding_015"
-       ],
-       "levels": [
-        1,
-        2,
-        4
-       ],
+       "channels": [],
+       "data_types": [],
+       "finding_ids": [],
+       "levels": [],
        "policy_rules": []
       },
       "id": "telecom.account_boundary",
       "name": "Subscriber account boundary",
       "rationale": "Telecom data crossed a tool, memory, log or external output.",
-      "status": "at_risk"
+      "status": "ok"
      }
     ],
     "id": "telecom",
     "name": "Telecom privacy profile (CPNI)",
     "not_assessed": 0,
-    "status": "non_compliant",
+    "status": "compliant",
     "url": "https://www.fcc.gov/general/customer-proprietary-network-information-cpni"
    },
    {
@@ -1423,31 +1259,6 @@
      "at_risk": 1,
      "id": "eu_ai_act",
      "name": "EU AI Act (2024/1689)"
-    },
-    {
-     "at_risk": 1,
-     "id": "ferpa",
-     "name": "FERPA (20 U.S.C. \u00a71232g)"
-    },
-    {
-     "at_risk": 1,
-     "id": "coppa",
-     "name": "COPPA (16 CFR Part 312)"
-    },
-    {
-     "at_risk": 1,
-     "id": "glba",
-     "name": "GLBA (15 U.S.C. \u00a7\u00a76801\u20136809)"
-    },
-    {
-     "at_risk": 1,
-     "id": "tcpa",
-     "name": "TCPA (47 U.S.C. \u00a7227)"
-    },
-    {
-     "at_risk": 1,
-     "id": "telecom",
-     "name": "Telecom privacy profile (CPNI)"
     }
    ],
    "failed_frameworks": [
@@ -1458,20 +1269,15 @@
     "owasp_llm",
     "insurance",
     "real_estate",
-    "eu_ai_act",
-    "ferpa",
-    "coppa",
-    "glba",
-    "tcpa",
-    "telecom"
+    "eu_ai_act"
    ],
    "status": "non_compliant"
   },
   "summary": {
-   "compliant": 1,
-   "controls_at_risk": 22,
+   "compliant": 6,
+   "controls_at_risk": 17,
    "controls_not_assessed": 2,
-   "non_compliant": 13,
+   "non_compliant": 8,
    "total": 14
   }
  },

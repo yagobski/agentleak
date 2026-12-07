@@ -35,3 +35,6 @@ traces/*.local.json
 .claude/
 coverage.json
 .scratch/
+
+# selftest history written in the working directory
+.agentleak/

@@ -21,7 +21,7 @@ def main(root: Path) -> None:
     # A: every built-in detector (what `agentleak run` uses without a config).
     a = Manifest(name="all-detectors", seed=7)
 
-    # B: the toggles of a fresh agentleak.yaml, where finance and HR are off.
+    # B: finance and HR off, the toggles a fresh agentleak.yaml had through 0.20.1.
     b = Manifest(name="default-config", seed=7)
     b.detection.detectors = {"finance": False, "hr": False}
 

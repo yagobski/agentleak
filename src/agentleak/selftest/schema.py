@@ -71,6 +71,7 @@ SELFTEST_SCHEMA: dict[str, Any] = {
         "exit_code": {"enum": [0, 1, 2, 3, 4],
                       "description": "0 pass, 1 fail, 2 usage, 3 incomplete, 4 error"},
         "summary": {"type": "string"},
+        "headline": {"type": ["string", "null"]},
         "verdict": {"enum": ["Pass", "Conditional pass", "High risk", "Fail", None],
                     "description": "Worst AgentRisk verdict across scored traces; null when no trace was scored."},
         "risk_index": {"type": ["number", "null"], "minimum": 0, "maximum": 1,

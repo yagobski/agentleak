@@ -47,13 +47,28 @@ import { AgentLeakLogo } from "@/features/AgentLeakLogo"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { CrumbProvider, useCrumbState, useCrumbs, type Crumb } from "./crumbs"
 
-const NAV = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-  { to: "/analyze", label: "Analyze a trace", icon: ScanSearch, end: false },
-  { to: "/runs", label: "Runs", icon: Rows3, end: false },
-  { to: "/projects", label: "Projects", icon: FolderKanban, end: false },
-  { to: "/scenarios", label: "Scenarios", icon: Library, end: false },
-  { to: "/playground", label: "Red team", icon: Swords, end: false },
+// Grouped by what the reader came to do: test an agent, follow agents over
+// time, or browse test material.
+const NAV_GROUPS = [
+  {
+    label: "Test",
+    items: [
+      { to: "/analyze", label: "Test an agent", icon: ScanSearch, end: false },
+      { to: "/playground", label: "Simulate attacks", icon: Swords, end: false },
+    ],
+  },
+  {
+    label: "Track",
+    items: [
+      { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
+      { to: "/projects", label: "Projects", icon: FolderKanban, end: false },
+      { to: "/runs", label: "Runs", icon: Rows3, end: false },
+    ],
+  },
+  {
+    label: "Library",
+    items: [{ to: "/scenarios", label: "Scenarios", icon: Library, end: false }],
+  },
 ]
 
 function isActivePath(pathname: string, to: string, end: boolean): boolean {
@@ -89,23 +104,25 @@ function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Platform</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {NAV.map((item) => (
-                <SidebarMenuItem key={item.to}>
-                  <SidebarMenuButton asChild isActive={isActivePath(pathname, item.to, item.end)} tooltip={item.label}>
-                    <NavLink to={item.to} end={item.end}>
-                      <item.icon />
-                      <span>{item.label}</span>
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {NAV_GROUPS.map((group) => (
+          <SidebarGroup key={group.label}>
+            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {group.items.map((item) => (
+                  <SidebarMenuItem key={item.to}>
+                    <SidebarMenuButton asChild isActive={isActivePath(pathname, item.to, item.end)} tooltip={item.label}>
+                      <NavLink to={item.to} end={item.end}>
+                        <item.icon />
+                        <span>{item.label}</span>
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
 
       <SidebarFooter>
