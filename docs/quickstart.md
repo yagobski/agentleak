@@ -154,3 +154,7 @@ print(f"ASR {metrics.overall_asr:.0%}  mean ELR {metrics.mean_elr:.2f}")
 Or via the web UI — open a project → **Red Team** tab, pick a vertical, and click **Run**.
 
 Next: [Trace analysis](trace-analysis.md) · [AgentRisk scoring](agentrisk.md) · [Detection pipeline](detection.md) · [Red Team](redteam.md) · [Static code scan](code-scan.md) · [CI gate](ci-gate.md) · [Agent API](agent-api.md) · [Defenses](defenses.md) · [Integrations](integrations.md)
+
+## Cite AgentLeak
+
+For the SDK, cite the [published SoftwareX paper](https://www.sciencedirect.com/science/article/pii/S2352711026007740) ([DOI: 10.1016/j.softx.2026.103284](https://doi.org/10.1016/j.softx.2026.103284)). It evaluates v0.18.0; record the version you use. For the separate research benchmark, cite the [IEEE Access paper](https://doi.org/10.1109/ACCESS.2026.3704541). See the [research guide](research.md#how-to-cite-agentleak) for details.
