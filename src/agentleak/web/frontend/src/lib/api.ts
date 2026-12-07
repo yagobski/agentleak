@@ -422,9 +422,16 @@ export interface SignInOption {
   href: string
 }
 
+/** A page a server extension serves, linked from the app's sidebar. */
+export interface AppLink {
+  label: string
+  /** Same-origin path, such as /cloud-console. */
+  href: string
+}
+
 export interface Meta {
   /** Installed server extensions, as each describes itself. */
-  extensions?: { name: string; version?: string; sign_in?: SignInOption[] }[]
+  extensions?: { name: string; version?: string; sign_in?: SignInOption[]; app_links?: AppLink[] }[]
   version: string
   channels: string[]
   source_channels?: string[]
