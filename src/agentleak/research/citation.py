@@ -34,14 +34,14 @@ EMBEDDED: dict[str, Any] = {
     "license": "MIT",
     "preferred-citation": {
         "type": "article",
-        "title": "AgentLeak: A Benchmark for Internal-Channel Privacy Leakage in "
-                 "Multi-Agent LLM Systems",
+        "title": "AgentLeak: A framework for privacy testing and sampled privacy "
+                 "monitoring of AI agents across instrumented execution channels",
         "authors": [
             {"given-names": "Faouzi", "family-names": "El Yagoubi"},
-            {"given-names": "Godwin", "family-names": "Badu-Marfo"},
+            {"given-names": "José Alejandro", "family-names": "Quintero"},
             {"given-names": "Ranwa", "family-names": "Al Mallah"},
         ],
-        "doi": "10.1109/ACCESS.2026.3704541",
+        "doi": "10.1016/j.softx.2026.103284",
         "year": 2026,
     },
 }
