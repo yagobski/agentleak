@@ -136,13 +136,13 @@ def test_latex_escape():
 def test_bibtex_uses_only_repository_citation_data():
     bib = references_bib([
         {"source": "builtin", "source_url": "", "license": "MIT"},
-        {"source": "agentleak_bench", "source_url": "https://doi.org/10.1109/ACCESS.2026.3704541",
+        {"source": "agentleak_bench", "source_url": "https://doi.org/10.1016/j.softx.2026.103284",
          "license": "MIT"},
         {"source": "privacylens_ci", "source_url": "https://huggingface.co/datasets/SALT-NLP/PrivacyLens",
          "license": "CC-BY-4.0"},
     ])
     assert "@software{agentleak_software" in bib
-    assert "doi = {10.1109/ACCESS.2026.3704541}" in bib
+    assert "doi = {10.1016/j.softx.2026.103284}" in bib
     assert "% agentleak_bench: cite" in bib
     # No invented entry for a dataset whose citation the repository does not hold.
     assert "@misc" not in bib and "privacylens_ci: no BibTeX entry" in bib
