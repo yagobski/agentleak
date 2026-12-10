@@ -130,6 +130,12 @@ from the pull request under test. The CLI's own log output runs between
 `::stop-commands::` markers, so text in a trace cannot become a workflow
 command.
 
+## GitHub App checks and GitLab review
+
+See the [workflow integrations guide](workflow-integrations.md) for
+installation-scoped GitHub checks, GitLab commit status and merge request
+summaries, and GitLab Code Quality artifacts.
+
 ## Baselines and regressions
 
 Do not compare unrelated traces. A valid regression comparison keeps constant:
