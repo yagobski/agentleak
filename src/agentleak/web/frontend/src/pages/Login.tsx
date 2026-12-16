@@ -107,9 +107,9 @@ export function Login({ initialMode = "login" }: { initialMode?: "login" | "regi
   return (
     <div className="auth-shell">
       <nav className="auth-nav">
-        <Brand />
+        <Brand siteHome={terms.length > 0} />
         <div className="auth-nav-links">
-          <Link to="/docs">Docs</Link>
+          <a href={terms.length ? "/docs" : "/api/docs"}>Docs</a>
           <a href="/openapi.json">API</a>
           <ThemeSwitch />
           <Link className="auth-nav-cta" to={isRegister ? "/login" : "/register"}>
@@ -232,7 +232,7 @@ export function Login({ initialMode = "login" }: { initialMode?: "login" | "regi
 
             <p className="auth-agent-note">
               Building an agent? It signs in through the{" "}
-              <Link to="/docs/agents">machine API</Link>, no browser session needed.
+              <a href={terms.length ? "/docs/agents" : "/openapi.json"}>machine API</a>, no browser session needed.
             </p>
           </div>
         </section>

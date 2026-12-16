@@ -129,10 +129,14 @@ export function ThemeSwitch() {
   )
 }
 
-export function Brand() {
-  return (
-    <Link to="/" className="cursor-brand" aria-label="AgentLeak home">
-      <AgentLeakLogo className="agentleak-logo-site" label="" />
-    </Link>
+export function Brand({ siteHome = false }: { siteHome?: boolean }) {
+  // The router is mounted at /app, so a router link to "/" lands on the app's
+  // own root. On a hosted deployment the logo must leave the app for the site
+  // home, which a plain anchor does.
+  const logo = <AgentLeakLogo className="agentleak-logo-site" label="" />
+  return siteHome ? (
+    <a href="/" className="cursor-brand" aria-label="AgentLeak home">{logo}</a>
+  ) : (
+    <Link to="/" className="cursor-brand" aria-label="AgentLeak home">{logo}</Link>
   )
 }
