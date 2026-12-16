@@ -153,9 +153,14 @@ local server: `agentleak serve --local`, then `POST /api/projects/{id}/redteam`;
 
 ## Why internal channels
 
-In the AgentLeak benchmark (IEEE Access 2026, DOI 10.1109/ACCESS.2026.3704541; 4,979
-validated traces, 5 models), inter-agent messages leaked in 68.8% of multi-agent runs
-against 27.2% for final outputs, and output-only audits missed 41.7% of violations.
+In the published [IEEE Access benchmark](https://doi.org/10.1109/ACCESS.2026.3704541),
+2,076 of 4,979 validated traces (41.7% of all evaluated traces) had a clean final
+output and an internal leak. Inter-agent message leakage was 68.8%, compared with
+27.2% for final outputs in that evaluation. These are results for the tested
+coordinator-worker systems, not estimates of deployment leakage.
+
+For the installable software and its evaluation, cite the separate
+[SoftwareX paper](https://doi.org/10.1016/j.softx.2026.103284).
 
 ## Reference
 
