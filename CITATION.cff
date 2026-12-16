@@ -15,13 +15,11 @@ authors:
 repository-code: "https://github.com/yagobski/agentleak"
 url: "https://www.agentleak.org"
 abstract: >-
-  AgentLeak audits a complete agent execution trace for privacy leakage across
-  eight channels — user input, tool calls, tool responses, shared memory,
-  inter-agent messages, logs, generated files and the final answer — and scores
-  it deterministically. An agent can return a clean answer while private data
-  leaves through an internal channel. Version 0.11.8 bundles 266 scenarios with
-  complete source, license and attribution metadata and supports deterministic,
-  NER-assisted and semantic detection tiers.
+  AgentLeak analyzes instrumented AI-agent execution traces for privacy leakage.
+  It can record user input, tool calls and responses, shared memory, inter-agent
+  messages, logs, generated files and the final answer. It supports deterministic
+  rules and optional detector tiers. Results are limited to recorded channels
+  and the configured detectors and policies.
 keywords:
   - privacy
   - agentic AI
@@ -57,5 +55,9 @@ references:
         orcid: "https://orcid.org/0000-0003-0097-0827"
       - given-names: Ranwa
         family-names: Al Mallah
+    journal: IEEE Access
+    volume: 14
+    start: 94960
+    end: 94978
     doi: "10.1109/ACCESS.2026.3704541"
     year: 2026
