@@ -526,10 +526,11 @@ The same pages are rendered at [agentleak.org/docs](https://www.agentleak.org/do
 - **Software paper (this SDK):** El Yagoubi, Quintero, Al Mallah.
   [AgentLeak: A framework for privacy testing and sampled privacy monitoring of AI agents across instrumented execution channels](https://www.sciencedirect.com/science/article/pii/S2352711026007740).
   *SoftwareX* 36 (2026), 103284. [doi:10.1016/j.softx.2026.103284](https://doi.org/10.1016/j.softx.2026.103284).
-  The paper describes and evaluates AgentLeak v0.18.0.
+  The paper describes and evaluates AgentLeak v0.18.0. See the
+  [reproducibility archive](https://doi.org/10.5281/zenodo.23952979) for the published evaluation.
 - **Research benchmark (separate study):** El Yagoubi, Badu-Marfo, Al Mallah.
   [AgentLeak: A Benchmark for Internal-Channel Privacy Leakage in Multi-Agent LLM Systems](https://doi.org/10.1109/ACCESS.2026.3704541).
-  *IEEE Access* (2026). Preprint [arXiv:2602.11510](https://arxiv.org/abs/2602.11510);
+  *IEEE Access* 14 (2026), 94960–94978. Preprint [arXiv:2602.11510](https://arxiv.org/abs/2602.11510);
   artifacts in the [benchmark repository](https://github.com/Privatris/AgentLeak).
 
 If you use the SDK, please cite the SoftwareX paper:
@@ -547,8 +548,24 @@ If you use the SDK, please cite the SoftwareX paper:
 }
 ```
 
+For a study that uses the research benchmark or reports its findings, cite the IEEE Access article:
+
+```bibtex
+@article{elyagoubi2026agentleakbenchmark,
+  title   = {AgentLeak: A Benchmark for Internal-Channel Privacy Leakage
+             in Multi-Agent LLM Systems},
+  author  = {El Yagoubi, Faouzi and Badu-Marfo, Godwin and Al Mallah, Ranwa},
+  journal = {IEEE Access},
+  volume  = {14},
+  pages   = {94960--94978},
+  year    = {2026},
+  doi     = {10.1109/ACCESS.2026.3704541}
+}
+```
+
 Full metadata is in [`CITATION.cff`](CITATION.cff) (GitHub's *Cite this
-repository* button reads it).
+repository* button reads it). See the [researchers' page](https://www.agentleak.org/researchers)
+for the papers, artifacts, and citation guidance.
 
 ## Contributing
 
