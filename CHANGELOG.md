@@ -6,6 +6,31 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-16
+
+### Added
+
+- **Publish findings in code review.** `scripts/publish_findings.py`, a
+  dependency-free Python 3.10+ script, takes an AgentLeak SARIF 2.1.0 report
+  and delivers it as a GitHub App check run (up to 50 annotations), a GitLab
+  commit status, a merge request note or a GitLab Code Quality artifact.
+  Annotations carry a fixed message with the AgentRisk level and channel;
+  SARIF messages, snippets, values and trace content are left out. See
+  `docs/workflow-integrations.md`.
+
+### Changed
+
+- **Citations.** `CITATION.cff`, the Quickstart and the research guide cite
+  the published SoftwareX article (doi:10.1016/j.softx.2026.103284) for the
+  software, and the IEEE Access article for the benchmark. The PyPI page
+  links both papers and carries the `mcp-name` marker the MCP registry
+  checks. The benchmark denominator for inter-agent message leakage is
+  corrected in the agent skill (`SKILL.md`).
+- **README** restructured: comparison table, how it works, install extras,
+  GitHub Action and MCP setup, integrations, BibTeX.
+- **Web workspace dependencies:** react-router 7 (was 6) and vitest 5 (was 3).
+  No change to the workspace's pages or URLs.
+
 ## [0.22.0] - 2026-12-07
 
 ### Added
