@@ -87,6 +87,9 @@ export function Login({ initialMode = "login" }: { initialMode?: "login" | "regi
           window.location.assign(next)
           return
         }
+        // A new account starts with the guided setup, not an empty overview.
+        navigate("/welcome")
+        return
       } else await login(email, password)
       navigate("/")
     } catch (err) {

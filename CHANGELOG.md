@@ -6,6 +6,17 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Guided setup after sign-up.** A new account lands on `/app/welcome`, four
+  short steps instead of an empty overview: what brings you here, the agent and
+  the framework it is built with (this creates the project), the bundled
+  healthcare sample run inside that project, then how to test your own agent,
+  either locally with `agentleak selftest` or into the project with a project
+  key and `AgentSelfClient`. Every step can be skipped, and a reload returns
+  to the same step. An extension's `after_sign_up` still takes precedence; set
+  it to `/app/welcome` to use this page. The empty overview links to it too.
+
 ## [0.23.0] - 2026-12-16
 
 ### Added
