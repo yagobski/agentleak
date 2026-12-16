@@ -96,6 +96,8 @@ Repository = "https://github.com/yagobski/agentleak"
 Issues = "https://github.com/yagobski/agentleak/issues"
 Changelog = "https://github.com/yagobski/agentleak/blob/main/CHANGELOG.md"
 "Research paper" = "https://arxiv.org/abs/2602.11510"
+"Software paper (SoftwareX)" = "https://doi.org/10.1016/j.softx.2026.103284"
+"Benchmark paper (IEEE Access)" = "https://doi.org/10.1109/ACCESS.2026.3704541"
 
 [project.scripts]
 agentleak = "agentleak.cli:main"

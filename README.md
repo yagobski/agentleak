@@ -1,3 +1,5 @@
+<!-- mcp-name: io.github.yagobski/agentleak -->
+
 <p align="center">
   <a href="https://www.agentleak.org">
     <picture>
