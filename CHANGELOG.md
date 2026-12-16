@@ -6,6 +6,8 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-16
+
 ### Added
 
 - **Guided setup after sign-up.** A new account lands on `/app/welcome`, four
