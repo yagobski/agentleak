@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { FolderPlus, ScanSearch, Swords } from "lucide-react"
+import { FolderPlus, ListChecks, ScanSearch, Swords } from "lucide-react"
 import { api, type Overview, type OverviewAgent, type Stats } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { DataTable, type Column } from "@/components/DataTable"
@@ -11,7 +11,7 @@ import { LevelChip, VerdictLabel } from "@/features/Chips"
 import { formatStamp, RunsTable, type RunRow } from "@/features/RunsTable"
 import { PageHeader } from "@/layout/AppShell"
 
-const FIRST_SCENARIO = "healthcare_patient_summary"
+import { FIRST_SCENARIO } from "@/pages/Welcome"
 
 function Stat({ label, value, note }: { label: string; value: React.ReactNode; note?: string }) {
   return (
@@ -57,6 +57,13 @@ function GetStarted() {
           AgentLeak reads what an agent wrote while it worked (tool calls, shared memory, messages to other agents, logs,
           files) and tells you which sensitive data left through which of them. Nothing leaves this machine.
         </p>
+        <div className="mt-3">
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/welcome">
+              <ListChecks /> Start the guided setup
+            </Link>
+          </Button>
+        </div>
       </div>
       <ol>
         <Step n={1} title="See a leak the final answer hides">

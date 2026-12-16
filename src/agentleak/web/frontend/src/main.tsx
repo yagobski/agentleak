@@ -25,6 +25,7 @@ import { Runs } from "./pages/Runs"
 import { Scenarios } from "./pages/Scenarios"
 import { Login } from "./pages/Login"
 import { Settings } from "./pages/Settings"
+import { Welcome } from "./pages/Welcome"
 
 // Apply the saved theme before first paint. Dark is the default so the
 // product matches the marketing site; one-time migration flips accounts the
@@ -106,6 +107,8 @@ function AppRoutes() {
 
   return (
     <Routes>
+      {/* The guided first run takes the whole screen, outside the sidebar. */}
+      <Route path="welcome" element={<Welcome />} />
       <Route element={<AppShell />}>
         <Route index element={<Dashboard />} />
         <Route path="projects" element={<Projects />} />
