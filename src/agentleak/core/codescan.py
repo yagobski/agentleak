@@ -53,6 +53,7 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -281,9 +282,41 @@ _PLACEHOLDER_RE = re.compile(
 # Entropy analysis (detect-secrets style)
 # ----------------------------------------------------------------------
 _STRING_LITERAL_RE = re.compile(r"""["']([A-Za-z0-9+/=_\-.]{20,})["']""")
+_NPM_INTEGRITY_KEY_RE = re.compile(r'(?<!\\)"integrity"\s*:\s*\Z')
+_NPM_SRI_RE = re.compile(
+    r"(?:sha1-[A-Za-z0-9+/]{27}=|sha256-[A-Za-z0-9+/]{43}=|"
+    r"sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}==)"
+)
 _HEX_RE = re.compile(r"^[0-9a-fA-F]+$")
 _ENTROPY_BASE64_THRESHOLD = 4.5
 _ENTROPY_HEX_THRESHOLD = 3.2
+
+
+def _npm_integrity_digests(text: str) -> set[str]:
+    """Recognize dependency integrity metadata without excluding the lockfile."""
+    try:
+        document = json.loads(text)
+    except (ValueError, RecursionError):
+        return set()
+    if not isinstance(document, dict) or type(document.get("lockfileVersion")) is not int:
+        return set()
+    packages = document.get("packages")
+    if document["lockfileVersion"] not in (2, 3) or not isinstance(packages, dict):
+        return set()
+
+    allowed: Counter[str] = Counter()
+    for path, metadata in packages.items():
+        if not (path.startswith("node_modules/") or "/node_modules/" in path):
+            continue
+        integrity = metadata.get("integrity") if isinstance(metadata, dict) else None
+        if isinstance(integrity, str) and _NPM_SRI_RE.fullmatch(integrity):
+            allowed[integrity] += 1
+    if not allowed:
+        return set()
+
+    # If the same literal also occurs in unrelated content, remain conservative.
+    counts = Counter(match.group(1) for match in _STRING_LITERAL_RE.finditer(text))
+    return {value for value, count in allowed.items() if counts[value] == count}
 
 
 def shannon_entropy(value: str) -> float:
@@ -795,8 +828,13 @@ class CodeScanner:
                 ), f"{rule_id}:{_line_of(text, m.start())}")
 
         # Layer 6 — entropy analysis: unknown-format secrets.
+        npm_digests = _npm_integrity_digests(text) if name == "package-lock.json" else set()
         for m in _STRING_LITERAL_RE.finditer(text):
             value = m.group(1)
+            if value in npm_digests and _NPM_INTEGRITY_KEY_RE.search(
+                text[max(0, m.start() - 128):m.start()]
+            ):
+                continue
             if not _looks_like_secret(value):
                 continue
             sensitive.add(value)

@@ -5,7 +5,9 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
+import json
 import zipfile
 
 import pytest
@@ -353,3 +355,33 @@ def test_pipeline_mode_flows_from_config():
     # regex without error, exactly like the runtime analysis.
     result = scanner.scan_files({"a.py": 'x = "jane@acme.com"\n'})
     assert result.detection_mode == "standard"
+
+
+def test_npm_integrity_only_skips_dependency_metadata():
+    digest = "sha512-" + base64.b64encode(hashlib.sha512(b"demo package one").digest()).decode()
+
+    def entropy(path, document):
+        return [
+            finding for finding in scan_text(path, json.dumps(document, indent=2))
+            if finding.rule == "high_entropy_string"
+        ]
+
+    lock = {"lockfileVersion": 3, "packages": {"node_modules/demo": {"integrity": digest}}}
+    assert not entropy("web/package-lock.json", lock)
+    assert entropy("web/other.json", lock)
+    assert entropy("package-lock.json", {**lock, "other": {"integrity": digest}})
+    assert entropy("package-lock.json", {**lock, "lockfileVersion": "3"})
+    assert entropy("package-lock.json", {"lockfileVersion": 3, "packages": {"": {"integrity": digest}}})
+    assert entropy("package-lock.json", {"lockfileVersion": 3, "packages": {
+        "node_modules/demo": {"integrity": digest[:-2]},
+    }})
+
+
+def test_npm_lockfile_preserves_credential_detection():
+    digest = "sha512-" + base64.b64encode(hashlib.sha512(b"demo package one").digest()).decode()
+    fake_token = "sk-proj-abcdef1234567890abcdef1234567890"
+    lock = {"lockfileVersion": 3, "packages": {
+        "node_modules/demo": {"integrity": digest, "api_key": fake_token},
+    }}
+    findings = scan_text("package-lock.json", json.dumps(lock, indent=2))
+    assert any(f.rule in {"hardcoded_credential_assignment", "hardcoded_secret"} for f in findings)
