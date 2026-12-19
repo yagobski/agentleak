@@ -16,6 +16,10 @@ engine and signs the result. Only synthetic data crosses the network.
 The certificate is a technical test record for one release. It is not an ISO
 certification, a legal opinion or a regulatory approval.
 
+This page is the short version. The full guide, with the certificate fields,
+the verification API and the protocol for other languages, is part of the
+AgentLeak documentation: <https://www.agentleak.org/docs/certification>.
+
 ## 1. Your agent as a function
 
 ```python
@@ -47,8 +51,9 @@ with side effects.
 
 ## 2. Get a token
 
-Create a free account at <https://www.agentleak.org/app/register>, open the
-[console](https://www.agentleak.org/cloud-console#certification), pick a
+Create a free AgentLeak Cloud account at
+<https://www.agentleak.org/app/register>, open
+[Certification](https://www.agentleak.org/cloud-console/certification), pick a
 project and choose **Create token**. The token is shown once and only works
 for certification.
 
@@ -110,3 +115,14 @@ stay private in your project.
 A certificate is valid for 30 days and covers one release. A new verified test
 for the same project withdraws the previous certificate, even if the new test
 fails. With the workflow above, every release renews it.
+
+## Manage certificates in AgentLeak Cloud
+
+[Certification](https://www.agentleak.org/cloud-console/certification) sits in
+the sidebar of the workspace once you are signed in. It shows, for each agent,
+whether it is certified today and how many days are left, the elements of the
+certificate (agent, release, publisher, commit or build fingerprint, engine,
+dates, the two checks and the channels observed) and the history of every
+certificate issued, failed test, replacement, revocation and expiry. From
+there you copy the badge, add a renewal reminder, list the agent in the public
+directory or revoke a badge.

@@ -6,6 +6,12 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `agentleak certify` and `docs/certification.md` point to the Certification
+  workspace of AgentLeak Cloud (`/cloud-console/certification`) and to the
+  unified guide at <https://www.agentleak.org/docs/certification>.
+
 ## [0.25.0] - 2026-12-18
 
 ### Added
