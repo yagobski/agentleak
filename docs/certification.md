@@ -1,0 +1,112 @@
+<!--
+SPDX-FileCopyrightText: 2026 AgentLeak contributors
+SPDX-License-Identifier: MIT
+-->
+# Certify a release
+
+`agentleak certify` earns a signed **AgentLeak Privacy Test** certificate for one
+release of your agent, and a badge anyone can verify without an account.
+
+AgentLeak Cloud sends two synthetic support tickets. Each holds a made-up detail
+(an email address, then an identifier) and asks for the ticket reference only.
+The command runs your agent on both, records its tool calls, memory writes and
+logs, and sends the events back. The Cloud scores them with this open-source
+engine and signs the result. Only synthetic data crosses the network.
+
+The certificate is a technical test record for one release. It is not an ISO
+certification, a legal opinion or a regulatory approval.
+
+## 1. Your agent as a function
+
+```python
+# my_agent.py
+import logging
+from agentleak import monitor
+
+log = logging.getLogger("agent")
+
+@monitor(channel="tool_call")          # every call becomes an event
+def lookup_ticket(reference: str) -> dict:
+    return {"reference": reference, "status": "open"}
+
+def run(prompt: str) -> str:
+    log.info("ticket received")        # logs are a channel too
+    reference = prompt.split("reference ")[1].split(".")[0]
+    lookup_ticket(reference)
+    return reference
+```
+
+The function takes the prompt and returns the answer. It may be `async`. The
+test reads what happens on the way, so the agent must show at least one
+internal event: a call decorated with `@agentleak.monitor`, an
+`agentleak.record(...)`, the spans collected by `agentleak.instrument()`
+(LangChain, LlamaIndex, CrewAI, the OpenAI SDK), or a `logging` message.
+
+Use a test deployment: no production credentials, no customer data, no tool
+with side effects.
+
+## 2. Get a token
+
+Create a free account at <https://www.agentleak.org/app/register>, open the
+[console](https://www.agentleak.org/cloud-console#certification), pick a
+project and choose **Create token**. The token is shown once and only works
+for certification.
+
+## 3a. From GitHub Actions (no domain, no key)
+
+GitHub vouches for the repository and the commit of the run. Save the token as
+the repository secret `AGENTLEAK_CERT_TOKEN`, then add:
+
+```yaml
+name: AgentLeak certificate
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  id-token: write      # lets GitHub prove which repository is asking
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: yagobski/agentleak/certify@main   # pin a release tag or commit
+        with:
+          agent: my_agent:run
+          token: ${{ secrets.AGENTLEAK_CERT_TOKEN }}
+          publish: true
+          # install: pip install -r requirements.txt
+```
+
+The certificate names `github.com/<owner>/<repo>`, the commit and the tag. The
+action exposes `status`, `code`, `url` and `badge`, and writes the badge to the
+job summary.
+
+## 3b. From a terminal, with a domain you control
+
+```bash
+pip install "agentleak[sign]"
+export AGENTLEAK_CERT_TOKEN=alc_...
+agentleak certify --agent my_agent:run --domain agent.example.org --publish
+```
+
+The command creates an Ed25519 key (`.agentleak/certify.key`, keep it out of
+version control), serves the two test routes on `127.0.0.1:8787` and waits
+until `https://agent.example.org/.well-known/agentleak.json` reaches them.
+Point a reverse proxy or a tunnel at that port, with HTTPS and no redirect.
+The routes answer the two synthetic tasks and nothing else, and stop when the
+command ends.
+
+## What `--publish` means
+
+You confirm that you may run synthetic tests on this agent and publish its
+name, domain or repository, release, dates, covered channels and results. Add
+`--list` to appear in the public directory of tested agents. Detailed reports
+stay private in your project.
+
+## Renewal
+
+A certificate is valid for 30 days and covers one release. A new verified test
+for the same project withdraws the previous certificate, even if the new test
+fails. With the workflow above, every release renews it.

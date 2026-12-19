@@ -26,6 +26,7 @@ version's complete help output.
 | `llm-proxy --upstream URL` | OpenAI-compatible proxy: judge what the agent sends to its model under the same flow rules. |
 | `evidence [PATH]` | Verify and summarize the gateway's hash-chained decision log. |
 | `subjects` | Inspect the cross-session subject ledger, or erase one subject with `--forget`. |
+| `certify --agent module:function` | Earn a signed test certificate for a release from AgentLeak Cloud: from GitHub Actions (the repository is the identity) or with `--domain`. See [certification.md](certification.md). |
 | `admin reset-password` / `admin list-users` | Operator recovery for a self-hosted platform. |
 | `bench init` / `repin` / `run` / `compare` / `export` / `capsule` / `verify` / `score-corpus` / `properties` / `ablate-scope` / `show` | Research workflow: experiment manifests, benchmark runs, paired statistics, paper-ready exports, reproducibility capsules. See [research.md](research.md). |
 

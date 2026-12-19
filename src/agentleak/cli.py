@@ -1408,6 +1408,88 @@ def compare(
     echo("")
 
 
+@app.command()
+def certify(
+    agent: str = typer.Option(..., "--agent", "-a", help="Your agent as module:function. It takes the prompt, returns the answer."),
+    domain: str | None = typer.Option(
+        None, "--domain", help="Public domain you control. Omit inside GitHub Actions: the repository is the identity.",
+    ),
+    name: str | None = typer.Option(None, "--name", help="Public agent name on the certificate."),
+    release: str | None = typer.Option(None, "--release", help="Release label (domain mode). Default: the git tag or commit."),
+    artifact: str | None = typer.Option(None, "--artifact", help="Release file to fingerprint (domain mode). Default: the committed tree."),
+    publish: bool = typer.Option(
+        False, "--publish",
+        help="Confirm you may run synthetic tests here and publish the agent, its domain or repository, release, dates and results.",
+    ),
+    listed: bool = typer.Option(False, "--list", help="Also list the agent in the public directory of tested agents."),
+    port: int = typer.Option(8787, "--port", help="Local port for the test routes (domain mode)."),
+    bind: str = typer.Option("127.0.0.1", "--bind", help="Address to listen on (domain mode)."),
+    wait: int = typer.Option(600, "--wait", help="Seconds to wait for your domain to reach the test routes."),
+    key_file: str = typer.Option(".agentleak/certify.key", "--key-file", help="Ed25519 key, created on first use (domain mode)."),
+    cloud: str = typer.Option("https://www.agentleak.org", "--cloud", help="AgentLeak Cloud origin."),
+    fmt: str = typer.Option("text", "--format", "-f", help="text | json."),
+) -> None:
+    """Earn a signed test certificate for this release.
+
+    AgentLeak Cloud sends two synthetic tickets. This command runs your agent
+    on them, records its tool calls, memory writes and logs, and sends the
+    events back. Pass both and you get a badge anyone can verify.
+
+    Needs AGENTLEAK_CERT_TOKEN, created in the Cloud console. Inside GitHub
+    Actions (with `permissions: id-token: write`) the repository and commit
+    are the identity; elsewhere pass --domain. Only synthetic data is sent.
+    """
+    from . import certify as cert
+
+    try:
+        if not publish:
+            raise cert.CertifyError(
+                "Add --publish to confirm you may test this agent and publish its name, domain or "
+                "repository, release, dates and results."
+            )
+        fn = cert.load_agent(agent)
+        if domain:
+            label = release or _git_label()
+            if not label:
+                raise cert.CertifyError("Name the release with --release.")
+            record = cert.certify_domain(
+                fn, cloud=cloud, domain=domain, name=name or agent.split(":")[0], release=label,
+                artifact=artifact, key_file=key_file, bind=bind, port=port, wait=wait, listed=listed,
+                publish=True, say=(lambda line: echo(line, err=True)),
+            )
+        else:
+            record = cert.certify_github(fn, cloud=cloud, name=name, listed=listed, publish=True)
+    except cert.CertifyError as exc:
+        secho(f"Error: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+
+    info = cert.summary(record)
+    cert.write_github_outputs(info)
+    if fmt == "json":
+        echo(json.dumps({**info, "certificate": record["certificate"]}, indent=2))
+    else:
+        ok = info["status"] == "valid"
+        secho(f"  {'Certificate issued' if ok else 'Status: ' + info['status']}  {info['code']}",
+              fg=typer.colors.GREEN if ok else typer.colors.RED, bold=True)
+        echo(f"  Verify: {info['url']}")
+        echo(f"  Badge:  {info['markdown']}")
+    raise typer.Exit(code=0 if info["status"] == "valid" else 1)
+
+
+def _git_label() -> str:
+    """The tag on HEAD, else its short commit; empty outside a repository."""
+    import subprocess  # noqa: S404 - fixed git commands
+
+    for args in (["describe", "--tags", "--exact-match"], ["rev-parse", "--short=12", "HEAD"]):
+        try:
+            out = subprocess.run(["git", *args], capture_output=True, text=True, timeout=20)  # noqa: S603, S607
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        if out.returncode == 0 and out.stdout.strip():
+            return out.stdout.strip()[:64]
+    return ""
+
+
 def main() -> None:
     app()
 

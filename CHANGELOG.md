@@ -6,6 +6,20 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-18
+
+### Added
+
+- **`agentleak certify`.** Earn a signed AgentLeak Privacy Test certificate for
+  one release from AgentLeak Cloud. The command runs your agent
+  (`--agent module:function`) on two synthetic tickets, records its tool calls,
+  memory writes and logs, and sends the events back for scoring. Inside GitHub
+  Actions the repository and commit are the identity (no domain, no key); from
+  a terminal, `--domain` creates the key and serves the two test routes. The
+  new `certify/` composite action wraps it for a release workflow. Opt-in and
+  explicit (`--publish`); only synthetic data is sent. See
+  [docs/certification.md](docs/certification.md).
+
 ## [0.24.0] - 2026-12-16
 
 ### Added
