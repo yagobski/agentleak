@@ -206,7 +206,7 @@ def _token() -> str:
     if not token:
         raise CertifyError(
             f"Set {TOKEN_ENV} to your project's certification token. Create one in the console: "
-            f"{DEFAULT_CLOUD}/cloud-console#certification"
+            f"{DEFAULT_CLOUD}/cloud-console/certification"
         )
     return token
 
