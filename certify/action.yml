@@ -1,0 +1,109 @@
+# SPDX-FileCopyrightText: 2026 AgentLeak contributors
+# SPDX-License-Identifier: MIT
+name: "AgentLeak certificate"
+description: "Run the AgentLeak privacy test on this release and publish a signed badge anyone can verify."
+author: "AgentLeak"
+
+branding:
+  icon: award
+  color: green
+
+inputs:
+  agent:
+    description: "Your agent as module:function. It takes the prompt and returns the answer."
+    required: true
+  token:
+    description: "The project's certification token, from the Cloud console. Pass it from a repository secret."
+    required: true
+  publish:
+    description: "Set to true to confirm you may run synthetic tests and publish the agent, repository, release, dates and results."
+    required: true
+  name:
+    description: "Public agent name on the certificate. Default: the repository name."
+    required: false
+    default: ""
+  list:
+    description: "Also list the agent in the public directory of tested agents."
+    required: false
+    default: "false"
+  install:
+    description: "Shell command that installs your agent's dependencies before the test."
+    required: false
+    default: ""
+  version:
+    description: "AgentLeak version to install, e.g. '0.25.0' or 'latest'."
+    required: false
+    default: "latest"
+  python-version:
+    description: "Python version used to run the agent."
+    required: false
+    default: "3.12"
+  working-directory:
+    description: "Directory to run in."
+    required: false
+    default: "."
+  cloud:
+    description: "AgentLeak Cloud origin."
+    required: false
+    default: "https://www.agentleak.org"
+
+outputs:
+  status:
+    description: "valid when the certificate was issued."
+    value: ${{ steps.certify.outputs.status }}
+  code:
+    description: "Certificate code, AL- followed by 24 hexadecimal characters."
+    value: ${{ steps.certify.outputs.code }}
+  url:
+    description: "Public page showing the live status."
+    value: ${{ steps.certify.outputs.url }}
+  badge:
+    description: "URL of the live SVG badge."
+    value: ${{ steps.certify.outputs.badge }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install AgentLeak
+      shell: bash
+      # Through env, not ${{ }} in the script: an expression is pasted into the
+      # shell source before it runs, so a crafted version string would execute.
+      env:
+        AL_VERSION: ${{ inputs.version }}
+      run: |
+        if [ "$AL_VERSION" = "latest" ]; then
+          pip install --quiet --upgrade agentleak
+        else
+          pip install --quiet "agentleak==$AL_VERSION"
+        fi
+
+    - name: Install the agent
+      if: inputs.install != ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        AL_INSTALL: ${{ inputs.install }}
+      run: bash -c "$AL_INSTALL"
+
+    - name: Run the privacy test
+      id: certify
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        AGENTLEAK_CERT_TOKEN: ${{ inputs.token }}
+        AL_AGENT: ${{ inputs.agent }}
+        AL_NAME: ${{ inputs.name }}
+        AL_PUBLISH: ${{ inputs.publish }}
+        AL_LIST: ${{ inputs.list }}
+        AL_CLOUD: ${{ inputs.cloud }}
+      run: |
+        args=(--agent "$AL_AGENT" --cloud "$AL_CLOUD")
+        [ -n "$AL_NAME" ] && args+=(--name "$AL_NAME")
+        [ "$AL_PUBLISH" = "true" ] && args+=(--publish)
+        [ "$AL_LIST" = "true" ] && args+=(--list)
+        agentleak certify "${args[@]}"
