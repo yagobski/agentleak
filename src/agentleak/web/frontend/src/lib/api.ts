@@ -465,6 +465,48 @@ export interface ControlResult {
     policy_rules: string[]
   }
   assessment_basis: "trace_observation" | "trace_and_policy"
+  citation?: string
+  obligation?: string
+  deadline?: string
+  fix?: string
+  severity?: AnomalySeverity
+}
+
+export type AnomalySeverity = "critical" | "high" | "medium" | "low"
+
+export interface Anomaly {
+  id: string
+  kind: "violation" | "not_assessed"
+  severity: AnomalySeverity
+  framework: string
+  framework_name: string
+  framework_kind: "law" | "standard" | "sector"
+  control: string
+  citation: string
+  obligation: string
+  observed: string
+  evidence: string[]
+  finding_ids: string[]
+  channels: string[]
+  data_types: string[]
+  deadline: string
+  fix: string
+  action: string
+}
+
+export interface ActionStep {
+  step: number
+  fix: string
+  title: string
+  action: string
+  priority: AnomalySeverity
+  channels: string[]
+  data_types: string[]
+  finding_ids: string[]
+  clears: string[]
+  frameworks: string[]
+  deadlines: { id: string; citation: string; deadline: string }[]
+  code_fix_channels: string[]
 }
 
 export interface FrameworkResult {
@@ -475,11 +517,21 @@ export interface FrameworkResult {
   at_risk: number
   not_assessed: number
   controls: ControlResult[]
+  kind?: "law" | "standard" | "sector"
+  applies_when?: string
+  penalties?: string
+  not_observable?: string[]
 }
 
 export interface Compliance {
   frameworks: FrameworkResult[]
-  summary: { total: number; compliant: number; non_compliant: number; controls_at_risk: number; controls_not_assessed: number }
+  summary: {
+    total: number; compliant: number; non_compliant: number; controls_at_risk: number; controls_not_assessed: number
+    controls?: number; anomalies?: number; notification_duties?: number
+    anomalies_by_severity?: Record<AnomalySeverity, number>
+  }
+  anomalies?: Anomaly[]
+  action_plan?: ActionStep[]
   posture?: {
     status: "compliant" | "non_compliant"
     failed_frameworks: string[]

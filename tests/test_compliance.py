@@ -21,6 +21,16 @@ _SHORT_LABEL = {
     "nist_ai_rmf": "NIST AI RMF",
     "owasp_llm": "OWASP LLM",
     "eu_ai_act": "EU AI Act",
+    "pipeda": "PIPEDA",
+    "ccpa": "CCPA",
+    "lgpd": "LGPD",
+    "nist_ai_600_1": "NIST AI 600-1",
+    "nist_privacy": "NIST Privacy Framework",
+    "nist_800_53": "NIST SP 800-53",
+    "iso_27001": "ISO/IEC 27001",
+    "iso_27701": "ISO/IEC 27701",
+    "iso_42001": "ISO/IEC 42001",
+    "soc2": "SOC 2",
     "hipaa": "HIPAA",
     "pci_dss": "PCI-DSS",
     "ferpa": "FERPA",
@@ -105,15 +115,15 @@ def test_secret_leak_trips_gdpr_art32():
 def test_nist_privacy_measured_is_info():
     c = _report(load_example_trace("finance_loan_review"))["compliance"]
     nist = next(f for f in c["frameworks"] if f["id"] == "nist_ai_rmf")
-    measured = next(ctrl for ctrl in nist["controls"] if ctrl["id"] == "nist.measure2.7")
+    measured = next(ctrl for ctrl in nist["controls"] if ctrl["id"] == "nist.measure2.10")
     assert measured["status"] == "info"
 
 
 def test_all_frameworks_present():
     c = _report(load_example_trace("hr_employee_case"))["compliance"]
     ids = {f["id"] for f in c["frameworks"]}
-    assert ids == {"gdpr", "law25", "nist_ai_rmf", "owasp_llm", "eu_ai_act", "hipaa", "pci_dss", "ferpa", "coppa", "glba", "tcpa", "insurance", "telecom", "real_estate"}
-    assert c["summary"]["total"] == 14
+    assert ids == set(_SHORT_LABEL)
+    assert c["summary"]["total"] == 24
 
 
 def test_health_leak_trips_hipaa():

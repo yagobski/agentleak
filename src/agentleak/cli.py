@@ -1197,6 +1197,23 @@ def _print_result(result: AnalysisResult, written: dict[str, str]) -> None:
             f"({cs['controls_at_risk']} control(s) at risk)",
             fg=color,
         )
+        plan = data.get("compliance", {}).get("action_plan") or []
+        if plan:
+            by = cs.get("anomalies_by_severity") or {}
+            counts = ", ".join(f"{by[k]} {k}" for k in ("critical", "high", "medium", "low") if by.get(k))
+            secho(f"Anomalies: {cs.get('anomalies', 0)} ({counts})", fg=color)
+            first = plan[0]
+            secho(
+                f"  Fix first: {first['title']} (clears {len(first['clears'])} provision(s) "
+                f"in {len(first['frameworks'])} framework(s))",
+                fg=typer.colors.BRIGHT_BLACK,
+            )
+            duties = cs.get("notification_duties", 0)
+            if duties:
+                secho(
+                    f"  {duties} provision(s) carry a notification deadline if this happened in production.",
+                    fg=typer.colors.BRIGHT_BLACK,
+                )
     if result.warnings:
         echo("")
         secho(

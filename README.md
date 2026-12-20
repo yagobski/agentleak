@@ -416,12 +416,22 @@ and [AgentRisk](docs/agentrisk.md).
 
 ## Compliance mapping
 
-Every report maps its findings to the controls of 14 frameworks: **GDPR,
-Québec Law 25, NIST AI RMF, OWASP LLM Top 10, EU AI Act, HIPAA, PCI-DSS, FERPA,
-COPPA, GLBA, TCPA**, and sector profiles for **Insurance**, **Telecom / CPNI**
-and **Real-estate**. A leaked health identifier trips GDPR Art. 9, a leaked key
-trips Art. 32. The mapping appears in the UI, the CLI, the HTML and Markdown
-exports and the JSON report.
+Every report maps its findings to 101 controls of 24 frameworks:
+
+- **Privacy laws**: GDPR, Québec Law 25, PIPEDA, CCPA / CPRA, LGPD and the
+  EU AI Act.
+- **Standards**: NIST AI RMF, NIST AI 600-1, NIST Privacy Framework,
+  NIST SP 800-53, ISO/IEC 27001, ISO/IEC 27701, ISO/IEC 42001, SOC 2 and the
+  OWASP LLM Top 10.
+- **Sector rules**: HIPAA, PCI-DSS, FERPA, COPPA, GLBA, TCPA, and profiles for
+  Insurance, Telecom / CPNI and Real-estate.
+
+Every control at risk comes out as an **anomaly**: the provision cited, what
+was observed, its severity, the notification deadline it would start in
+production, and the fix. An **action plan** groups the anomalies by the change
+that clears them, so one fix at one boundary shows every provision it resolves.
+Each law also lists the duties a trace cannot show. The mapping appears in the
+UI, the CLI, the HTML and Markdown exports and the JSON report.
 
 It flags controls to review; it is technical evidence, not a legal
 certification. See [compliance](docs/compliance.md).

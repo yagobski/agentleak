@@ -6,6 +6,43 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-20
+
+### Added
+
+- **Compliance covers 24 frameworks and 101 controls**, up from 14 and 34.
+  New: PIPEDA, CCPA / CPRA, LGPD, NIST AI 600-1, NIST Privacy Framework,
+  NIST SP 800-53, ISO/IEC 27001, ISO/IEC 27701, ISO/IEC 42001 and SOC 2.
+  GDPR gains Art. 5(1)(e), 28, 32(1)(a), 33, 34 and 35; Québec Law 25 gains
+  s. 12 purposes, s. 13 and 18.3, s. 23 and the confidentiality incident of
+  s. 3.5 to 3.8; the EU AI Act gains Art. 12, 15, 26 and 73; HIPAA gains
+  §164.404. Every control cites its provision and states what it requires.
+- **Anomalies.** Each control at risk is one entry of `compliance.anomalies`
+  with its citation, obligation, severity, evidence, finding ids, the
+  notification deadline the disclosure would start in production, and the
+  fix. A control that could not be assessed is an anomaly of kind
+  `not_assessed`, never a pass.
+- **Action plan.** `compliance.action_plan` groups the anomalies by the
+  engineering change that clears them and lists the provisions each step
+  resolves. `/api/agent/status` and `/api/agent/improve` return it as
+  `next_steps`; comparing two runs returns `diff.anomalies` (resolved, new,
+  remaining). The CLI, the HTML and Markdown reports and the Compliance tab
+  show the plan.
+- Each framework states its `kind` (law, standard, sector), who it binds,
+  its sanctions, and the duties no trace can show (`not_observable`).
+  `posture.failed_laws` lists the binding texts apart from the standards.
+
+### Changed
+
+- Controls about personal data no longer trip on a leaked credential alone:
+  a leaked key fails GDPR Art. 32 and the security standards, not Law 25 s. 10
+  or GDPR Art. 5(1)(f).
+- `nist.measure2.7` is now MEASURE 2.7 (security and resilience) as the
+  framework numbers it. The informational "privacy risk measured" control is
+  `nist.measure2.10`.
+- `summary.total` is 24. A gate with `fail_on_any` now fails on the added
+  frameworks too; name the ones that bind you in `policy_gate.fail_on`.
+
 ## [0.26.0] - 2026-12-19
 
 ### Added

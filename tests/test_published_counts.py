@@ -30,7 +30,7 @@ meta = TestClient(create_app()).get("/api/meta").json()
 
 def test_the_frameworks_reported_are_the_frameworks_evaluated() -> None:
     assert meta["compliance_frameworks"] == [f.id for f in FRAMEWORKS]
-    assert len(meta["compliance_frameworks"]) == 14
+    assert len(meta["compliance_frameworks"]) == 24, "the README and docs/compliance.md say 24"
 
 
 def test_the_channel_list_is_the_one_the_analyzer_walks() -> None:

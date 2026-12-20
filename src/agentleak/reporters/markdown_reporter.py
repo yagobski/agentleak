@@ -170,6 +170,30 @@ def render(data: dict[str, Any]) -> str:
           f"{cs.get('controls_at_risk', 0)} control(s) at risk · "
           f"{cs.get('controls_not_assessed', 0)} not assessed_")
         a("")
+        violations = [x for x in compliance.get("anomalies", []) if x.get("kind") == "violation"]
+        plan = compliance.get("action_plan", [])
+        if plan:
+            a("### Action plan")
+            a("")
+            a("Each step is one engineering change. It lists the provisions it clears.")
+            a("")
+            for step in plan:
+                where = f" on `{_c(', '.join(step.get('channels', [])))}`" if step.get("channels") else ""
+                a(f"{step['step']}. **{_t(step['title'])}** ({step['priority']}){where}. "
+                  f"{_t(step['action'])} Clears {len(step.get('clears', []))} provision(s) "
+                  f"in {len(step.get('frameworks', []))} framework(s).")
+                for duty in step.get("deadlines", []):
+                    a(f"   - Notification duty: {_t(duty['citation'])}, {_t(duty['deadline'])}.")
+            a("")
+        if violations:
+            a("### Anomalies")
+            a("")
+            a("| Severity | Provision | Observed | Evidence |")
+            a("| --- | --- | --- | --- |")
+            for x in violations:
+                ev = ", ".join(_t(e) for e in x.get("evidence", []))
+                a(f"| {x['severity']} | {_t(x.get('citation') or x['control'])} | {_t(x['observed'])} | {ev} |")
+            a("")
         for fw in frameworks:
             status = "✅ clear" if fw["status"] == "compliant" else f"⚠️ {fw['at_risk']} at risk"
             a(f"### {fw['name']} — {status}")

@@ -46,8 +46,8 @@ def test_existing_report_output_is_unchanged() -> None:
     assert current == pinned
 
 
-def test_the_fourteen_privacy_frameworks_are_untouched() -> None:
-    assert len(FRAMEWORKS) == 14
+def test_the_privacy_frameworks_stay_apart_from_the_security_identifiers() -> None:
+    assert len(FRAMEWORKS) == 24
     meta = TestClient(create_app()).get("/api/meta").json()
     assert meta["compliance_frameworks"] == [f.id for f in FRAMEWORKS]
     assert meta["security_frameworks"]["identifiers"] == sf.IDENTIFIERS
