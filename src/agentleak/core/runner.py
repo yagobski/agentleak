@@ -150,6 +150,7 @@ class AgentLeakRunner:
             self._vault: Any = None
             self._scope_def: str | None = None
             self._privacy_policy: Any = None
+            self._compliance_frameworks: list[str] = []
             self._subject_ledger: SubjectLedger | None = None
         else:
             raw_detectors = build_detectors(
@@ -165,6 +166,7 @@ class AgentLeakRunner:
             self._level_overrides = dict(config.scoring.level_overrides)
             self._vault, self._scope_def = config.vault_spec()
             self._privacy_policy = config.privacy_policy
+            self._compliance_frameworks = list(config.compliance.frameworks)
             # Cross-session checking is opt-in: without a declared ledger the
             # runner has no project root to write one into, and inventing a
             # location that quietly accumulates subject data would be the wrong
@@ -285,6 +287,7 @@ class AgentLeakRunner:
             block_on_critical=self._block_on_critical,
             fail_below=self._fail_below,
             policy_evaluation=policy_evaluation,
+            compliance_frameworks=list(self._compliance_frameworks),
             subject_evaluation=subject_evaluation,
             task_success=trace.task_success,
             observation=_observation_of(trace),

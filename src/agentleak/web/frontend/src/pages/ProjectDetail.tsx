@@ -962,6 +962,8 @@ function SettingsTab({ project, onSaved, onDeleted, canDelete = true }: { projec
   const [vaultMode, setVaultMode] = useState<"observed" | "explicit">(project.config.vault?.mode ?? "observed")
   const [vault, setVault] = useState<Record<string, number>>({ 1: 0, 2: 0, 3: 0, 4: 0, ...(project.config.vault?.levels ?? {}) })
   const [rules, setRules] = useState<CustomRule[]>(project.config.custom_detectors ?? [])
+  const [frameworks, setFrameworks] = useState<string[]>(project.config.compliance?.frameworks ?? [])
+  const catalog = meta?.compliance_catalog ?? []
   const existingPolicy = (project.config as { privacy_policy?: Record<string, unknown> }).privacy_policy
   const [gate, setGate] = useState<Gate>(gateFrom(existingPolicy))
   const [agentBaseUrl, setAgentBaseUrl] = useState(project.config.agent?.base_url ?? "")
@@ -998,6 +1000,8 @@ function SettingsTab({ project, onSaved, onDeleted, canDelete = true }: { projec
       }
       if (policy) config.privacy_policy = policy
       else delete config.privacy_policy
+      if (frameworks.length) config.compliance = { frameworks }
+      else delete config.compliance
       await api.updateProject(project.id, { name, description, agent_type: agentType, config })
       setAgentKey("")
       toast.success("Project saved")
@@ -1044,6 +1048,36 @@ function SettingsTab({ project, onSaved, onDeleted, canDelete = true }: { projec
           </select>
         </FieldRow>
       </Section>
+
+      {catalog.length > 0 && (
+        <Section title="Laws and standards" description="Choose the ones this agent answers to. Reports, the action plan and the gate then leave the others out. With none chosen, every run is assessed against all of them.">
+          {([["law", "Privacy laws"], ["standard", "Standards"], ["sector", "Sector rules"]] as const).map(([kind, label]) => (
+            <FieldRow key={kind} label={label}>
+              <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+                {catalog.filter((fw) => fw.kind === kind).map((fw) => (
+                  <label key={fw.id} className="flex items-start gap-2 text-[13px]" title={fw.applies_when}>
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-3.5 shrink-0 accent-foreground"
+                      checked={frameworks.includes(fw.id)}
+                      onChange={(e) => setFrameworks((s) => (e.target.checked ? [...s, fw.id] : s.filter((id) => id !== fw.id)))}
+                    />
+                    <span className="min-w-0">{fw.name}</span>
+                  </label>
+                ))}
+              </div>
+            </FieldRow>
+          ))}
+          <FieldRow label="In scope">
+            <p className="text-[13px] text-muted-foreground">
+              {frameworks.length === 0 ? `All ${catalog.length} frameworks.` : `${frameworks.length} of ${catalog.length} frameworks.`}
+              {frameworks.length > 0 && (
+                <button type="button" className="ml-2 underline underline-offset-2 hover:text-foreground" onClick={() => setFrameworks([])}>Assess all</button>
+              )}
+            </p>
+          </FieldRow>
+        </Section>
+      )}
 
       <Section title="Detection" description="Applied to every run stored in this project. Detectors are deterministic patterns and dictionaries.">
         <FieldRow label="Detectors">

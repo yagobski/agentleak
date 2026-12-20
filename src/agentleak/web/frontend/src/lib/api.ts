@@ -269,6 +269,16 @@ export interface ProjectConfig {
   redact?: boolean
   agent?: AgentEndpoint
   agents?: AgentConfig[]
+  /** Laws and standards that apply to the project; absent or empty means all. */
+  compliance?: { frameworks?: string[] }
+}
+
+export interface ComplianceCatalogEntry {
+  id: string
+  name: string
+  kind: "law" | "standard" | "sector"
+  applies_when: string
+  controls: number
 }
 
 export interface AgentConfig {
@@ -449,6 +459,7 @@ export interface Meta {
   emission_channels?: string[]
   detectors: string[]
   agent_types: AgentType[]
+  compliance_catalog?: ComplianceCatalogEntry[]
 }
 
 export interface ControlResult {
@@ -532,6 +543,7 @@ export interface Compliance {
   }
   anomalies?: Anomaly[]
   action_plan?: ActionStep[]
+  scope?: { selected: boolean; frameworks: string[]; excluded: string[]; available: number }
   posture?: {
     status: "compliant" | "non_compliant"
     failed_frameworks: string[]

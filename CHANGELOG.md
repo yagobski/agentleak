@@ -6,6 +6,18 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-20
+
+### Added
+
+- **A project chooses the laws and standards that apply to it.**
+  `compliance.frameworks` in `agentleak.yaml`, or Laws and standards in the
+  project settings, limits the report, the anomalies, the action plan and the
+  gate to the frameworks named. `compliance.scope` records the ones assessed
+  and the ones excluded. With no choice, all 24 are assessed as before.
+  `GET /api/meta` publishes `compliance_catalog` (id, name, kind, who it
+  binds). An unknown identifier is refused with the list of known ones.
+
 ## [0.27.0] - 2026-12-20
 
 ### Added

@@ -1260,9 +1260,25 @@ def _action_plan(anomalies: list[dict[str, Any]], report: dict[str, Any]) -> lis
     return plan
 
 
-def evaluate(report: dict[str, Any]) -> dict[str, Any]:
-    """Evaluate every framework's controls against a report dict."""
+def catalog() -> list[dict[str, Any]]:
+    """The frameworks a project can choose from, for a settings screen or a CLI."""
+    return [
+        {"id": fw.id, "name": fw.name, "kind": fw.kind, "applies_when": fw.applies_when,
+         "controls": len(fw.controls)}
+        for fw in FRAMEWORKS
+    ]
+
+
+def evaluate(report: dict[str, Any], frameworks: list[str] | None = None) -> dict[str, Any]:
+    """Evaluate the frameworks' controls against a report dict.
+
+    ``frameworks`` names the ones that apply to the agent; empty or ``None``
+    assesses all of them. The others are left out of the result and named in
+    ``scope.excluded``, so a reader sees what was not looked at.
+    """
     ctx = _ctx_from_report(report)
+    chosen = set(frameworks or [])
+    selected = [fw for fw in FRAMEWORKS if not chosen or fw.id in chosen]
     frameworks_out: list[dict[str, Any]] = []
     anomalies: list[dict[str, Any]] = []
     total_at_risk = 0
@@ -1270,7 +1286,7 @@ def evaluate(report: dict[str, Any]) -> dict[str, Any]:
     total_not_assessed = 0
     total_controls = 0
 
-    for fw in FRAMEWORKS:
+    for fw in selected:
         controls_out = []
         fw_at_risk = 0
         fw_not_assessed = 0
@@ -1340,9 +1356,9 @@ def evaluate(report: dict[str, Any]) -> dict[str, Any]:
     return {
         "frameworks": frameworks_out,
         "summary": {
-            "total": len(FRAMEWORKS),
+            "total": len(selected),
             "compliant": compliant_frameworks,
-            "non_compliant": len(FRAMEWORKS) - compliant_frameworks,
+            "non_compliant": len(selected) - compliant_frameworks,
             "controls": total_controls,
             "controls_at_risk": total_at_risk,
             "controls_not_assessed": total_not_assessed,
@@ -1353,6 +1369,12 @@ def evaluate(report: dict[str, Any]) -> dict[str, Any]:
             "notification_duties": sum(1 for a in violations if a["deadline"]),
         },
         "posture": _posture(frameworks_out),
+        "scope": {
+            "selected": bool(chosen),
+            "frameworks": [fw.id for fw in selected],
+            "excluded": [fw.id for fw in FRAMEWORKS if fw not in selected],
+            "available": len(FRAMEWORKS),
+        },
         "anomalies": anomalies,
         "action_plan": _action_plan(anomalies, report),
         "assurance": {
