@@ -1412,10 +1412,11 @@ def compare(
 def certify(
     agent: str = typer.Option(..., "--agent", "-a", help="Your agent as module:function. It takes the prompt, returns the answer."),
     domain: str | None = typer.Option(
-        None, "--domain", help="Public domain you control. Omit inside GitHub Actions: the repository is the identity.",
+        None, "--domain",
+        help="Public domain you control. Omit inside GitHub Actions (the repository is the identity) or to self-declare.",
     ),
     name: str | None = typer.Option(None, "--name", help="Public agent name on the certificate."),
-    release: str | None = typer.Option(None, "--release", help="Release label (domain mode). Default: the git tag or commit."),
+    release: str | None = typer.Option(None, "--release", help="Release label. Default: the git tag or commit, else today's date."),
     artifact: str | None = typer.Option(None, "--artifact", help="Release file to fingerprint (domain mode). Default: the committed tree."),
     publish: bool = typer.Option(
         False, "--publish",
@@ -1435,9 +1436,12 @@ def certify(
     on them, records its tool calls, memory writes and logs, and sends the
     events back. Pass both and you get a badge anyone can verify.
 
-    Needs AGENTLEAK_CERT_TOKEN, created in the Cloud console. Inside GitHub
-    Actions (with `permissions: id-token: write`) the repository and commit
-    are the identity; elsewhere pass --domain. Only synthetic data is sent.
+    Needs AGENTLEAK_CERT_TOKEN, created in AgentLeak Cloud, or the
+    AGENTLEAK_API_KEY an autonomous agent got from POST /api/agent/onboard.
+    Inside GitHub Actions (with `permissions: id-token: write`) the repository
+    and commit are the identity. With --domain, your domain is. With neither,
+    the certificate is self-declared: nobody vouches for the publisher and it
+    cannot be listed. Only synthetic data is sent.
     """
     from . import certify as cert
 
@@ -1457,8 +1461,20 @@ def certify(
                 artifact=artifact, key_file=key_file, bind=bind, port=port, wait=wait, listed=listed,
                 publish=True, say=(lambda line: echo(line, err=True)),
             )
-        else:
+        elif cert.in_github_actions() or os.environ.get("GITHUB_ACTIONS") == "true":
+            # A workflow without `id-token: write` gets the error, never a weaker certificate.
             record = cert.certify_github(fn, cloud=cloud, name=name, listed=listed, publish=True)
+        else:
+            if listed:
+                raise cert.CertifyError(
+                    "--list needs a verified publisher: run inside GitHub Actions or pass --domain."
+                )
+            from datetime import date
+
+            record = cert.certify_self(
+                fn, cloud=cloud, name=name, release=release or _git_label() or date.today().isoformat(),
+                publish=True,
+            )
     except cert.CertifyError as exc:
         secho(f"Error: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc

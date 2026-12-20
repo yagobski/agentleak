@@ -48,6 +48,8 @@ from .track import watch
 
 DEFAULT_CLOUD = "https://www.agentleak.org"
 TOKEN_ENV = "AGENTLEAK_CERT_TOKEN"
+#: The project key an autonomous agent receives from POST /api/agent/onboard.
+KEY_ENV = "AGENTLEAK_API_KEY"
 MANIFEST_PATH = "/.well-known/agentleak.json"
 TEST_PATH = "/.well-known/agentleak-test"
 #: Internal channels the test profile accepts, and how recorded ones map to them.
@@ -202,11 +204,12 @@ def _post(cloud: str, path: str, token: str, body: dict[str, Any], timeout: floa
 
 
 def _token() -> str:
-    token = os.environ.get(TOKEN_ENV, "").strip()
+    token = os.environ.get(TOKEN_ENV, "").strip() or os.environ.get(KEY_ENV, "").strip()
     if not token:
         raise CertifyError(
-            f"Set {TOKEN_ENV} to your project's certification token. Create one in the console: "
-            f"{DEFAULT_CLOUD}/cloud-console/certification"
+            f"Set {TOKEN_ENV} to your project's certification token. Create one in AgentLeak Cloud: "
+            f"{DEFAULT_CLOUD}/cloud-console/certification. An autonomous agent can set {KEY_ENV} to the "
+            "key it received from POST /api/agent/onboard instead."
         )
     return token
 
@@ -247,6 +250,27 @@ def certify_github(
         {"nonce": task["nonce"], "events": run_task(agent, task["prompt"], label)} for task in session["tasks"]
     ]
     return _post(cloud, "/api/cloud/certify/github/finish", token, {"session": session["session"], "results": results})
+
+
+def certify_self(
+    agent: Agent, *, cloud: str, release: str, name: str | None = None, publish: bool = False
+) -> dict[str, Any]:
+    """Certify with no repository and no domain: the publisher is self-declared.
+
+    The path for an agent that certifies itself. Nobody vouches for who
+    publishes it, the certificate says so, and it cannot be listed in the
+    public directory.
+    """
+    cloud, token = _origin(cloud), _token()
+    body: dict[str, Any] = {"release": release, "publish": publish}
+    if name:
+        body["agent"] = name
+    session = _post(cloud, "/api/cloud/certify/self/start", token, body)
+    label = session["subject"]["agent"]
+    results = [
+        {"nonce": task["nonce"], "events": run_task(agent, task["prompt"], label)} for task in session["tasks"]
+    ]
+    return _post(cloud, "/api/cloud/certify/self/finish", token, {"session": session["session"], "results": results})
 
 
 # -- a domain you control --------------------------------------------------------
@@ -408,7 +432,9 @@ def summary(record: dict[str, Any]) -> dict[str, str]:
     c = record["certificate"]
     url = f"{c['issuer']}/verify/{c['code']}"
     badge = url + "/badge.svg"
-    alt = f"Check AgentLeak certificate for {c['domain']}"
+    # A self-declared certificate names no domain: the agent is the only label it has.
+    named = c["agent"] if c.get("identity", {}).get("method") == "self" else c["domain"]
+    alt = f"Check AgentLeak certificate for {named}"
     return {
         "status": str(record["status"]),
         "code": c["code"],
