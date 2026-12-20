@@ -132,8 +132,23 @@ def _next_steps(report: dict[str, Any], code_scan: dict[str, Any] | None) -> lis
             "action": hint.get("advice", ""),
             "code_fix": hint.get("code_fix", ""),
         })
-    posture = (report.get("compliance") or {}).get("posture") or {}
-    for fw in posture.get("failed", []) or []:
+    compliance = report.get("compliance") or {}
+    posture = compliance.get("posture") or {}
+    plan = compliance.get("action_plan") or []
+    for item in plan:
+        steps.append({
+            "kind": "compliance",
+            "priority": item.get("priority", "high"),
+            "fix": item.get("fix"),
+            "channels": item.get("channels", []),
+            "data_types": item.get("data_types", []),
+            "action": f"{item.get('title')}. {item.get('action')}",
+            "clears": item.get("clears", []),
+            "frameworks": item.get("frameworks", []),
+            "deadlines": item.get("deadlines", []),
+        })
+    # Reports stored before the action plan existed only carry the failed frameworks.
+    for fw in ([] if plan else posture.get("failed", []) or []):
         steps.append({
             "kind": "compliance",
             "priority": "high",

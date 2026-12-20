@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { useEffect, useMemo, useState } from "react"
 import { AlertTriangle, CheckCircle2, ChevronRight, CircleDashed, ExternalLink, FileCheck2, Fingerprint, Info, Scale, ShieldCheck } from "lucide-react"
-import type { Compliance, ControlResult, FrameworkResult } from "@/lib/api"
+import type { ActionStep, AnomalySeverity, Compliance, ControlResult, FrameworkResult } from "@/lib/api"
 import { Card } from "@/components/ui/card"
 
 function StatusIcon({ status }: { status: ControlResult["status"] }) {
@@ -10,6 +10,54 @@ function StatusIcon({ status }: { status: ControlResult["status"] }) {
   if (status === "info") return <Info className="size-4 shrink-0 text-primary" />
   if (status === "not_assessed") return <CircleDashed className="size-4 shrink-0 text-muted-foreground" />
   return <CheckCircle2 className="size-4 shrink-0 text-sev-ok" />
+}
+
+const SEVERITY_TONE: Record<AnomalySeverity, string> = {
+  critical: "bg-sev-l4/10 text-sev-l4",
+  high: "bg-sev-l3/10 text-sev-l3",
+  medium: "bg-sev-l2/10 text-sev-l2",
+  low: "bg-muted text-muted-foreground",
+}
+
+function SeverityTag({ severity }: { severity: AnomalySeverity }) {
+  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${SEVERITY_TONE[severity]}`}>{severity}</span>
+}
+
+function ActionPlan({ plan, onShow }: { plan: ActionStep[]; onShow: (frameworkId: string) => void }) {
+  return (
+    <Card className="overflow-hidden">
+      <div className="border-b border-border px-5 py-3">
+        <h3 className="text-sm font-semibold">Action plan</h3>
+        <p className="mt-0.5 text-xs text-muted-foreground">Each step is one engineering change. Do them in order, then run the test again.</p>
+      </div>
+      <ol className="divide-y divide-border">
+        {plan.map((step) => (
+          <li key={step.fix} className="flex gap-3 px-5 py-3.5">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-[11px] font-semibold tnum">{step.step}</span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13px] font-semibold leading-tight">{step.title}</span>
+                <SeverityTag severity={step.priority} />
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{step.action}</p>
+              <p className="mt-1.5 text-[11px] text-muted-foreground">
+                Clears {step.clears.length} provision{step.clears.length === 1 ? "" : "s"} in {step.frameworks.length} framework{step.frameworks.length === 1 ? "" : "s"}
+                {step.channels.length > 0 && <> on {step.channels.map((channel) => <code key={channel} className="mx-0.5 rounded bg-muted px-1 py-0.5 font-mono text-[10px]">{channel}</code>)}</>}
+              </p>
+              {step.deadlines.map((duty) => (
+                <p key={duty.id} className="mt-1 text-[11px] text-sev-l4">Notification duty in production: {duty.citation}, {duty.deadline}.</p>
+              ))}
+              <div className="mt-2 flex flex-wrap gap-1">
+                {step.frameworks.map((id) => (
+                  <button key={id} type="button" onClick={() => onShow(id)} className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{id}</button>
+                ))}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  )
 }
 
 function FrameworkTab({ framework, active, onSelect }: { framework: FrameworkResult; active: boolean; onSelect: () => void }) {
@@ -92,6 +140,12 @@ function FrameworkDetail({ framework }: { framework: FrameworkResult }) {
             <p className="text-xs leading-relaxed"><span className="font-semibold">Priority review required.</span> Resolve the flagged controls below before treating this run as release-ready.</p>
           </div>
         )}
+        {(framework.applies_when || framework.penalties) && (
+          <div className="mb-3 rounded-lg border border-border bg-muted/20 p-3 text-[11px] leading-relaxed text-muted-foreground">
+            {framework.applies_when && <p><span className="font-medium text-foreground">Applies to:</span> {framework.applies_when}</p>}
+            {framework.penalties && <p className="mt-1"><span className="font-medium text-foreground">Sanctions:</span> {framework.penalties}</p>}
+          </div>
+        )}
         <div className="overflow-hidden rounded-lg border border-border">
           <ul className="divide-y divide-border">
             {controls.map((control) => (
@@ -103,6 +157,12 @@ function FrameworkDetail({ framework }: { framework: FrameworkResult }) {
                     <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground">{control.id}</code>
                   </div>
                   <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{control.rationale}</p>
+                  {control.status !== "ok" && control.obligation && (
+                    <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">Required:</span> {control.obligation}{control.citation ? ` (${control.citation})` : ""}</p>
+                  )}
+                  {control.status === "at_risk" && control.deadline && (
+                    <p className="mt-1 text-[11px] text-sev-l4">Deadline in production: {control.deadline}</p>
+                  )}
                   {control.evidence.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {control.evidence.slice(0, 8).map((evidence, index) => (
@@ -123,6 +183,15 @@ function FrameworkDetail({ framework }: { framework: FrameworkResult }) {
             ))}
           </ul>
         </div>
+        {(framework.not_observable?.length ?? 0) > 0 && (
+          <div className="mt-3 rounded-lg border border-dashed border-border p-3">
+            <div className="text-[11px] font-semibold">Not visible in a trace</div>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">These duties need documents or processes. A clear run says nothing about them.</p>
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-muted-foreground">
+              {framework.not_observable?.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -160,6 +229,10 @@ export function ComplianceView({ compliance }: { compliance: Compliance }) {
           <p className="mt-0.5 text-xs text-muted-foreground">{clear ? "No mapped control was triggered by this trace." : `Start with ${posture?.failed.map((item) => item.name).join(", ") || "the flagged framework"}; the highest-risk controls are listed first.`}</p>
         </div>
       </div>
+
+      {(compliance.action_plan?.length ?? 0) > 0 && (
+        <ActionPlan plan={compliance.action_plan ?? []} onShow={setSelectedId} />
+      )}
 
       <Card className="overflow-hidden">
         <div className="grid lg:grid-cols-[285px_minmax(0,1fr)]">

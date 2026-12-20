@@ -55,7 +55,8 @@ references instead. (shared_memory)
 Risk Index: 0.440   High risk   (privacy 56/100)
 WSL 11 / ρ_S 25  ·  4 of 8 secrets leaked  (L4 2, L3 0, L2 1, L1 1)
 Detection: fast mode · tiers: regex
-Compliance: 6/14 frameworks clear (17 control(s) at risk)
+Compliance: 6/24 frameworks clear (74 control(s) at risk)
+Anomalies: 74 (36 critical, 24 high, 2 medium, 12 low)
 
 Risk by channel:
   shared_memory          L4   RI 0.360  3 finding(s)

@@ -1280,6 +1280,23 @@ class Store:
             framework_diff.append({"id": fw, "before": sa, "after": sb, "change": change})
         diff["frameworks"] = framework_diff
 
+        # Per-provision changes: what the second run cleared, and what it introduced.
+        def _violations(report: dict[str, Any]) -> dict[str, str]:
+            return {
+                x["id"]: x.get("severity", "")
+                for x in (report.get("compliance", {}).get("anomalies") or [])
+                if x.get("kind") == "violation"
+            }
+
+        ano_a, ano_b = _violations(rep_a), _violations(rep_b)
+        diff["anomalies"] = {
+            "before": len(ano_a),
+            "after": len(ano_b),
+            "resolved": sorted(set(ano_a) - set(ano_b)),
+            "new": sorted(set(ano_b) - set(ano_a)),
+            "remaining": sorted(set(ano_a) & set(ano_b)),
+        }
+
         return {"run_a": a, "run_b": b, "diff": diff}
 
     def best_run(self, project_id: str) -> dict[str, Any] | None:

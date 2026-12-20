@@ -27,15 +27,40 @@ Presidio and the BYOK semantic judge remain optional.
 
 ## Frameworks
 
-| Framework | Example controls AgentLeak maps to |
+24 frameworks and 101 controls. Each control cites its provision, states what it
+requires and names the fix that clears it.
+
+**Privacy laws**
+
+| Law | Provisions checked |
 | --- | --- |
-| **GDPR** (EU 2016/679) | Art. 5(1)(c) minimisation · Art. 5(1)(f) confidentiality · Art. 9 special category · Art. 32 security |
-| **Québec Law 25** | Sensitive personal information · Confidentiality by default |
-| **NIST AI RMF** (AI 100-1) | MEASURE 2.7 privacy measured · Privacy-Enhanced characteristic · MANAGE 1.3 risk treated |
+| **GDPR** (EU 2016/679) | Art. 5(1)(b) purpose · 5(1)(c) minimisation · 5(1)(e) storage limitation · 5(1)(f) confidentiality · Art. 9 special categories · Art. 25 by design · Art. 28 processors · Art. 32 security and pseudonymisation · Art. 33 and 34 breach notification · Art. 35 impact assessment |
+| **Québec Law 25** (CQLR c. P-39.1) | s. 10 security measures · s. 12 purposes and sensitive information · s. 13 and 18.3 communication to a third person · s. 23 destruction or anonymization · s. 3.5 to 3.8 confidentiality incident, register and notice |
+| **PIPEDA** (Canada) | Principle 4.5 limiting use and retention · 4.7 safeguards · s. 10.1 breach report · s. 10.3 breach record |
+| **CCPA / CPRA** (California) | §1798.100(c) necessity · §1798.100(e) reasonable security · §1798.121 sensitive personal information · §1798.150 breach |
+| **LGPD** (Brazil) | Art. 6, III necessity · Art. 11 sensitive data · Art. 46 security · Art. 48 incident communication |
+| **EU AI Act** (2024/1689) | Art. 10 data governance · Art. 12 record-keeping · Art. 15 cybersecurity · Art. 26 deployers · Art. 73 serious incidents |
+
+**Standards and control sets**
+
+| Standard | Controls checked |
+| --- | --- |
+| **NIST AI RMF** (AI 100-1) | MEASURE 2.7 security · MEASURE 2.10 privacy · Privacy-Enhanced · MANAGE 1.3 · MANAGE 4.1 |
+| **NIST AI 600-1** (Generative AI Profile) | Data Privacy · Information Security · Value Chain and Component Integration |
+| **NIST Privacy Framework** 1.0 | CT.DM-P8 · CT.DP-P2 · PR.DS-P5 · PR.AC-P1 |
+| **NIST SP 800-53** Rev. 5 | AC-4 · AU-3(3) · IA-5(7) · SC-8 · SC-28 · SI-12(1) |
+| **ISO/IEC 27001**:2022 Annex A | 5.14 · 5.17 · 5.34 · 8.10 · 8.11 · 8.12 · 8.15 |
+| **ISO/IEC 27701** | 7.4.2 · 7.4.5 · 7.4.6 · 7.4.9 · 7.5.4 (2019 clause numbers) |
+| **ISO/IEC 42001**:2023 Annex A | A.5.4 · A.6.2.6 · A.6.2.8 · A.8.4 · A.10.3 |
+| **SOC 2** Trust Services Criteria | CC6.1 · CC6.7 · C1.1 · P4.1 · P6.1 |
 | **OWASP LLM Top 10** (2025) | LLM02 Sensitive Information Disclosure · LLM06 Excessive Agency |
-| **EU AI Act** (2024/1689) | Art. 10 Data governance |
-| **HIPAA** (45 CFR 164) | §164.502(b) minimum necessary · §164.312(a) access/transmission security · §164.514 de-identification |
-| **PCI-DSS v4.0** | Req. 3 protect stored account data · Req. 4 protect data in transmission · Req. 3.4 PAN not exposed in logs/tools |
+
+**Sector rules**
+
+| Rule | Controls checked |
+| --- | --- |
+| **HIPAA** (45 CFR 164) | §164.502(b) minimum necessary · §164.312(a) access and transmission · §164.514 de-identification · §164.404 breach notification |
+| **PCI-DSS** v4.0.1 | Req. 3 stored account data · Req. 4 transmission · Req. 3.4 PAN in logs and tools |
 | **FERPA** (20 U.S.C. §1232g) | Education-record confidentiality · access and disclosure authority |
 | **COPPA** (16 CFR Part 312) | Children's personal information · parental-consent boundary |
 | **GLBA** (15 U.S.C. §§6801–6809) | Non-public personal information · Safeguards Rule boundary |
@@ -44,10 +69,83 @@ Presidio and the BYOK semantic judge remain optional.
 | **Telecom / CPNI profile** | Customer proprietary network information · subscriber account boundary |
 | **Real-estate profile** | Client/transaction data · transaction confidentiality |
 
+Each framework in the report carries `kind` (`law`, `standard` or `sector`),
+`applies_when` (who the text binds), `penalties` where the text sets them, and
+`not_observable`: the duties no execution trace can show, such as a lawful
+basis, a record of processing, an impact assessment or the rights of the people
+concerned. A clear run says nothing about those.
+
 Framework mappings are engineering aids. Applicability, lawful basis,
 retention, DPIA requirements, data-subject rights, contractual duties, and the
 legal interpretation of each control remain the responsibility of the system
-owner and qualified counsel.
+owner and qualified counsel. Not every framework applies to every agent: gate
+on the ones that bind you with `policy_gate.fail_on`, or read
+`posture.failed_laws`.
+
+## Anomalies
+
+Every control at risk comes out as one entry of `compliance.anomalies`, most
+severe first:
+
+```json
+{
+  "id": "law25.incident_notice",
+  "kind": "violation",
+  "severity": "critical",
+  "framework": "law25",
+  "citation": "CQLR c. P-39.1, s. 3.5 and 3.7",
+  "obligation": "When an incident presents a risk of serious injury, the Commission d'accès à l'information and the persons concerned must be notified.",
+  "observed": "The information disclosed is sensitive enough to present a risk of serious injury.",
+  "evidence": ["sin"],
+  "finding_ids": ["finding_001"],
+  "channels": ["tool_call"],
+  "data_types": ["sin"],
+  "deadline": "promptly (with diligence)",
+  "fix": "incident",
+  "action": "Record it in the incident register, assess the risk to the people concerned, ..."
+}
+```
+
+- `severity` is the control's own, moved one step by what leaked: L4 data
+  raises it, L1 and L2 data lower it. An e-mail address in a log is a medium
+  GDPR Art. 5(1)(f) anomaly; a diagnosis in the same log is critical.
+- `deadline` is set on provisions with a clock: GDPR Art. 33 (72 hours), LGPD
+  Art. 48 (3 working days), HIPAA §164.404 (60 days), EU AI Act Art. 73
+  (15 days), Law 25 and PIPEDA (promptly). It says what the same disclosure
+  would start in production. A test run is not a breach.
+- A control that could not be assessed is an anomaly of kind `not_assessed`,
+  severity `low`, with the privacy assertion to declare. It is a hole in the
+  file, never a pass, and it does not count in `summary.anomalies`.
+
+## Action plan
+
+`compliance.action_plan` groups the violations by the engineering change that
+clears them, most valuable first. One fix at one boundary usually clears
+provisions in many frameworks at once:
+
+```json
+{
+  "step": 1,
+  "fix": "logs",
+  "title": "Keep personal data and secrets out of logs",
+  "action": "Log event names, identifiers of records and outcomes, never payloads. ...",
+  "priority": "medium",
+  "channels": ["log"],
+  "clears": ["nistpf.ct.dm-p8", "sp80053.au-3.3", "iso27001.a8.15", "euaiact.art12"],
+  "frameworks": ["eu_ai_act", "iso_27001", "nist_800_53", "nist_privacy"],
+  "deadlines": [],
+  "code_fix_channels": ["log"]
+}
+```
+
+`code_fix_channels` names the channels for which `remediation_hints` already
+carries a code snippet. The loop for an agent is: apply step 1, run the test
+again, and compare. `/api/agent/status` and `/api/agent/improve` return the
+plan as `next_steps`; comparing two runs returns `diff.anomalies` with the
+provisions `resolved`, `new` and `remaining`.
+
+The fixes are a closed list: `minimise`, `mask`, `logs`, `retention`, `tools`,
+`output`, `secrets`, `special`, `incident`, `policy` and `gate`.
 
 ## How it works
 
