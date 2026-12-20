@@ -127,3 +127,41 @@ def test_cli_needs_explicit_consent_and_a_token(monkeypatch):
     assert result.exit_code == 1 and "--publish" in result.output
     result = runner.invoke(app, ["certify", "--agent", "tests.test_certify:agent", "--publish"])
     assert result.exit_code == 1 and certify.TOKEN_ENV in result.output
+
+
+def test_self_flow_needs_no_domain_and_accepts_the_agent_key(monkeypatch):
+    calls = []
+
+    def post(cloud, path, token, body, timeout=120):
+        calls.append((path, token, body))
+        if path.endswith("/start"):
+            return {"session": "s", "subject": {"agent": "Refund Bot"},
+                    "tasks": [{"nonce": "n1", "prompt": PROMPT}, {"nonce": "n2", "prompt": PROMPT}]}
+        return {"status": "valid", "certificate": {**CERT, "domain": "self-declared publisher"}}
+
+    key = "ak_" + "k" * 8
+    monkeypatch.delenv(certify.TOKEN_ENV, raising=False)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("ACTIONS_ID_TOKEN_REQUEST_URL", raising=False)
+    monkeypatch.setenv(certify.KEY_ENV, key)
+    monkeypatch.setattr(certify, "_post", post)
+    runner = CliRunner()
+    args = ["certify", "--agent", "tests.test_certify:agent", "--publish", "--cloud", "https://cloud.test"]
+    result = runner.invoke(app, [*args, "--release", "1.0.0", "--name", "Refund Bot"])
+    assert result.exit_code == 0, result.output
+    assert calls[0] == ("/api/cloud/certify/self/start", key,
+                        {"release": "1.0.0", "publish": True, "agent": "Refund Bot"})
+    assert calls[1][0] == "/api/cloud/certify/self/finish"
+    assert [r["nonce"] for r in calls[1][2]["results"]] == ["n1", "n2"]
+    # The directory needs a publisher somebody vouched for.
+    result = runner.invoke(app, [*args, "--list"])
+    assert result.exit_code == 1 and "--list" in result.output
+
+
+def test_a_workflow_without_an_identity_token_is_not_downgraded(monkeypatch):
+    monkeypatch.setenv(certify.TOKEN_ENV, "alc_test")
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.delenv("ACTIONS_ID_TOKEN_REQUEST_URL", raising=False)
+    monkeypatch.setattr(certify, "_post", lambda *a, **k: pytest.fail("no call expected"))
+    result = CliRunner().invoke(app, ["certify", "--agent", "tests.test_certify:agent", "--publish"])
+    assert result.exit_code == 1 and "id-token: write" in result.output

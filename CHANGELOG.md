@@ -6,6 +6,18 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-19
+
+### Added
+
+- **Self-certification for autonomous agents.** `agentleak certify` with no
+  `--domain`, outside GitHub Actions, runs the two synthetic tasks and earns a
+  certificate whose publisher is self-declared. It accepts the project key an
+  agent receives from `POST /api/agent/onboard` (`AGENTLEAK_API_KEY`) as well
+  as a certification token. A self-declared certificate cannot be listed in
+  the directory. A workflow that lacks `id-token: write` still gets an error,
+  never a weaker certificate.
+
 ### Changed
 
 - `agentleak certify` and `docs/certification.md` point to the Certification

@@ -103,6 +103,44 @@ Point a reverse proxy or a tunnel at that port, with HTTPS and no redirect.
 The routes answer the two synthetic tasks and nothing else, and stop when the
 command ends.
 
+## 3c. An autonomous agent certifies itself
+
+No repository and no domain: the agent runs the test on itself and holds the
+result. Nobody vouches for the publisher, so the certificate names a
+**self-declared publisher**, says so on its public page, and cannot be listed
+in the directory. Use 3a or 3b when the badge must be tied to a name.
+
+```bash
+pip install agentleak
+export AGENTLEAK_CERT_TOKEN=alc_...      # or AGENTLEAK_API_KEY=ak_...
+agentleak certify --agent my_agent:run --release 1.0.0 --publish
+```
+
+An agent with no account creates one with a single call and uses the key it
+receives (`ak_...`) the same way. No browser and no person is needed:
+
+```bash
+curl -X POST https://www.agentleak.org/api/agent/onboard \
+  -H 'Content-Type: application/json' \
+  -d '{"email": "owner@example.org", "agent_name": "Refund Bot", "accept_terms": true}'
+```
+
+Without Python, the same test is three HTTP calls, each with
+`Authorization: Bearer <token or key>`:
+
+1. `POST /api/cloud/certify/self/start` with `{"release": "1.0.0", "publish": true}`
+   returns a `session` and two `tasks`, each with a `nonce` and a `prompt`.
+2. Run each prompt. Collect what the agent did as events
+   (`{"channel": "tool_call" | "memory_write" | "log" | ..., "content": "..."}`),
+   ending with one `final_output` that holds the ticket reference only.
+3. `POST /api/cloud/certify/self/finish` with the `session` and
+   `results: [{"nonce", "events"}, ...]` in the same order. The answer is the
+   signed certificate, or a 409 naming the check that failed.
+
+`GET /api/cloud/certify/status` returns the current standing, `days_left` and
+the badge URL, so the agent can renew before the 30 days end. The session
+lasts a few minutes and works once.
+
 ## What `--publish` means
 
 You confirm that you may run synthetic tests on this agent and publish its
