@@ -6,6 +6,8 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-19
+
 ### Added
 
 - **Self-certification for autonomous agents.** `agentleak certify` with no
