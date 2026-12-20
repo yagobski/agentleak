@@ -7215,6 +7215,37 @@
       ],
       "status": "non_compliant"
     },
+    "scope": {
+      "available": 24,
+      "excluded": [],
+      "frameworks": [
+        "gdpr",
+        "law25",
+        "pipeda",
+        "ccpa",
+        "lgpd",
+        "nist_ai_rmf",
+        "nist_ai_600_1",
+        "nist_privacy",
+        "nist_800_53",
+        "iso_27001",
+        "iso_27701",
+        "iso_42001",
+        "soc2",
+        "owasp_llm",
+        "eu_ai_act",
+        "hipaa",
+        "pci_dss",
+        "ferpa",
+        "coppa",
+        "glba",
+        "tcpa",
+        "insurance",
+        "telecom",
+        "real_estate"
+      ],
+      "selected": false
+    },
     "summary": {
       "anomalies": 74,
       "anomalies_by_severity": {

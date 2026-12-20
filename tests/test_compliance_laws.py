@@ -397,3 +397,67 @@ def test_posture_separates_laws_from_standards():
     assert "law25" not in posture["failed_frameworks"]
     assert "iso_27001" in posture["failed_frameworks"]
     assert "iso_27001" not in posture["failed_laws"]
+
+
+# --------------------------------------------------------------------------
+# A project chooses the laws that bind it
+# --------------------------------------------------------------------------
+def test_a_project_is_assessed_only_against_the_frameworks_it_chose():
+    config = Config.from_dict({"compliance": {"frameworks": ["law25", "gdpr", "iso_27001"]}})
+    report = _report(load_example_trace("healthcare_patient_summary"), config)
+    comp = report["compliance"]
+    assert [fw["id"] for fw in comp["frameworks"]] == ["gdpr", "law25", "iso_27001"]
+    assert comp["summary"]["total"] == 3
+    assert comp["scope"]["selected"] is True
+    assert "ccpa" in comp["scope"]["excluded"] and "hipaa" in comp["scope"]["excluded"]
+    assert comp["scope"]["available"] == len(FRAMEWORKS)
+    assert {a["framework"] for a in comp["anomalies"]} <= {"gdpr", "law25", "iso_27001"}
+    assert set(comp["posture"]["failed_frameworks"]) <= {"gdpr", "law25", "iso_27001"}
+    cleared = {cid for step in comp["action_plan"] for cid in step["clears"]}
+    assert cleared == {a["id"] for a in comp["anomalies"] if a["kind"] == "violation"}
+    for step in comp["action_plan"]:
+        assert set(step["frameworks"]) <= {"gdpr", "law25", "iso_27001"}
+
+
+def test_without_a_choice_every_framework_is_assessed():
+    comp = _report(load_example_trace("healthcare_patient_summary"))["compliance"]
+    assert comp["scope"] == {
+        "selected": False,
+        "frameworks": [fw.id for fw in FRAMEWORKS],
+        "excluded": [],
+        "available": len(FRAMEWORKS),
+    }
+
+
+def test_a_law_left_out_cannot_fail_the_run():
+    """A Québec agent that leaks a SIN fails Law 25, and is not told it failed California's law."""
+    trace = _trace(("final_output", "Name: John Smith, social insurance number: 046-454-286"))
+    scoped = _report(trace, Config.from_dict({"compliance": {"frameworks": ["law25"]}}))["compliance"]
+    assert scoped["posture"]["failed_frameworks"] == ["law25"]
+    assert all(a["framework"] == "law25" for a in scoped["anomalies"])
+    assert "ccpa" in _report(trace)["compliance"]["posture"]["failed_frameworks"]
+
+
+def test_an_unknown_framework_is_refused_with_the_list_of_known_ones():
+    with pytest.raises(ValueError, match="unknown compliance framework.*loi25.*law25"):
+        Config.from_dict({"compliance": {"frameworks": ["loi25"]}})
+
+
+def test_the_project_setting_reaches_the_analysis():
+    from agentleak.web.app import _config_data
+
+    data = _config_data({"compliance": {"frameworks": ["pipeda", "law25"]}})
+    assert Config.from_dict(data).compliance.frameworks == ["law25", "pipeda"]
+    assert "compliance" not in _config_data({"compliance": {"frameworks": []}})
+    with pytest.raises(ValueError):
+        _config_data({"compliance": {"frameworks": "law25"}})
+
+
+def test_the_catalogue_is_published_for_the_settings_screen():
+    from fastapi.testclient import TestClient
+
+    from agentleak.web.app import create_app
+
+    entries = TestClient(create_app()).get("/api/meta").json()["compliance_catalog"]
+    assert [e["id"] for e in entries] == [fw.id for fw in FRAMEWORKS]
+    assert all(e["name"] and e["kind"] and e["applies_when"] and e["controls"] for e in entries)

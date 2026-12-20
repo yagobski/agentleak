@@ -230,6 +230,12 @@ export function ComplianceView({ compliance }: { compliance: Compliance }) {
         </div>
       </div>
 
+      {compliance.scope?.selected && (
+        <p className="rounded-lg border border-border bg-muted/20 px-4 py-2.5 text-xs text-muted-foreground">
+          Assessed against the {compliance.scope.frameworks.length === 1 ? "one framework" : `${compliance.scope.frameworks.length} frameworks`} chosen for this project, out of {compliance.scope.available}. The others were not looked at. Change the choice in the project settings.
+        </p>
+      )}
+
       {(compliance.action_plan?.length ?? 0) > 0 && (
         <ActionPlan plan={compliance.action_plan ?? []} onShow={setSelectedId} />
       )}

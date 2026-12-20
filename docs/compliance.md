@@ -78,9 +78,27 @@ concerned. A clear run says nothing about those.
 Framework mappings are engineering aids. Applicability, lawful basis,
 retention, DPIA requirements, data-subject rights, contractual duties, and the
 legal interpretation of each control remain the responsibility of the system
-owner and qualified counsel. Not every framework applies to every agent: gate
-on the ones that bind you with `policy_gate.fail_on`, or read
-`posture.failed_laws`.
+owner and qualified counsel.
+
+### Choose the frameworks that apply
+
+Not every framework binds every agent. Name the ones that do, and the report,
+the anomalies, the action plan and the gate leave the others out:
+
+```yaml
+# agentleak.yaml
+compliance:
+  frameworks: [gdpr, law25, iso_27001]
+```
+
+In the web workspace the same choice is under **Project → Settings → Laws and
+standards**. `GET /api/meta` lists the identifiers in `compliance_catalog`. An
+unknown identifier is refused with the list of known ones. With no choice,
+every framework is assessed.
+
+`compliance.scope` records what was looked at: `selected`, the `frameworks`
+assessed and the ones `excluded`. A framework left out is not a pass. It was
+not assessed.
 
 ## Anomalies
 

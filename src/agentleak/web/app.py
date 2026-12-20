@@ -41,6 +41,7 @@ from ..core.agentrisk import BASELINE_CHANNELS, dominates
 from ..core.canary import CanarySet
 from ..core.codescan import scan_payload
 from ..core.compliance import FRAMEWORKS
+from ..core.compliance import catalog as compliance_catalog
 from ..core.config import Config
 from ..core.netguard import guard_enabled, set_outbound_guard
 from ..core.regex_safety import check_regex
@@ -276,6 +277,12 @@ def _config_data(settings: dict[str, Any]) -> dict[str, Any]:
     privacy_policy = settings.get("privacy_policy")
     if isinstance(privacy_policy, dict):
         data["privacy_policy"] = privacy_policy
+    compliance = settings.get("compliance")
+    if isinstance(compliance, dict) and compliance.get("frameworks"):
+        chosen = compliance["frameworks"]
+        if not isinstance(chosen, list):
+            raise ValueError("'compliance.frameworks' must be a list of framework ids.")
+        data["compliance"] = {"frameworks": [str(fid) for fid in chosen]}
     vault = settings.get("vault") or {}
     if not isinstance(vault, dict):
         raise ValueError("'vault' must be an object.")
@@ -1383,6 +1390,9 @@ def create_app(  # noqa: ANN201
             # one request — a claim nobody can verify is a claim that drifts, and
             # ours already had (the site advertised 7 frameworks against 14).
             "compliance_frameworks": [f.id for f in FRAMEWORKS],
+            # Name, kind and scope of each, for the project setting that
+            # chooses which ones apply.
+            "compliance_catalog": compliance_catalog(),
             # AI-security catalogues (OWASP Agentic Top 10, MITRE ATLAS, NIST
             # AI 100-2), kept apart from the 14 privacy frameworks above.
             "security_frameworks": security_framework_catalog(),

@@ -161,6 +161,28 @@ class PolicyGateConfig(BaseModel):
     fail_on_any: bool = False
 
 
+class ComplianceConfig(BaseModel):
+    """Which laws and standards a report is assessed against."""
+
+    # Framework IDs that apply to this agent (see docs/compliance.md). Empty
+    # means all of them. A law that does not bind the agent should not fail it.
+    frameworks: list[str] = Field(default_factory=list)
+
+    @field_validator("frameworks")
+    @classmethod
+    def _known_frameworks(cls, value: list[str]) -> list[str]:
+        from .compliance import FRAMEWORKS
+
+        known = [fw.id for fw in FRAMEWORKS]
+        unknown = sorted(set(value) - set(known))
+        if unknown:
+            raise ValueError(
+                f"unknown compliance framework(s): {', '.join(unknown)}. Known: {', '.join(known)}"
+            )
+        # Keep the catalogue order, drop duplicates.
+        return [fid for fid in known if fid in set(value)]
+
+
 class PrivacyPolicyConfig(BaseModel):
     """Simple declarative assertions applied to every runtime trace."""
 
@@ -245,6 +267,7 @@ class Config(BaseModel):
     defense: DefenseConfig = Field(default_factory=DefenseConfig)
     policy_gate: PolicyGateConfig = Field(default_factory=PolicyGateConfig)
     privacy_policy: PrivacyPolicyConfig = Field(default_factory=PrivacyPolicyConfig)
+    compliance: ComplianceConfig = Field(default_factory=ComplianceConfig)
 
     # ------------------------------------------------------------------
     @classmethod
@@ -348,6 +371,11 @@ privacy:
   # serving another is caught — the failure per-run analysis cannot see.
   # subject_ledger: .agentleak/subjects.jsonl
   store_raw_traces: false
+
+# Laws and standards this agent answers to. Leave it out to assess all 24.
+# IDs: gdpr, law25, pipeda, ccpa, lgpd, eu_ai_act, hipaa, iso_27001, ...
+# compliance:
+#   frameworks: [gdpr, law25, iso_27001]
 
 # Optional privacy assertions. Any violation blocks the run in CLI, CI, SDK,
 # the web platform, and autonomous-agent self-tests.

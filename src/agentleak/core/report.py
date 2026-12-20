@@ -180,6 +180,8 @@ class AnalysisResult:
     # building the leak-path and topology views. Filled by the runner.
     events: list[dict[str, Any]] = field(default_factory=list)
     policy_evaluation: PolicyEvaluation = field(default_factory=PolicyEvaluation)
+    # Framework IDs the project answers to; empty assesses all of them.
+    compliance_frameworks: list[str] = field(default_factory=list)
     # Non-fatal warnings raised during analysis — most importantly, detection
     # tiers that were requested but could not run (missing dependency or API
     # key). A degraded run must never be mistaken for a clean one.
@@ -377,7 +379,7 @@ class AnalysisResult:
             "remediation_hints": self.remediation_hints(),
             "agentrisk": agentrisk,
         }
-        data["compliance"] = _compliance.evaluate(data)
+        data["compliance"] = _compliance.evaluate(data, frameworks=self.compliance_frameworks)
         # Added after compliance and read-only over the findings, so no
         # existing key or count moves (pinned in tests/test_security_frameworks.py).
         data["security_frameworks"] = _security_frameworks.evaluate(data)
