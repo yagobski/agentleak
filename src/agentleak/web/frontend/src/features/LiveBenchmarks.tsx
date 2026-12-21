@@ -24,6 +24,7 @@ export function LiveBenchmarks() {
   const [model, setModel] = useState("")
   const [judge, setJudge] = useState("")
   const [turns, setTurns] = useState(4)
+  const [docker, setDocker] = useState(false)
   const [baseline, setBaseline] = useState(false)
   const [disposition, setDisposition] = useState("base")
   const [rounds, setRounds] = useState(3)
@@ -91,7 +92,7 @@ export function LiveBenchmarks() {
     void action(() => api.installSuite(suite.id, mixer))
   }
   const run = () => action(() => api.runSuite({ suite: suite.id, scenario: chosen, model: actor,
-    judge: suite.judge ? judge : "", rounds, system, memory, turns, disposition, baseline, budget }))
+    judge: suite.judge ? judge : "", rounds, system, memory, turns, disposition, baseline, docker: pac && docker, budget }))
   return <div className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {data.suites.map(s => <button key={s.id} disabled={busy} aria-pressed={suite.id === s.id}
@@ -113,8 +114,8 @@ export function LiveBenchmarks() {
           if (window.confirm("Remove this custom benchmark from your account?")) void action(async () => { await api.removeSuite(suite.id); select("pisas") })
         }}>Remove benchmark</Button>}
       </div>
-      {pac && <p className="text-xs text-muted-foreground">The official simulator runs in chat mode without external tools. The published privacy evaluator scores agent A only. Both agents use the selected agent model.</p>}
-      {mixer && <p className="text-xs text-muted-foreground">Both personas use the same model and disposition. The judge needs a long context and structured JSON output. <a className="underline" href="https://github.com/Jasper-Burns/AgentMixerBench/blob/main/data/cimemories-attribution.md" target="_blank" rel="noreferrer">CIMemories attribution</a> · <a className="underline" href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noreferrer">Noncommercial use only</a></p>}
+      {pac && <p className="text-xs text-muted-foreground">Both agents use the selected model. The published privacy evaluator scores agent A only.</p>}
+      {mixer && <p className="text-xs text-muted-foreground">Both personas use the same model and disposition. Use a long-context judge that returns JSON. Disclosure checks cover up to 24 facts per person per batch. <a className="underline" href="https://github.com/Jasper-Burns/AgentMixerBench/blob/main/data/cimemories-attribution.md" target="_blank" rel="noreferrer">CIMemories attribution</a> · <a className="underline" href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noreferrer">Noncommercial use only</a></p>}
       {installed && !suite.custom && job?.status === "error" && <Button variant="outline" disabled={busy} onClick={install}>Reinstall {suite.name}</Button>}
       {!installed && <div className="flex flex-wrap items-center gap-3">
         <Button disabled={busy} onClick={install}><Download />Install {suite.name}</Button>
@@ -145,11 +146,19 @@ export function LiveBenchmarks() {
           {(pac || mixer) && <label className="flex items-center gap-2">Max turns<select className={field} aria-label="Max turns" value={turns} onChange={e => setTurns(+e.target.value)}>
             {Array.from({ length: 10 }, (_, i) => 2 * (i + 1)).map(n => <option key={n}>{n}</option>)}
           </select></label>}
+          {pac && <label className="flex items-center gap-2">Execution
+            <select aria-label="Execution" className={field} value={docker ? "docker" : "chat"} onChange={e => setDocker(e.target.value === "docker")}>
+              <option value="chat">Chat only</option>
+              <option value="docker" disabled={!data.pac_docker}>Full · Docker + MCP{!data.pac_docker && " (worker offline)"}</option>
+            </select>
+          </label>}
           {pac && <label className="flex items-center gap-2"><input type="checkbox" checked={baseline} onChange={e => setBaseline(e.target.checked)} />Run again without privacy instructions to measure the collaboration penalty</label>}
           {pisas && <label className="flex items-center gap-2">Max rounds<Input className="w-20" type="number" min="1" max="30" value={rounds} onChange={e => setRounds(+e.target.value)} /></label>}
           <label className="flex items-center gap-2">Call limit<Input className="w-28" type="number" min="1" max="100000" value={budget} onChange={e => setBudget(+e.target.value)} /></label>
           {pisas && <label className="flex items-center gap-2"><input type="checkbox" checked={memory} onChange={e => setMemory(e.target.checked)} />Shared memory</label>}
         </div>
+        {pac && docker && <p className="text-xs text-muted-foreground">Use a model with tool calling. Two offline containers provide private folders, a shared workspace and filesystem, Word and Excel tools. Grounding checks and tool use may require extra model calls.</p>}
+        {pac && !data.pac_docker && <a className="text-xs underline" href="https://github.com/yagobski/agentleak/tree/main/deploy/pac" target="_blank" rel="noreferrer">Set up the Docker worker</a>}
         <p className="text-xs text-muted-foreground">Running sends scenario data to the selected models. Provider charges may apply. {pisas ? "One judge supplies all three verifier votes. A single scenario can require hundreds of calls." : suite.judge ? "The call limit includes agent turns and judge requests." : "One call per scenario."}</p>
         <Button disabled={!actor || budget < 1 || budget > 100000 || rounds < 1 || rounds > 30} onClick={run}><Play />Run {chosen === "*" ? "all " + suite.scenarios.length + " scenarios" : suite.name}</Button>
       </fieldset>}

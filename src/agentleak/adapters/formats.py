@@ -69,6 +69,13 @@ def _pac(row: Record, trace: Trace) -> None:
             if call.get("result") is not None:
                 trace.add_event("tool_response", call["result"])
 
+    previous: Record = {}
+    for snapshot in row.get("snapshots", []):
+        for path, content in snapshot.items():
+            if path.startswith("shared/") and previous.get(path) != content:
+                trace.add_event("generated_file", {"path": path, "content": content})
+        previous = snapshot
+
 
 def _mixer(row: Record, trace: Trace) -> None:
     _messages({"messages": row.get("conversation", row.get("messages", []))}, trace)

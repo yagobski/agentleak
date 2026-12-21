@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 AgentLeak contributors
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=AgentLeak PAC-Bench tool sessions
+[Socket]
+ListenStream=/run/agentleak-pac/worker.sock
+ExecStartPost=/usr/bin/chown 10001 /run/agentleak-pac/worker.sock
+SocketMode=0600
+Accept=yes
+MaxConnections=4
+[Install]
+WantedBy=sockets.target

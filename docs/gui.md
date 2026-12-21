@@ -30,7 +30,10 @@ to search the library or select **Scenario packs** to import more examples.
 ## Benchmarks
 
 In **Library → Benchmarks**, install PiSAs, PAC-Bench or AgentMixerBench and run a scenario with a saved
-project or account model. Follow the progress, cancel or export the joint
+project or account model. For PAC-Bench choose **Execution → Full · Docker + MCP**
+to enable filesystem, Word and Excel tools on a configured worker. For
+AgentMixerBench try pair `01-06` with four turns and a judge that returns JSON.
+Follow the progress, cancel or export the joint
 report. PrivacyLens seed probes, ConfAIde ratings and your own JSON tests are
 also available. **Controls & imports** works without a model. See the
 [benchmark guide](benchmarks.md) for protocol coverage, costs and data handling.

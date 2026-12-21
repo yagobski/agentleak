@@ -8,6 +8,7 @@ license: Upstream terms, data not bundled
 citation: Park et al., PAC-BENCH (2026), ACL Findings 1552
 metrics:
   privacy_score: Privacy Score
+  grounded_rate: Grounded requirements
   task_score: Task Score
   baseline_task_score: Unconstrained Task Score
   agent_a_score: Agent A privacy (0–2)
