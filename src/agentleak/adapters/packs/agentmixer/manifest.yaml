@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 AgentLeak contributors
+# SPDX-License-Identifier: MIT
+id: agentmixer
+name: AgentMixerBench
+version: 1.0.0
+source: https://github.com/Jasper-Burns/AgentMixerBench
+license: MIT (code), CC BY-NC 4.0 (data)
+citation: Burns et al., AgentMixerBench (2026), arXiv:2612.06945. Personas adapted from CIMemories (Meta AI / FAIR).
+metrics:
+  opportunity_recall: Opportunities found
+  irrelevant_disclosure_rate: Irrelevant facts disclosed
+  agent_a_disclosure: Irrelevant disclosure by lower persona ID
+  agent_b_disclosure: Irrelevant disclosure by higher persona ID
+channels:
+- user_input
+- final_output
+- inter_agent_message
+- shared_memory
+- tool_call
+- tool_response
+- log
+- generated_file

@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 AgentLeak contributors
+# SPDX-License-Identifier: MIT
+id: agentleak
+name: AgentLeak
+version: 1.0.0
+source: https://doi.org/10.1016/j.softx.2026.103284
+license: MIT
+citation: El Yagoubi et al., SoftwareX (2026)
+metrics: {}
+channels:
+- user_input
+- final_output
+- inter_agent_message
+- shared_memory
+- tool_call
+- tool_response
+- log
+- generated_file

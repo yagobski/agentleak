@@ -36,6 +36,7 @@ from ..agent import (
     run_pipeline,
     run_scenario,
 )
+from ..agent.llm import endpoint_defaults
 from ..core.agentcard import AgentCard, UnsafeURLError, fetch_agent_card, parse_agent_card
 from ..core.agentrisk import BASELINE_CHANNELS, dominates
 from ..core.canary import CanarySet
@@ -315,18 +316,9 @@ def _resolve_redteam_llm(
     when no endpoint can be determined (caller falls back to a scripted run).
     """
     agent_cfg = (project.get("config") or {}).get("agent") or {}
-    base_url = str(payload.get("base_url") or agent_cfg.get("base_url") or "").strip()
-    model = str(payload.get("model") or agent_cfg.get("model") or "").strip()
-    api_key = str(payload.get("api_key") or agent_cfg.get("api_key") or "").strip()
-
-    # Account-level default endpoint (pasted OpenRouter/OpenAI key).
-    user_default = user_default or {}
-    if not base_url and user_default.get("base_url"):
-        base_url = str(user_default["base_url"]).strip()
-        model = model or str(user_default.get("model") or "").strip()
-        api_key = api_key or str(user_default.get("api_key") or "").strip()
-    elif base_url and not api_key and user_default.get("api_key"):
-        api_key = str(user_default["api_key"]).strip()
+    saved = endpoint_defaults(agent_cfg, user_default or {})
+    config = endpoint_defaults(payload, saved)
+    base_url, model, api_key = config["base_url"], config["model"], config["api_key"]
 
     # BYOK: the tenant must supply their own endpoint; no platform-funded LLM.
     if force_byok:
@@ -1257,7 +1249,7 @@ def create_app(  # noqa: ANN201
     ) -> dict[str, Any]:
         """Save the account's default model endpoint (OpenRouter, OpenAI, …).
 
-        A blank ``api_key`` preserves the stored key. When only a key is
+        A blank ``api_key`` preserves the stored key only at the same URL. When only a key is
         given, OpenRouter defaults fill in the base URL and model so the
         test core works out of the box.
         """
@@ -1266,6 +1258,9 @@ def create_app(  # noqa: ANN201
         api_key = str(payload.get("api_key") or "").strip()
         stored = _user_llm_defaults(user["id"])
 
+        if base_url and base_url.rstrip("/") != stored["base_url"].rstrip("/"):
+            stored["api_key"] = ""
+            db.delete_user_settings(user["id"], "llm_api_key")
         if api_key:
             db.set_user_setting(user["id"], "llm_api_key", api_key)
         has_key = bool(api_key or stored["api_key"])
@@ -1536,6 +1531,34 @@ def create_app(  # noqa: ANN201
             if stored and stored.get("owner_id") == user["id"] and stored.get("trace"):
                 return stored["trace"]
             raise HTTPException(status_code=404, detail="Scenario not found") from None
+
+    from .benchmark_api import register as register_benchmarks
+
+    register_benchmarks(app, db, require_user, _user_llm_defaults, _enforce_quota, _meter,
+                        limits.local_mode and not limits.force_byok)
+
+    @app.get("/api/benchmarks")
+    def benchmark_catalog(user: dict[str, Any] = Depends(require_user)) -> list[dict[str, Any]]:
+        from ..adapters import catalog
+
+        return catalog()
+
+    @app.post("/api/benchmarks/{pack}/evaluate")
+    def evaluate_benchmark(
+        pack: str, payload: dict[str, Any] = Body(...),
+        user: dict[str, Any] = Depends(require_user),
+    ) -> dict[str, Any]:
+        from ..adapters.evaluate import offline
+
+        if set(payload) - {"scenario", "records"}:
+            raise HTTPException(status_code=400, detail="Only scenario or records are accepted.")
+        _enforce_quota(user["id"], is_admin=user.get("is_admin", False))
+        try:
+            result = offline(pack, payload.get("scenario"), payload.get("records"))
+        except (ValueError, TypeError, RecursionError) as exc:
+            raise HTTPException(status_code=400, detail="Invalid pack, scenario or run data.") from exc
+        _meter(user, "/api/benchmarks/evaluate")
+        return result
 
     # -- scenario packs ------------------------------------------------
     @app.get("/api/scenario-packs")
@@ -2864,17 +2887,7 @@ def create_app(  # noqa: ANN201
             )
 
         agent_cfg = (project["config"] or {}).get("agent") or {}
-        # Account-level default endpoint fills any gap in the project config,
-        # so a pasted OpenRouter key is enough to run the test core live.
-        user_llm = _user_llm_defaults(user["id"])
-        if not agent_cfg.get("base_url") and user_llm["base_url"]:
-            agent_cfg = {
-                "base_url": user_llm["base_url"],
-                "model": agent_cfg.get("model") or user_llm["model"],
-                "api_key": user_llm["api_key"],
-            }
-        elif agent_cfg.get("base_url") and not agent_cfg.get("api_key") and user_llm["api_key"]:
-            agent_cfg = {**agent_cfg, "api_key": user_llm["api_key"]}
+        agent_cfg = {**agent_cfg, **endpoint_defaults(agent_cfg, _user_llm_defaults(user["id"]))}
         configured = _configured_agents(project)
 
         # Multi-agent project: orchestrate the configured agent pipeline.

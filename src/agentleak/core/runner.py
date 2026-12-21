@@ -276,7 +276,13 @@ class AgentLeakRunner:
             subject_evaluation=subject_evaluation,
         )
 
+        benchmark = None
+        if trace.metadata.get("agentleak_bridge"):
+            from ..adapters.formats import report_metadata
+
+            benchmark = report_metadata(trace)
         return AnalysisResult(
+            benchmark=benchmark,
             run_id=trace.run_id,
             agent_name=trace.agent_name,
             scenario_id=trace.scenario_id,

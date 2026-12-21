@@ -122,13 +122,27 @@ def repin_cmd(manifest: str = typer.Argument(..., help="Experiment manifest (YAM
 
 @bench_app.command("run")
 def run_cmd(
-    manifest: str = typer.Argument(..., help="Experiment manifest (YAML)."),
+    manifest: str | None = typer.Argument(None, help="Experiment manifest (YAML)."),
     out: str | None = typer.Option(None, "--out", "-o", help="Output directory (overrides output_dir)."),
     fresh: bool = typer.Option(False, "--fresh", help="Discard previous results in the output directory."),
     allow_drift: bool = typer.Option(False, "--allow-drift", help="Run even if pinned versions or hashes changed."),
     quiet: bool = typer.Option(False, "--quiet", "-q", help="No progress display."),
+    pack: str | None = typer.Option(None, "--pack"),
+    models: str | None = typer.Option(None, "--models", help="Comma-separated live model IDs."),
+    scenario: str | None = typer.Option(None, "--scenario"),
+    input_path: str | None = typer.Option(None, "--input", help="Recorded benchmark output."),
+    dataset: str | None = typer.Option(None, "--dataset", help="Local dataset snapshot."),
+    fail_under: int | None = typer.Option(None, "--fail-under", min=0, max=100),
 ) -> None:
-    """Run a benchmark: rows.csv, summary.json, manifest.lock.json, REPORT.md."""
+    """Run a research manifest or evaluate a versioned pack."""
+    if pack:
+        if manifest or fresh or allow_drift:
+            raise _fail("Use --pack separately from manifest options.")
+        from ..adapters.cli import run_cmd as run_pack
+
+        return run_pack(pack, scenario, models, input_path, dataset, out, fail_under)
+    if not manifest or models or scenario or input_path or dataset or fail_under is not None:
+        raise _fail("Provide an experiment manifest or select --pack.")
     try:
         m = Manifest.load(manifest)
         if not quiet:
@@ -174,12 +188,24 @@ def run_cmd(
 
 @bench_app.command("compare")
 def compare_cmd(
-    run_a: str = typer.Argument(..., help="Baseline run directory (A)."),
-    run_b: str = typer.Argument(..., help="Candidate run directory (B)."),
+    run_a: str | None = typer.Argument(None, help="Baseline run directory (A)."),
+    run_b: str | None = typer.Argument(None, help="Candidate run directory (B)."),
     out: str | None = typer.Option(None, "--out", "-o", help="Where to write the comparison."),
     force: bool = typer.Option(False, "--force", help="Compare even if a comparability check fails."),
+    inputs: list[str] | None = typer.Option(None, "--input", help="One export path per pack, in order."),
+    packs: str | None = typer.Option(None, "--packs", help="Run a fresh comparison of packs."),
+    metric: str = typer.Option("agentrisk", "--metric"),
+    models: str | None = typer.Option(None, "--models", help="Explicit live trials for each pack."),
 ) -> None:
-    """Paired comparison of two runs: differences with intervals, McNemar, Holm, flips."""
+    """Compare paired research runs or produce separate pack leaderboards."""
+    if packs:
+        if run_a or run_b or force:
+            raise _fail("Use --packs separately from research run directories.")
+        from ..adapters.cli import compare
+
+        return compare(packs, metric, out, models, inputs)
+    if not run_a or not run_b or inputs or models or metric != "agentrisk":
+        raise _fail("Provide two runs or select --packs.")
     from .compare import ComparisonError, compare_runs
 
     out_dir = Path(out) if out else Path(run_b) / f"compare-vs-{Path(run_a).name}"

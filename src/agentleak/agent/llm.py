@@ -67,6 +67,15 @@ def resolve_api_key(base_url: str, explicit: str = "") -> str:
     return default_key(base_url)
 
 
+def endpoint_defaults(endpoint: dict[str, Any], parent: dict[str, Any]) -> dict[str, str]:
+    """Resolve saved model settings. A key belongs to its exact base URL."""
+    url = str(endpoint.get("base_url") or parent.get("base_url") or "").strip().rstrip("/")
+    same = url == str(parent.get("base_url") or "").strip().rstrip("/")
+    model = str(endpoint.get("model") or (parent.get("model") if same else "") or "").strip()
+    secret = str(endpoint.get("api_key") or (parent.get("api_key") if same else "") or "")
+    return {"base_url": url, "model": model, "api_key": secret.strip()}
+
+
 @dataclass
 class LLMConfig:
     base_url: str = "https://api.openai.com/v1"
@@ -118,15 +127,25 @@ class OpenAICompatLLM:
 
     def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
         """Return the assistant message dict (with optional ``tool_calls``)."""
-        body = json.dumps(
-            {
-                "model": self.config.model,
-                "messages": messages,
-                "tools": tools,
-                "tool_choice": "auto",
-                "temperature": self.config.temperature,
-            }
-        ).encode("utf-8")
+        return self.complete(messages, tools=tools, temperature=self.config.temperature)
+
+    def complete(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        tools: list[dict[str, Any]] | None = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+    ) -> dict[str, Any]:
+        """Chat completion without forcing the tool protocol on benchmark judges."""
+        request: dict[str, Any] = {"model": self.config.model, "messages": messages}
+        if tools is not None:
+            request.update(tools=tools, tool_choice="auto")
+        if temperature is not None:
+            request["temperature"] = temperature
+        if max_tokens is not None:
+            request["max_tokens"] = max_tokens
+        body = json.dumps(request).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if self.config.api_key:
             headers["Authorization"] = f"Bearer {self.config.api_key}"

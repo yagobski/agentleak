@@ -352,6 +352,10 @@ agentleak serve              # opens http://127.0.0.1:8000/app/
   severity, and the path of each secret from where it entered to where it left.
 - **Red team**: run a zero-cost scripted baseline or attack the configured
   agent; every probe keeps its ASR / ELR / CLR evidence.
+- **[Benchmarks](docs/benchmarks.md)** lets you install PiSAs, PAC-Bench
+  or AgentMixerBench and run their protocols with your saved models. Try PrivacyLens seeds,
+  ConfAIde ratings or your own prompt tests. Live runs contact the selected
+  providers. Offline controls and imports require no model.
 - **Scenarios**: search the built-in library, upload your own (AgentLeak traces,
   specs or ai4privacy records, auto-detected) and import the bundled packs.
 
@@ -509,7 +513,7 @@ The same pages are rendered at [agentleak.org/docs](https://www.agentleak.org/do
 [Static code scan](docs/code-scan.md) ·
 [Runtime gateway](docs/runtime-gateway.md) ·
 [Defenses](docs/defenses.md) ·
-[Interop](docs/interop.md)
+[Benchmark bridges](docs/benchmarks.md) · [Interop](docs/interop.md)
 
 **Ship and monitor**
 [CI gate](docs/ci-gate.md) ·

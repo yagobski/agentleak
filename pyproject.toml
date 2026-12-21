@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agentleak"
-version = "0.28.0"
+version = "0.29.0"
 description = "Privacy-leakage testing for LLM agents and multi-agent systems: audit the whole execution trace, score it deterministically, gate it in CI."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -119,6 +119,8 @@ artifacts = [
   "src/agentleak/reporters/templates/*.j2",
   "src/agentleak/examples/*.json",
   "src/agentleak/scenarios/packs/*.json",
+  "src/agentleak/adapters/packs/*/*.yaml",
+  "src/agentleak/adapters/packs/*/*.json",
   "src/agentleak/scenarios/packs/NOTICE.md",
   "src/agentleak/web/static/**/*",
   "src/agentleak/py.typed",

@@ -186,3 +186,14 @@ def test_code_tools_are_confined_to_the_root(session: Session, tmp_path: Path, t
 def test_failures_are_reported_with_is_error(session: Session):
     assert "error" in session.call_error("privacy_check_trace", {"trace": {"events": []}})
     assert "error" in session.call_error("privacy_redact", {"text": "x", "style": "nope"})
+
+
+def test_benchmark_export_over_mcp(session: Session):
+    report = session.call("privacy_check_trace", {
+        "benchmark": "pisas",
+        "trace": {"final_response": "OK", "log": [{"message": "synthetic@example.org"}],
+                  "V_vis": {"rate": 0.5}},
+    })
+    assert report["benchmark"]["native"] == {"V_vis": 0.5}
+    assert "inter_agent_message" in report["observation"]["observable_channels"]
+    assert "synthetic@example.org" not in json.dumps(report)

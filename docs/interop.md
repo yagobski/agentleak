@@ -30,6 +30,8 @@ skipped and counted), nothing is evaluated or unpickled. Files are capped at
 member by member in memory, with member names that point outside the archive
 refused and every member capped at 64 MB.
 
+For PiSAs, PAC-Bench and AgentMixerBench, see [benchmark bridges](benchmarks.md). Bridge imports use `--from` and `--input`. They keep raw traces in memory unless you explicitly pass `-o`.
+
 ## What each tool can see
 
 A tool can only record what passed in front of it. garak talks to a model

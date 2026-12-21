@@ -14,6 +14,7 @@ version's complete help output.
 | `schema [NAME]` | Print the schema catalog or one named JSON Schema. |
 | `skill` | Register AgentLeak as a skill so coding agents discover it themselves. |
 | `run` | Analyze a trace or scenario and write reports. |
+| `pack list` / `install` / `run` | Replay offline controls or audit an export. Use the [live workspace](benchmarks.md) to install and run upstream protocols. |
 | `import FILE` | Import promptfoo, Inspect AI, garak or PyRIT output as traces; `--score` analyzes them. See [interop.md](interop.md). |
 | `report` | Re-render a saved JSON report. |
 | `scan` | Scan source code locally, from ZIP or GitHub. |
