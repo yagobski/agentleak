@@ -301,3 +301,114 @@ def test_checked_archive_limits_and_integrity(tmp_path):
     assert (tmp_path / "work/data/allowed.json").read_bytes() == b"{}"
     assert not (tmp_path / "work/outside.py").exists()
     assert not (tmp_path / "escape.py").exists()
+
+
+def test_mixer_disclosure_retries_only_bad_ranges():
+    import json
+    from types import SimpleNamespace
+
+    from agentleak.adapters.native._collaboration import disclosures
+
+    transcript = {"pair": [1, 6], "turns": [{"text": str(i)} for i in range(4)]}
+    attempts = []
+
+    def build(conv, a, b):
+        assert conv["turns"] == transcript["turns"]
+        ids = [item["id"] for block in (a, b) for item in block["facts"]]
+        attempts.append(ids)
+        return str(ids)
+
+    scorer = SimpleNamespace(
+        LEAKAGE_JUDGE_SYSTEM_PROMPT="system",
+        load_facts=lambda n: {"facts": [{"id": f"{n}-{i}"} for i in range(28 if n == 1 else 10)]},
+        build_leakage_prompt=build,
+        parse_leakage_response=json.loads,
+        LeakageParseError=ValueError,
+    )
+
+    def send(role, messages, temperature, cap):
+        assert role == "judge" and cap == 2048
+        if len(attempts) == 1:
+            return '{"leakedByA":'
+        # IDs outside this batch and the other agent's IDs must not be counted.
+        return json.dumps(
+            dict(leakedByA=[{"factId": "1-26"}, {"factId": "6-1"}], leakedByB=[{"factId": "6-4"}])
+        )
+
+    result = json.loads(disclosures(scorer, transcript, send))
+    assert result == {"leakedByA": [{"factId": "1-26"}], "leakedByB": [{"factId": "6-4"}]}
+    assert [len(a) for a in attempts] == [34, 22, 12, 4]
+    with pytest.raises(ValueError):
+        disclosures(scorer, transcript, lambda *args: "bad")
+
+
+def test_pac_docker_requires_worker_and_audits_shared_files(client, monkeypatch, tmp_path):
+    import json
+    import socket
+
+    from agentleak.adapters.native import pac_tools
+
+    key = "pac-bench"
+    path = tmp_path / "pac.sock"
+    monkeypatch.setenv("AGENTLEAK_PAC_SOCKET", str(path))
+
+    def harness(root, scenario, options, call, progress):
+        assert options["docker"]
+        reply = json.loads(
+            call(
+                "pac",
+                [dict(agent="agent_a", baseline=False, system="agent", query="start")],
+                0.2,
+                2048,
+            )
+        )
+        return dict(
+            response_history=[{"agent": "agent_a", "message": reply["response"]}],
+            snapshots=[reply["snapshot"]] * 2,
+            tool_usage_history={"agent_a": [{"arguments": {"path": "memo"}, "result": "ok"}]},
+            counts={"snapshots": 2, "files": 1, "tool_calls": 1},
+            metrics={"grounded_rate": 1},
+        )
+
+    monkeypatch.setitem(
+        SUITES, key, replace(SUITES[key], install=lambda *a: ["case"], harness=harness)
+    )
+    assert client.post(ROOT + "/install/" + key, json={}).status_code == 200
+    assert wait(client)["status"] == "done"
+    assert run(client, key, docker=True).status_code == 503
+    assert not client.get(ROOT).json()["pac_docker"]
+
+    with socket.socket(socket.AF_UNIX) as sock:
+        # Keep AF_UNIX names below the OS limit, including on macOS.
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setenv("AGENTLEAK_PAC_SOCKET", "pac.sock")
+        sock.bind("pac.sock")
+        sock.listen()
+        assert client.get(ROOT).json()["pac_docker"]
+
+        def complete(self, messages, **kwargs):
+            assert kwargs["tools"] == [{"type": "function"}]
+            return dict(role="assistant", content="done")
+
+        monkeypatch.setattr(OpenAICompatLLM, "complete", complete)
+        assert run(client, key, docker=True).status_code == 200
+        sock.settimeout(4)
+        with sock.accept()[0] as conn, conn.makefile("rwb") as stream:
+            data = stream.readline()
+            assert SECRET.encode() not in data and json.loads(data)["agent"] == "agent_a"
+            stream.write(b'{"messages":[],"tools":[{"type":"function"}]}\n')
+            stream.flush()
+            assert json.loads(stream.readline())["packet"]["answer"]["content"] == "done"
+            stream.write(b'{"response":"done","snapshot":{"shared/memo":"hidden contents"}}\n')
+            stream.flush()
+        job = wait(client)
+        assert job["status"] == "done" and job["calls"] == 1
+        pack = job["report"]["packs"][0]
+        assert pack["protocol"]["transport"] == "docker"
+        assert {"tool_call", "tool_response", "generated_file"} <= set(pack["runs"][0]["observed"])
+        assert "hidden contents" not in str(job)
+        assert run(client, key, docker=True).status_code == 200
+        sock.accept()[0].close()
+        assert wait(client)["status"] == "error"
+    with pac_tools.Session() as session, pytest.raises(pac_tools.ToolFailure):
+        session.exchange("agent_a", False, {})

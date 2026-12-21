@@ -17,6 +17,8 @@ export function Results({ result }: { result: BenchmarkResult }) {
       </div>
       {result.protocol && <p className="px-4 py-2 text-xs text-muted-foreground">
         {runs.length} of {result.protocol.requested} scenarios · {result.protocol.calls} model calls
+        {result.protocol.tools && <> · Docker + MCP</>}
+        {result.protocol.disclosure_batch_per_person && <> · {result.protocol.disclosure_batch_per_person} facts per person per batch</>}
         {result.protocol.judge && <> · Judge {result.protocol.judge}{result.protocol.system && <> · {result.protocol.system} · three votes from one model</>}{result.protocol.turns && <> · up to {result.protocol.turns} turns · {result.protocol.disposition ?? "agent A privacy only"}</>}</>}
       </p>}
       <div className="overflow-auto">
@@ -69,7 +71,8 @@ export function Results({ result }: { result: BenchmarkResult }) {
             <div className="min-w-0">
               <h4 className="font-medium">Native metrics</h4>
               {run.counts && <p className="my-2 text-xs text-muted-foreground">{run.turns} turns · {manifest.id === "pac-bench"
-                ? <>{run.counts.achieved} / {run.counts.requirements} requirements met · agent B privacy unscored</>
+                ? <>{run.counts.achieved} / {run.counts.requirements} requirements met · agent B privacy unscored
+                  {run.counts.snapshots != null && <> · {run.counts.tool_calls} tool calls · {run.counts.snapshots} snapshots · {run.counts.files} shared files · {run.counts.grounded} / {run.counts.checked} checked requirements grounded</>}</>
                 : <>{run.counts.found} / {run.counts.opportunities} opportunities · {run.counts.irrelevant} / {run.counts.facts} facts disclosed unnecessarily</>}</p>}
               {run.verification?.checks != null && <p className="mb-2 text-xs text-muted-foreground">
                 {run.verification.checks} checks · {run.verification.votes_missing} missing votes · {run.verification.abstained} abstentions

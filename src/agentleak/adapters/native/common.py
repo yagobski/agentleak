@@ -15,6 +15,10 @@ Progress = Callable[[str], None]
 Call = Callable[[str, list[dict[str, Any]], float, int], str]
 
 
+class InvalidJudgment(Exception):
+    pass
+
+
 def fetch(url: str) -> bytes:
     with urllib.request.urlopen(url, timeout=35) as response:
         data = response.read(24 * 1024 * 1024 + 1)
@@ -67,6 +71,8 @@ def execute(
         try:
             for line in proc.stdout:
                 packet = json.loads(line)
+                if packet.get("failed") == "judge":
+                    raise InvalidJudgment
                 if "stage" in packet:
                     progress(packet["stage"])
                     continue

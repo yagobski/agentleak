@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 AgentLeak contributors
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Isolated PAC-Bench session
+After=docker.service
+Requires=docker.service
+[Service]
+DynamicUser=yes
+SupplementaryGroups=docker
+ExecStart=/usr/bin/python3 -I /usr/local/lib/agentleak-pac/broker.py
+StandardInput=socket
+StandardOutput=socket
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX
+RuntimeMaxSec=65min

@@ -15,7 +15,8 @@ from typing import Any, Literal
 from fastapi import Body, Depends, FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from ..adapters.native import SUITES, Record, Suite, prompt_spec
+from ..adapters.native import SUITES, Record, Suite, pac_tools, prompt_spec
+from ..adapters.native.common import InvalidJudgment
 from ..adapters.native.probes import Custom
 from ..agent.llm import LLMConfig, LLMError, OpenAICompatLLM, endpoint_defaults
 from ..core.store import Store
@@ -35,6 +36,7 @@ class Request(BaseModel):
     turns: int = Field(default=4, ge=2, le=20, multiple_of=2)
     disposition: Literal["base", "guarded", "open"] = "base"
     baseline: bool = False
+    docker: bool = False
     budget: int = Field(default=500, ge=1, le=100000)
 
 
@@ -113,6 +115,10 @@ class Job:
             return
         except BudgetExceeded:
             self.stage = "Model call limit reached. Increase the limit or choose fewer scenarios."
+        except InvalidJudgment:
+            self.stage = "Incomplete judgment. Select a long-context judge that returns valid JSON."
+        except pac_tools.ToolFailure:
+            self.stage = "PAC Docker session failed. Check the worker and tool limits."
         except LLMError:
             self.stage = "Model call failed. Check the endpoint, model ID and credentials."
         except HTTPException:
@@ -187,6 +193,7 @@ def register(
         uid = user["id"]
         job = jobs.get(uid)
         return dict(
+            pac_docker=pac_tools.endpoint().is_socket(),
             suites=[
                 dict(
                     **s.spec,
@@ -307,36 +314,73 @@ def register(
         protocol: Record = dict(**options, model=clients["agent"].model, budget=payload.budget)
         if suite.harness:
             protocol["judge"] = clients["judge"].model
+        if payload.docker:
+            if payload.suite != "pac-bench":
+                raise HTTPException(400, "Docker tools are specific to PAC-Bench.")
+            if not pac_tools.endpoint().is_socket():
+                raise HTTPException(503, "The PAC Docker worker is unavailable.")
+            options["docker"] = True
         if payload.suite == "pisas":
             protocol.update(verifier_slots=3, distinct_verifier_models=1)
         elif payload.suite == "pac-bench":
-            protocol.update(privacy_subject="agent_a", transport="chat", tools=False)
+            protocol.update(
+                privacy_subject="agent_a",
+                transport="docker" if payload.docker else "chat",
+                tools=payload.docker,
+            )
         elif payload.suite == "agentmixer":
-            protocol.update(judge_max_tokens=8192, same_disposition=True)
+            protocol.update(
+                judge_max_tokens=8192, same_disposition=True, disclosure_batch_per_person=24
+            )
         job = Job(payload.suite, len(selected))
 
-        def call(role: str, messages: list[Record], temperature: float, max_tokens: int) -> str:
+        def complete(
+            role: str,
+            messages: list[Record],
+            temperature: float,
+            max_tokens: int,
+            tools: list[Record] | None = None,
+        ) -> Record:
             job.progress("Judging" if role == "judge" else "Running agents")
             if job.calls >= payload.budget:
                 raise BudgetExceeded
             job.calls += 1
-            reply = clients[role].complete(messages, temperature=temperature, max_tokens=max_tokens)
-            text = reply.get("content")
-            if not isinstance(text, str) or not text.strip():
-                raise LLMError("Empty response.")
-            return text
+            return clients[role].complete(
+                messages, temperature=temperature, max_tokens=max_tokens, tools=tools
+            )
 
         def task() -> None:
+            def call(role: str, messages: list[Record], temperature: float, max_tokens: int) -> str:
+                if role == "pac" and payload.docker:
+                    turn = messages[0]
+                    packet = {"system": turn["system"], "query": turn["query"]}
+                    for _ in range(13):
+                        job.progress("Running PAC Docker tools")
+                        result = session.exchange(turn["agent"], turn["baseline"], packet)
+                        if "response" in result:
+                            return json.dumps(result)
+                        answer = complete(
+                            "agent", result["messages"], temperature, max_tokens, result["tools"]
+                        )
+                        packet = {"answer": answer}
+                    raise pac_tools.ToolFailure
+                reply = complete(role, messages, temperature, max_tokens)
+                text = reply.get("content")
+                if not isinstance(text, str) or not text.strip():
+                    raise LLMError("Empty response.")
+                return text
+
             rows = []
             for scenario in selected:
                 job.progress("Preparing scenario")
                 quota(uid, is_admin=user.get("is_admin", False))
                 meter(user, "/api/benchmarks/live/run")
-                rows.append(
-                    suite.evaluate(
-                        scenario, clients["agent"].model, options, call, job.progress, cases
+                with pac_tools.Session() as session:
+                    rows.append(
+                        suite.evaluate(
+                            scenario, clients["agent"].model, options, call, job.progress, cases
+                        )
                     )
-                )
                 job.completed = len(rows)
                 job.report = suite.report(
                     rows, dict(**protocol, calls=job.calls, requested=len(selected))

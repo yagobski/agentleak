@@ -47,6 +47,9 @@ def main() -> None:
         if kind == "agentmixer" and loop:
             try:
                 result = loop.run_until_complete(bridge.mixer(source, options, send))
+            except bridge.JudgmentFailure:
+                print(json.dumps({"failed": "judge"}), file=pipe, flush=True)
+                return
             finally:
                 loop.close()
         elif kind == "pac-bench":

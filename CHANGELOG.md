@@ -6,6 +6,19 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-21
+
+### Added
+
+- Run PAC-Bench with Docker and the upstream MCP tools. Track tool calls,
+  workspace snapshots, shared files and grounding from the benchmark page.
+  Chat-only runs remain available without the optional worker.
+
+### Fixed
+
+- Split large AgentMixerBench disclosure judgments into validated batches.
+  Retry malformed batches with smaller fact sets and preserve all turns.
+
 ## [0.29.0] - 2026-12-21
 
 ### Added

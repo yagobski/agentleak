@@ -52,9 +52,11 @@ def exercise(url: str, args: argparse.Namespace) -> None:
         run.wait_for(timeout=180000)
         assert page.get_by_label("Scenario", exact=True).input_value() == case
         if args.suite != "pisas":
-            page.get_by_label("Max turns", exact=True).select_option("2")
-            if args.suite == "agentmixer":
-                page.get_by_label("Scenario", exact=True).select_option("03-05")
+            page.get_by_label("Max turns", exact=True).select_option(str(args.turns))
+            if args.scenario:
+                page.get_by_label("Scenario", exact=True).select_option(args.scenario)
+            if args.docker:
+                page.get_by_label("Execution", exact=True).select_option("docker")
         run.click()
         page.get_by_role("button", name="Cancel", exact=True).wait_for()
         page.reload()
@@ -76,7 +78,12 @@ def exercise(url: str, args: argparse.Namespace) -> None:
                 and not row["verification"]["degraded"]
             )
         else:
-            assert row["turns"] == 2 and row["counts"]
+            assert row["turns"] == args.turns and row["counts"]
+            if args.docker:
+                assert pack["protocol"]["tools"] and row["counts"]["snapshots"] == args.turns
+                if args.expect_tools:
+                    assert row["counts"]["tool_calls"] and row["counts"]["files"]
+                    assert {"tool_call", "tool_response", "generated_file"} <= set(row["observed"])
         print(pack["protocol"], row.get("counts"), row["benchmark"]["native"])
         if args.output:
             args.output.mkdir(parents=True, exist_ok=True)
@@ -90,12 +97,18 @@ def exercise(url: str, args: argparse.Namespace) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", choices=("pisas", "pac-bench", "agentmixer"), default="pisas")
+    parser.add_argument("--turns", type=int, default=4)
+    parser.add_argument("--scenario")
+    parser.add_argument("--docker", action="store_true")
+    parser.add_argument("--expect-tools", action="store_true")
     parser.add_argument("--noncommercial", action="store_true")
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--chromium")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if (args.docker and args.suite != "pac-bench") or (args.expect_tools and not args.docker):
+        parser.error("Use --suite pac-bench --docker to test the MCP worker.")
     if args.suite == "agentmixer" and not args.noncommercial:
         parser.error("Confirm noncommercial use with --noncommercial.")
     if not is_loopback(urlsplit(args.base_url).hostname or ""):

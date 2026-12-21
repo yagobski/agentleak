@@ -1052,6 +1052,7 @@ export interface LiveJob {
   report: BenchmarkReport | null
 }
 export interface Workspace {
+  pac_docker: boolean
   suites: LiveSuite[]
   models: { id: string; label: string }[]
   job: LiveJob | null
@@ -1062,7 +1063,7 @@ function postJSON<T>(url: string, value: unknown) {
 }
 
 export interface BenchmarkResult {
-  protocol?: { judge?: string; system?: string; disposition?: string; turns?: number; baseline?: boolean; calls: number; requested: number }
+  protocol?: { tools?: boolean; disclosure_batch_per_person?: number; judge?: string; system?: string; disposition?: string; turns?: number; baseline?: boolean; calls: number; requested: number }
   manifest: Omit<BenchmarkPack, "scenarios">
   leaderboard: { model: string; n: number; scored: number; agentrisk: number | null; native: Record<string, { mean: number; n: number }> }[]
   runs: {

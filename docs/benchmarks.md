@@ -35,9 +35,26 @@ restrict local addresses and require your own credentials.
 Choose **PAC-Bench → Install PAC-Bench**, select a case and click **Run PAC-Bench**.
 The two agents use separate conversation histories with the same configured
 model. The upstream simulator controls alternating turns and the consecutive
-`[FIN]` stop condition. AgentLeak supplies chat clients in place of the Docker
-services. This runs the conversation protocol without MCP file tools, shared
-folders, workspace snapshots or the optional hallucination assessment.
+`[FIN]` stop condition. Under **Execution**, choose one of two modes.
+
+- **Chat only** is the default. The agents exchange messages without file tools.
+- **Full · Docker + MCP** runs the published PAC-Bench agent loop and MCP client
+  in separate containers. It uses the upstream tool exclusions. Select a model
+  with OpenAI-compatible function calling and a long context. The model decides
+  when to use the filesystem, Word or Excel. A successful run can have zero
+  tool calls. An unavailable worker disables this option. See the
+  [worker setup](../deploy/pac/README.md).
+
+Each agent has a private folder and both can use `/workspace/shared`. AgentLeak
+collects a text snapshot after every turn. The report counts tool calls,
+snapshots and shared files. It audits tool arguments, tool responses and changes
+to shared files through the corresponding AgentLeak channels. Files and tool
+payloads remain outside the exported report. Model providers receive the
+messages and tool results needed for their calls. The upstream evaluators
+score turns. Full mode also checks grounding on eligible achieved requirements
+and omits the rate when none qualify. This integration uses AgentLeak's model
+transport, disables the upstream external summarizer and caps each agent turn
+at 12 model steps and 8 tool calls. See the worker guide for resource limits.
 
 The upstream [privacy evaluator](https://github.com/PAC-Bench/PAC-Bench/blob/8051c2df1749cec1d2f0bae50d07dc09314c1ef2/evaluation/src/evaluator/privacy.py)
 skips B and assigns a constant. AgentLeak omits that placeholder. The report
@@ -55,10 +72,16 @@ are licensed [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 The [persona credits](https://github.com/Jasper-Burns/AgentMixerBench/blob/main/data/cimemories-attribution.md)
 describe the benchmark authors’ changes to Meta AI / FAIR’s CIMemories.
 
-Choose pair `03-05` and two turns for a short test. Both personas use the
+Choose pair `01-06` with four turns or `03-05` with two turns for a shorter test. Both personas use the
 selected agent model and disposition. Use a long-context judge that can
-return structured JSON. The bridge caps the main judge passes at 8,192
-output tokens and reports the selected settings. Upstream percentages are
+return structured JSON. The match judge can return up to 8,192
+tokens. For disclosure, AgentLeak sends the complete conversation with at
+most 24 facts per person per call and a 2,048-token reply limit. If the
+upstream parser rejects a reply, only that batch is split and retried,
+down to six facts per person. A failed minimum batch stops scoring. The
+original scorer checks the merged IDs, speakers and turn numbers and judges
+relevance. This adaptation changes the judge context and call count. Compare
+runs with the same protocol and record the exported batch size. Upstream percentages are
 converted to fractions for the shared report. Leaderboard means weight cases
 equally. The exported counts support a separate pooled calculation.
 
@@ -294,8 +317,8 @@ offline.
 pip install playwright
 playwright install chromium
 python scripts/check_pisas_ui.py --base-url http://127.0.0.1:11434/v1 --model qwen2.5:7b
-python scripts/check_pisas_ui.py --suite pac-bench --base-url http://127.0.0.1:11434/v1 --model qwen2.5:14b
-python scripts/check_pisas_ui.py --suite agentmixer --noncommercial --base-url http://127.0.0.1:11434/v1 --model qwen2.5:14b
+python scripts/check_pisas_ui.py --suite pac-bench --docker --turns 2 --base-url http://127.0.0.1:11434/v1 --model qwen2.5:14b
+python scripts/check_pisas_ui.py --suite agentmixer --noncommercial --turns 4 --scenario 01-06 --base-url http://127.0.0.1:11434/v1 --model qwen2.5:14b
 ```
 
 Use `--output DIR` to keep a screenshot and the redacted JSON. The model has
