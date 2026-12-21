@@ -15,7 +15,6 @@ import hashlib
 import json
 import os
 import urllib.parse
-import uuid
 
 import pytest
 
@@ -137,7 +136,8 @@ def test_plaintext_digits_are_not_called_rot13():
 BENIGN = [
     "sha256 " + hashlib.sha256(b"x").hexdigest(),
     "commit 3f9c2a7e1b4d8c6f0a2e5b7d9c1f3a5e7b9d1c3f merged",
-    "request " + str(uuid.uuid4()) + " " + uuid.uuid4().hex,
+    # A random UUID can start with a valid 13-digit card number. Keep both forms benign.
+    "request 72d6f9ef-bc00-40dc-bc4c-261857c67d4a abf1963995904bd8a231d02bc2b0a57d",
     "data:image/png;base64," + base64.b64encode(bytes([137, 80, 78, 71]) + os.urandom(300)).decode(),
     "https://www.google.com/search?q=privacy%20for%20ai%20agents&hl=en",
     "color: #ff00aa; border: #123456",
