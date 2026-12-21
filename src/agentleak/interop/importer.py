@@ -45,6 +45,12 @@ def detect(src: Source) -> tuple[str, str]:
 
 def import_file(path: str | Path, source: str = "auto") -> ImportResult:
     """Import one file. ``source`` is a key of :data:`SOURCES` or ``auto``."""
+    if source not in ("auto", "", *SOURCES):
+        from ..adapters.catalog import PACKS
+        from ..adapters.inputs import import_runs
+
+        if source in PACKS:
+            return import_runs(source, Path(path))
     src = load_source(path)
     if source in ("", "auto"):
         name, reason = detect(src)

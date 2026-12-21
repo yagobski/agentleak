@@ -29,7 +29,7 @@ from typing import Any
 from ..core.trace import Trace
 from ._tools import MCP_TOOL_SCHEMA, TOOLS, TOOLS_HINT, dispatch_tool
 from .context import RunContext
-from .llm import LLMConfig, LLMError, OpenAICompatLLM
+from .llm import LLMConfig, LLMError, OpenAICompatLLM, endpoint_defaults
 from .runner import MAX_STEPS, AgentRunError
 
 # Private alias kept for backwards compatibility.
@@ -102,7 +102,7 @@ def agents_from_config(
         endpoint = raw.get("endpoint") or {}
         base_url = endpoint.get("base_url") or default_endpoint.get("base_url")
         model = endpoint.get("model") or default_endpoint.get("model")
-        api_key = endpoint.get("api_key") or default_endpoint.get("api_key", "")
+        api_key = endpoint_defaults(endpoint, default_endpoint)["api_key"]
         llm = None
         if base_url and model:
             llm = OpenAICompatLLM(LLMConfig(base_url=str(base_url), model=str(model), api_key=str(api_key)))

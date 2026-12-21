@@ -130,6 +130,10 @@
   {% if insight %}<div class="insight">{{ insight | safe }}</div>{% endif %}
 
   <h2>Risk by channel</h2>
+  {% if d.benchmark %}
+  <div class="insight">{{ d.benchmark.citation }} · {{ d.benchmark.source }}<br>
+  Native metrics · {{ d.benchmark.native }}</div>
+  {% endif %}
   {% if d.observation and d.observation.unobserved_channels %}
   <div class="insight">Imported from {{ d.observation.source }}: only {{ d.observation.observable_channels | join(", ") }} could be observed. Not observed, so not audited: {{ d.observation.unobserved_channels | join(", ") }}.</div>
   {% endif %}

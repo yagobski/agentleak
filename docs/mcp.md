@@ -12,6 +12,8 @@ pip install "agentleak[mcp]"
 agentleak mcp          # serves over stdio; editors launch this for you
 ```
 
+The `privacy_check_trace` tool also accepts an optional `benchmark` argument. Pass `pisas`, `pac-bench` or `agentmixer` with one exported record as `trace` to receive channel coverage, AgentRisk and the supplied native metrics. See [benchmark bridges](benchmarks.md).
+
 ## Wiring it up
 
 Most MCP clients read a JSON config. The shape below works for Claude Code and

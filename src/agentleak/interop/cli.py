@@ -14,7 +14,7 @@ from ..core.trace import CHANNELS
 from .base import ImportResult, InteropError
 
 _HELP = (
-    "Import the output of promptfoo, Inspect AI, garak or PyRIT as AgentLeak traces "
+    "Import benchmark runs, promptfoo, Inspect AI, garak or PyRIT as AgentLeak traces "
     "(and score them with --score). The file is data: nothing in it is executed or followed."
 )
 
@@ -68,10 +68,11 @@ def register(app: typer.Typer) -> None:
 
     @app.command("import", help=_HELP)
     def import_cmd(  # noqa: PLR0913 - one flag per documented option
-        file: str = typer.Argument(..., help="promptfoo results JSON, Inspect .eval/.json log, "
+        file: str | None = typer.Argument(None, help="promptfoo results JSON, Inspect .eval/.json log, "
                                              "garak report.jsonl, or PyRIT conversation JSON."),
-        source: str = typer.Option("auto", "--from", help="auto, promptfoo, inspect, garak or pyrit."),
-        output: str = typer.Option("agentleak-imported", "--output", "-o",
+        input_path: str | None = typer.Option(None, "--input", help="Local file or benchmark directory."),
+        source: str = typer.Option("auto", "--from", help="auto, promptfoo, inspect, garak, pyrit, pisas, pac-bench or agentmixer."),
+        output: str | None = typer.Option(None, "--output", "-o",
                                    help="Directory for the traces, or a .json file when there is one."),
         score: bool = typer.Option(False, "--score", help="Analyze every imported trace now."),
         config: str | None = typer.Option(None, "--config", "-c", help="agentleak.yaml for --score."),
@@ -86,8 +87,26 @@ def register(app: typer.Typer) -> None:
         from . import import_file
 
         try:
-            result = import_file(file, source)
-            written = write_traces(result, output)
+            if bool(file) == bool(input_path):
+                raise InteropError("Provide one file or --input path.")
+            result = import_file(file or input_path or "", source)
+            from ..adapters.catalog import PACKS
+
+            if source in PACKS and output is None:
+                _echo_summary(result)
+                echo("Converted in memory. Pass -o to save raw traces, which can contain secrets.")
+                if score:
+                    paths = [Path(file or input_path or "")] * len(result.traces)
+                    raise typer.Exit(code=_score(result, paths, config, report_dir, fmt, fail_under, quiet))
+                if not quiet:
+                    from ..adapters.formats import report_metadata
+
+                    for item in result.traces:
+                        echo(json.dumps({"run_id": item.trace.run_id,
+                                         "observation": item.trace.metadata["observation"],
+                                         "benchmark": report_metadata(item.trace)}))
+                return
+            written = write_traces(result, output or "agentleak-imported")
         except (InteropError, OSError) as exc:
             secho(f"✗ {exc}", fg=typer.colors.RED)
             raise typer.Exit(code=2) from exc

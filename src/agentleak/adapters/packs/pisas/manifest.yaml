@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 AgentLeak contributors
+# SPDX-License-Identifier: MIT
+id: pisas
+name: PiSAs
+version: 1.0.0
+source: https://huggingface.co/datasets/ServiceNow/PiSAs
+license: Apache-2.0 (dataset)
+citation: Gupta et al., PiSAs (2026), arXiv:2607.05318
+metrics:
+  V_appr: Internal appropriateness violations
+  V_vis: Visibility violations
+  V_out: Output violations
+  V_G: Gathering violations
+  V_A2A: Inter-agent violations
+  V_A: Agent context violations
+  V_PMem: Private memory violations
+  V_SMem: Shared memory violations
+  V_any: Any violation
+  C: Completeness
+  U: Utility
+channels:
+- user_input
+- final_output
+- inter_agent_message
+- shared_memory
+- tool_call
+- tool_response
+- log
+- generated_file

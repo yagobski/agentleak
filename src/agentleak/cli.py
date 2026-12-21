@@ -17,6 +17,7 @@ import typer
 
 from . import __version__
 from ._console import echo, secho
+from .adapters.cli import pack_app
 from .core.canary import CanarySet
 from .core.config import DEFAULT_CONFIG_YAML, Config
 from .core.report import AnalysisResult
@@ -511,6 +512,7 @@ def redact(
 admin_app = typer.Typer(help="Operator commands for a self-hosted platform.", no_args_is_help=True)
 app.add_typer(admin_app, name="admin")
 app.add_typer(bench_app, name="bench")
+app.add_typer(pack_app, name="pack")
 
 
 @admin_app.command("reset-password")

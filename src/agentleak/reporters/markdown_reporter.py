@@ -94,6 +94,10 @@ def render(data: dict[str, Any]) -> str:
 
     a("## Risk by channel")
     a("")
+    if bridge := data.get("benchmark"):
+        a(f"Benchmark · {_t(bridge['citation'])} · {_t(bridge['source'])}")
+        a(f"Native metrics · {_t(bridge['native'])}")
+        a("")
     obs = data.get("observation") or {}
     if obs.get("unobserved_channels"):
         # The source name comes from the trace file's metadata: escape it like

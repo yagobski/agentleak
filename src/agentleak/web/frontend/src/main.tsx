@@ -22,6 +22,7 @@ import { ProjectDetail } from "./pages/ProjectDetail"
 import { Projects } from "./pages/Projects"
 import { RunView } from "./pages/RunView"
 import { Runs } from "./pages/Runs"
+import { Benchmarks } from "./pages/Benchmarks"
 import { Scenarios } from "./pages/Scenarios"
 import { Login } from "./pages/Login"
 import { Settings } from "./pages/Settings"
@@ -118,6 +119,7 @@ function AppRoutes() {
         <Route path="runs/:id" element={<RunView />} />
         <Route path="compare" element={<Compare />} />
         <Route path="playground" element={<Playground />} />
+        <Route path="benchmarks" element={<Benchmarks />} />
         <Route path="scenarios" element={<Scenarios />} />
         <Route path="settings" element={<Settings />} />
         {user.is_admin && <Route path="admin" element={<Admin />} />}

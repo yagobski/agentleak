@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState } from "react"
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom"
 import {
   Building2,
+  ChartNoAxesColumn,
   FolderKanban,
   LayoutDashboard,
   Library,
@@ -69,7 +70,10 @@ const NAV_GROUPS = [
   },
   {
     label: "Library",
-    items: [{ to: "/scenarios", label: "Scenarios", icon: Library, end: false }],
+    items: [
+      { to: "/scenarios", label: "Scenarios", icon: Library, end: false },
+      { to: "/benchmarks", label: "Benchmarks", icon: ChartNoAxesColumn, end: false },
+    ],
   },
 ]
 

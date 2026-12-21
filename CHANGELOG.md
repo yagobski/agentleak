@@ -6,6 +6,23 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-21
+
+### Added
+
+- Install and run PiSAs, PAC-Bench chat simulations and AgentMixerBench
+  conversations from Library → Benchmarks using saved agent and judge models.
+  Live results show native judgments and AgentRisk side by side.
+- Run PrivacyLens seed probes, ConfAIde ratings and private prompt suites.
+  Export combined reports, limit model calls and cancel jobs.
+- Install offline controls, compare packs and import benchmark exports in the
+  CLI. See [benchmark bridges](docs/benchmarks.md) for coverage and credits.
+
+### Changed
+
+- Account model keys follow the configured base URL. Switching providers clears
+  the previous key. Projects and agents inherit credentials only at the same URL.
+
 ## [0.28.0] - 2026-12-20
 
 ### Added

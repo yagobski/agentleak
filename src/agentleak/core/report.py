@@ -206,6 +206,7 @@ class AnalysisResult:
     #: the reply; the report carries that so silence on the other channels is
     #: not read as a clean audit of them.
     observation: dict[str, Any] | None = None
+    benchmark: dict[str, Any] | None = None
 
     # -- convenience accessors (used by the SDK and reporters) -----------
     @property
@@ -348,6 +349,7 @@ class AnalysisResult:
             "warnings": list(self.warnings),
             "privacy_policy": self.policy_evaluation.to_dict(),
             **({"utility": self.utility()} if self.task_success is not None else {}),
+            **({"benchmark": self.benchmark} if self.benchmark else {}),
             **({"observation": self.observation} if self.observation else {}),
             **(
                 {"cross_session": self.subject_evaluation.to_dict()}

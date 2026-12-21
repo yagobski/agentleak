@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
+import { ModelSettings } from "@/features/ModelSettings"
 import { PageHeader } from "@/layout/AppShell"
 
 export function Settings() {
@@ -23,6 +24,7 @@ export function Settings() {
       <PageHeader title="Settings" description="Your account and this AgentLeak instance." />
 
       <AccountCard />
+      <Card className="p-5"><ModelSettings /></Card>
       <PasswordCard />
       <DangerZoneCard />
 

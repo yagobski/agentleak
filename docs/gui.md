@@ -9,8 +9,31 @@ agentleak serve                 # http://127.0.0.1:8000
 agentleak serve --port 9000 --no-browser
 ```
 
-Everything runs in-process on your machine. Traces are never sent anywhere; the
-frontend is fully self-contained (no CDN, self-hosted fonts).
+The frontend is self-contained and serves its own fonts. Offline audits stay on
+the AgentLeak server. Live runs send scenario data to the selected models.
+
+## Getting around
+
+**Workspace** groups the overview, projects and saved runs. **Testing** groups
+trace analysis, attack simulations, benchmarks and scenarios. Open **Scenarios**
+to search the library or select **Scenario packs** to import more examples.
+
+- Use **Find a page or project** or press **⌘K** on macOS or **Ctrl+K** elsewhere.
+  Type a name, use the arrow keys to choose a result and press Enter. Escape closes search.
+- Press **⌘B** or **Ctrl+B** to toggle the sidebar. On smaller screens, the
+  project section selector replaces the row of tabs.
+- In **Runs**, open **Filters** to narrow results by project, verdict, gate,
+  source or date. Select two runs to compare them.
+- Use the theme menu to select **Light**, **Dark** or **System**. The sign-in
+  page and workspace share your choice on this browser.
+
+## Benchmarks
+
+In **Library → Benchmarks**, install PiSAs, PAC-Bench or AgentMixerBench and run a scenario with a saved
+project or account model. Follow the progress, cancel or export the joint
+report. PrivacyLens seed probes, ConfAIde ratings and your own JSON tests are
+also available. **Controls & imports** works without a model. See the
+[benchmark guide](benchmarks.md) for protocol coverage, costs and data handling.
 
 ## Local mode: no sign-in
 
@@ -42,6 +65,9 @@ exactly as before.
 
 | Route | What it is for |
 | --- | --- |
+| `/app/` | Start with a synthetic sample or review risk across the latest run of each project. |
+| `/app/settings` | Profile, model, security and server information. |
+| `/app/benchmarks` | Live benchmarks, controls and imports. |
 | `/app/analyze` | Score one trace without a project: a bundled scenario, a JSON file (drop it on the panel) or pasted JSON. `?scenario=<id>` analyzes a bundled scenario with defaults. **Save as run** stores the report under a project. |
 | `/app/runs` | Every stored run across projects, filtered, sorted and paged by the server (`/api/runs`). The filter lives in the URL. Export takes every matching run (up to 10,000) or the current page; the menu says which. Tick two rows to compare. |
 | `/app/runs/<id>` | One result. Tabs: Findings, Trace, Leak paths, Remediation, Compliance. `?tab=`, `?finding=` and `?event=` make every view a permalink. |

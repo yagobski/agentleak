@@ -1025,7 +1025,99 @@ export interface AuditLogEntry {
   detail: string
 }
 
+export interface BenchmarkPack {
+  id: string
+  name: string
+  source: string
+  version: string
+  license: string
+  citation: string
+  channels: string[]
+  metrics: Record<string, string>
+  scenarios: string[]
+}
+
+export interface LiveSuite extends BenchmarkPack {
+  description: string
+  custom: boolean
+  judge: boolean
+}
+export interface LiveJob {
+  suite: string
+  status: "running" | "cancelled" | "done" | "error"
+  stage: string
+  total: number
+  completed: number
+  calls: number
+  report: BenchmarkReport | null
+}
+export interface Workspace {
+  suites: LiveSuite[]
+  models: { id: string; label: string }[]
+  job: LiveJob | null
+}
+interface AccountModel { model: string; base_url: string; api_key_set: boolean }
+function postJSON<T>(url: string, value: unknown) {
+  return jsonFetch<T>(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) })
+}
+
+export interface BenchmarkResult {
+  protocol?: { judge?: string; system?: string; disposition?: string; turns?: number; baseline?: boolean; calls: number; requested: number }
+  manifest: Omit<BenchmarkPack, "scenarios">
+  leaderboard: { model: string; n: number; scored: number; agentrisk: number | null; native: Record<string, { mean: number; n: number }> }[]
+  runs: {
+    counts?: Record<string, number>
+    turns?: number
+    verification?: { checks: number; votes_missing: number; abstained: number }
+    scenario: string
+    mode: string
+    model: string
+    observed: string[]
+    unobserved: string[]
+    benchmark: {
+      native: Record<string, number>
+      derived: Record<string, number>
+      labels: Record<string, unknown>
+    }
+    agentleak: {
+      agentrisk: number | null
+      wsl: number
+      rho_s: number
+      surfaces: Record<string, number | null>
+      literal_ci?: Record<string, { flagged: number; eligible: number }>
+      tiers: string[]
+      degraded: boolean
+    }
+  }[]
+}
+
+export interface BenchmarkReport {
+  schema: string
+  engine: string
+  note: string
+  metric: string
+  scope: string
+  packs: BenchmarkResult[]
+}
+
 export const api = {
+  accountModel: () => jsonFetch<AccountModel>("/api/auth/model-key"),
+  saveModel: (value: { base_url: string; model: string; api_key: string }) => postJSON<AccountModel>("/api/auth/model-key", value),
+  clearModel: () => jsonFetch("/api/auth/model-key", { method: "DELETE" }),
+  live: () => jsonFetch<Workspace>("/api/benchmarks/live"),
+  liveStatus: () => jsonFetch<LiveJob | null>("/api/benchmarks/live/status"),
+  installSuite: (key: string, noncommercial = false) => postJSON<LiveJob>("/api/benchmarks/live/install/" + encodeURIComponent(key), { noncommercial }),
+  runSuite: (value: object) => postJSON<LiveJob>("/api/benchmarks/live/run", value),
+  cancelSuite: () => postJSON("/api/benchmarks/live/cancel", {}),
+  addSuite: (value: unknown) => postJSON<{ id: string }>("/api/benchmarks/live/custom", value),
+  removeSuite: (key: string) => jsonFetch("/api/benchmarks/live/custom/" + encodeURIComponent(key), { method: "DELETE" }),
+  benchmarks: () => jsonFetch<BenchmarkPack[]>("/api/benchmarks"),
+  evaluateBenchmark: (id: string, body: { scenario?: string; records?: unknown[] }) =>
+    jsonFetch<BenchmarkReport>(`/api/benchmarks/${encodeURIComponent(id)}/evaluate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
   scenarios: () => jsonFetch<Scenario[]>("/api/scenarios"),
   scenario: (id: string) => jsonFetch<ScenarioDetail>(`/api/scenarios/${id}`),
   createScenario: (body: Record<string, unknown>) =>

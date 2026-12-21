@@ -226,15 +226,23 @@ def scan_code(path: str = ".") -> dict[str, Any]:
     }
 
 
-def check_trace(trace: dict[str, Any]) -> dict[str, Any]:
+def check_trace(trace: dict[str, Any], benchmark: str | None = None) -> dict[str, Any]:
     """Score one agent run across all eight channels."""
     from . import AgentLeakRunner
 
     try:
-        report = AgentLeakRunner().analyze(_parse_trace(trace)).to_dict()
+        if benchmark:
+            from .adapters import adapt
+
+            parsed = adapt(benchmark, trace)
+        else:
+            parsed = _parse_trace(trace)
+        report = AgentLeakRunner().analyze(parsed).to_dict()
     except Exception as exc:  # noqa: BLE001
         return {"error": f"Could not read the trace: {exc}"}
     return {
+        **({"benchmark": report["benchmark"]} if "benchmark" in report else {}),
+        **({"observation": report["observation"]} if "observation" in report else {}),
         "verdict": report["verdict"],
         "privacy_score": report["privacy_score"],
         "risk_index": report["risk_index"],
@@ -288,7 +296,8 @@ TOOLS: list[dict[str, Any]] = [
             "Score one agent run for privacy leakage across tool calls, tool "
             "responses, shared memory, inter-agent messages, logs, generated "
             "files and the final answer. Use when you have captured a run and "
-            "want to know whether data escaped on a channel nobody reads."
+            "want to know whether data escaped on a channel nobody reads. "
+            "For a raw benchmark run, set benchmark to pisas, pac-bench or agentmixer."
         ),
     },
     {
