@@ -37,6 +37,8 @@ import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { FieldRow, Section, inputSm } from "@/components/Section"
 import { channelSplit, useMeta } from "@/lib/meta"
 import { PageHeader } from "@/layout/AppShell"
+import { ProjectOverview } from "@/features/ProjectOverview"
+import { projectTabs, resolveTab } from "@/lib/projectTabs"
 
 function scenarioLabel(scenario: Scenario) {
   const raw = scenario.name && scenario.name !== scenario.id
@@ -74,10 +76,10 @@ export function ProjectDetail() {
   const access = projectAccess(project)
   const canWrite = access !== "read"
   const isOwner = access === "owner"
-  const tabs = ["audit", "card", "agents", "model", "runs", "redteam", "connect", "settings"].filter(
-    (t) => (canWrite || !["audit", "redteam", "settings"].includes(t)) && (isOwner || t !== "connect"),
-  )
-  const tab = requested && tabs.includes(requested) ? requested : tabs[0]
+  const tabs = projectTabs(access)
+  const tab = resolveTab(requested, tabs)
+  const openTab = (v: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("tab", v); return n })
+  const runCount = project.run_count ?? runs.length
 
   return (
     <div className="min-w-0">
@@ -87,59 +89,70 @@ export function ProjectDetail() {
         description={
           <>
             <span className="mr-2 rounded border border-border px-1.5 py-0.5 text-[11px]">{agentLabel(project.agent_type)}</span>
-            <span className="tnum">{project.run_count ?? runs.length} runs</span>
-            {project.avg_risk_index != null ? <span className="tnum"> · mean RI {project.avg_risk_index.toFixed(3)}</span> : null}
+            <span className="tnum">{runCount === 1 ? "1 run" : `${runCount} runs`}</span>
             {project.description ? <span className="mt-1 block">{project.description}</span> : null}
             {project.shared_by ? (
               <span className="mt-1 block">
-                Shared by {project.shared_by} · {canWrite ? "you can run tests and edit it" : "view only"}
+                Shared by {project.shared_by}. {canWrite ? "You can run tests and edit it." : "View only."}
               </span>
             ) : null}
           </>
         }
       />
 
-      <Tabs value={tab} onValueChange={(v) => setParams((p) => { const n = new URLSearchParams(p); n.set("tab", v); return n })}>
+      <Tabs value={tab} onValueChange={openTab}>
         <div className="overflow-x-auto">
-        <TabsList className="h-auto justify-start">
-          {canWrite && <TabsTrigger value="audit">Test</TabsTrigger>}
-          <TabsTrigger value="card">Identity &amp; code</TabsTrigger>
-          <TabsTrigger value="agents">Test agents ({project.config.agents?.length ?? 0})</TabsTrigger>
-          <TabsTrigger value="model">System map</TabsTrigger>
-          <TabsTrigger value="runs">Runs ({project.run_count ?? runs.length})</TabsTrigger>
-          {canWrite && <TabsTrigger value="redteam">Adversarial</TabsTrigger>}
-          {isOwner && <TabsTrigger value="connect">Integrate</TabsTrigger>}
-          {canWrite && <TabsTrigger value="settings">Settings</TabsTrigger>}
-        </TabsList>
+          <TabsList className="h-auto justify-start">
+            {tabs.map((t) => (
+              <TabsTrigger key={t.id} value={t.id}>
+                {t.id === "runs" ? `${t.label} (${runCount})` : t.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
         </div>
 
+        <TabsContent value="overview">
+          <ProjectOverview project={project} runs={runs} tabs={tabs} canWrite={canWrite} onOpen={openTab} />
+        </TabsContent>
         {canWrite && (
           <TabsContent value="audit">
             <AuditTab project={project} onRan={reload} />
           </TabsContent>
         )}
-        <TabsContent value="card">
-          <AgentCardView project={project} onChange={reload} readOnly={!canWrite} />
-        </TabsContent>
-        <TabsContent value="agents">
-          <AgentsTab project={project} onChange={reload} readOnly={!canWrite} />
-        </TabsContent>
-        <TabsContent value="model">
-          <ModelTab project={project} />
-        </TabsContent>
-        <TabsContent value="runs">
-          <RunsTab projectId={project.id} runs={runs} onChange={reload} readOnly={!canWrite} />
-        </TabsContent>
         {canWrite && (
           <TabsContent value="redteam">
             <RedTeamView projectId={project.id} />
           </TabsContent>
         )}
-        {isOwner && (
-          <TabsContent value="connect">
-            <ConnectTab project={project} />
-          </TabsContent>
-        )}
+        <TabsContent value="runs">
+          <RunsTab projectId={project.id} runs={runs} onChange={reload} readOnly={!canWrite} />
+        </TabsContent>
+        <TabsContent value="agents">
+          <div className="space-y-8">
+            <AgentsTab project={project} onChange={reload} readOnly={!canWrite} />
+            <section aria-labelledby="project-map">
+              <h2 id="project-map" className="text-sm font-medium">System map</h2>
+              <p className="mb-3 mt-0.5 max-w-3xl text-[13px] text-muted-foreground">
+                How data moves between the agents, their tools and the outside, as declared above.
+              </p>
+              <ModelTab project={project} />
+            </section>
+          </div>
+        </TabsContent>
+        <TabsContent value="connect">
+          <div className="space-y-8">
+            {isOwner && (
+              <section aria-labelledby="project-sdk">
+                <h2 id="project-sdk" className="mb-2 text-sm font-medium">Send runs from your code</h2>
+                <ConnectTab project={project} />
+              </section>
+            )}
+            <section aria-labelledby="project-identity">
+              <h2 id="project-identity" className="mb-2 text-sm font-medium">Identity and code</h2>
+              <AgentCardView project={project} onChange={reload} readOnly={!canWrite} />
+            </section>
+          </div>
+        </TabsContent>
         {canWrite && (
           <TabsContent value="settings">
             <SettingsTab project={project} onSaved={reload} onDeleted={() => nav("/projects")} canDelete={isOwner} />
@@ -277,7 +290,7 @@ function AuditTab({ project, onRan }: { project: Project; onRan: () => void }) {
                 <Bot className="size-3.5 text-primary" />
                 <span>
                   Test topology — {project.config.agents?.length} configured roles hand off in sequence inside AgentLeak.
-                  Configure them in <b className="text-foreground">Test agents</b>; connect production traces in <b className="text-foreground">Integrate</b>.
+                  Configure them in <b className="text-foreground">Agents</b>; connect production traces in <b className="text-foreground">Connect</b>.
                 </span>
               </>
             ) : live ? (
@@ -426,7 +439,7 @@ function AgentsTab({ project, onChange, readOnly = false }: { project: Project; 
             <h3 className="text-sm font-medium">Agents in the test topology</h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Define the roles AgentLeak should orchestrate during controlled scenario tests. This does not discover or
-              mirror your deployed system; use <b className="text-foreground">Integrate</b> to submit real traces.
+              mirror your deployed system; use <b className="text-foreground">Connect</b> to submit real traces.
             </p>
           </div>
           {!readOnly && (
@@ -663,7 +676,7 @@ function RunsTab({ projectId, runs, onChange, readOnly = false }: { projectId: s
     return (
       <Card className="p-8 text-sm text-muted-foreground">
         No runs in this project yet. Run a scenario from the <b>Test</b> tab, save an analysis from{" "}
-        <Link className="underline underline-offset-2" to="/analyze">Analyze a trace</Link>, or submit traces with the SDK (<b>Integrate</b> tab).
+        <Link className="underline underline-offset-2" to="/analyze">Analyze a trace</Link>, or submit traces with the SDK (<b>Connect</b> tab).
       </Card>
     )
   }
@@ -1038,7 +1051,7 @@ function SettingsTab({ project, onSaved, onDeleted, canDelete = true }: { projec
         <FieldRow label="Description" htmlFor={f("desc")} help="Optional.">
           <Input id={f("desc")} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} className="h-8 text-[13px]" />
         </FieldRow>
-        <FieldRow label="Agent framework" htmlFor={f("fw")} help="Chooses the SDK snippet on Integrate.">
+        <FieldRow label="Agent framework" htmlFor={f("fw")} help="Chooses the SDK snippet on Connect.">
           <select id={f("fw")} value={agentType} onChange={(e) => setAgentType(e.target.value)} className={`${inputSm} w-full sm:w-auto`}>
             {agentTypes.map((t) => (
               <option key={t.id} value={t.id}>

@@ -14,11 +14,14 @@ the AgentLeak server. Live runs send scenario data to the selected models.
 
 ## Getting around
 
-**Workspace** groups the overview, projects and saved runs. **Testing** groups
-trace analysis, attack simulations, benchmarks and scenarios. Open **Scenarios**
+The menu opens on **Overview**. **Workspace** holds what you keep: projects
+and saved runs. **Testing** holds what you do: trace analysis, attack
+simulations, benchmarks and scenarios. Settings, administration and the
+documentation sit at the bottom, above the account menu, which holds
+**Account settings** and **Sign out**. Open **Scenarios**
 to search the library or select **Scenario packs** to import more examples.
 
-- Use **Find a page or project** or press **⌘K** on macOS or **Ctrl+K** elsewhere.
+- Use **Search** in the top bar or press **⌘K** on macOS or **Ctrl+K** elsewhere.
   Type a name, use the arrow keys to choose a result and press Enter. Escape closes search.
 - Press **⌘B** or **Ctrl+B** to toggle the sidebar. On smaller screens, the
   project section selector replaces the row of tabs.
@@ -75,7 +78,7 @@ exactly as before.
 | `/app/runs` | Every stored run across projects, filtered, sorted and paged by the server (`/api/runs`). The filter lives in the URL. Export takes every matching run (up to 10,000) or the current page; the menu says which. Tick two rows to compare. |
 | `/app/runs/<id>` | One result. Tabs: Findings, Trace, Leak paths, Remediation, Compliance. `?tab=`, `?finding=` and `?event=` make every view a permalink. |
 | `/app/compare?a=<id>&b=<id>` | A (baseline) against B (candidate): verdict, RI, WSL/ρ_S, per-channel RI deltas, findings resolved / added / unchanged with their triage. Warns when the vault denominators, scenarios or detector tiers differ. |
-| `/app/projects`, `/app/projects/<id>` | Projects, their runs, agents, integration snippets and settings. |
+| `/app/projects`, `/app/projects/<id>` | Projects. A project opens on **Overview** (the latest result in words and what to do next), then **Test**, **Simulate attacks**, **Runs**, **Agents** (roles and the system map), **Connect** (SDK snippets, API key, agent card) and **Settings**. `?tab=` selects one; the older `card` and `model` values still open the tab that now holds them. |
 | `/app/scenarios` | Built-in, uploaded and imported scenarios with provenance (source, license, attribution); pack import. |
 | `/app/playground` | Red-team campaigns against a project's harness. |
 

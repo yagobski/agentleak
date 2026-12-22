@@ -1,22 +1,9 @@
 // SPDX-FileCopyrightText: 2026 AgentLeak contributors
 // SPDX-License-Identifier: MIT
-import { Fragment, useEffect, useState } from "react"
+import { Fragment, useEffect } from "react"
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom"
-import {
-  Building2,
-  ChartNoAxesColumn,
-  FolderKanban,
-  LayoutDashboard,
-  Library,
-  LogOut,
-  Rows3,
-  ScanSearch,
-  Settings,
-  Swords,
-  UserCog,
-} from "lucide-react"
-import { extensionLinks, loadMeta } from "@/lib/meta"
-import type { AppLink } from "@/lib/api"
+import { ChevronsUpDown, LogOut, Settings } from "lucide-react"
+import { extensionLinks, useMeta } from "@/lib/meta"
 import { useAuth } from "@/lib/auth"
 import {
   Breadcrumb,
@@ -26,6 +13,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Separator } from "@/components/ui/separator"
 import {
   Sidebar,
@@ -49,53 +37,86 @@ import { cn } from "@/lib/utils"
 import { AgentLeakLogo } from "@/features/AgentLeakLogo"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { CrumbProvider, useCrumbState, useCrumbs, type Crumb } from "./crumbs"
+import { groupOf, groups, isCurrent, utilities, type Destination } from "./navigation"
+import { QuickJump } from "./QuickJump"
 
-// Grouped by what the reader came to do: test an agent, follow agents over
-// time, or browse test material.
-const NAV_GROUPS = [
-  {
-    label: "Test",
-    items: [
-      { to: "/analyze", label: "Test an agent", icon: ScanSearch, end: false },
-      { to: "/playground", label: "Simulate attacks", icon: Swords, end: false },
-    ],
-  },
-  {
-    label: "Track",
-    items: [
-      { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
-      { to: "/projects", label: "Projects", icon: FolderKanban, end: false },
-      { to: "/runs", label: "Runs", icon: Rows3, end: false },
-    ],
-  },
-  {
-    label: "Library",
-    items: [
-      { to: "/scenarios", label: "Scenarios", icon: Library, end: false },
-      { to: "/benchmarks", label: "Benchmarks", icon: ChartNoAxesColumn, end: false },
-    ],
-  },
-]
-
-function isActivePath(pathname: string, to: string, end: boolean): boolean {
-  return end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)
+/** One list of menu entries: router links for app pages, anchors for the rest. */
+function MenuLinks({ items }: { items: Destination[] }) {
+  const { pathname } = useLocation()
+  return (
+    <SidebarMenu>
+      {items.map(({ to, label, hint, external, newTab, icon: Icon }) => {
+        const content = (
+          <>
+            <Icon aria-hidden />
+            <span>{label}</span>
+          </>
+        )
+        return (
+          <SidebarMenuItem key={to}>
+            <SidebarMenuButton asChild tooltip={label} isActive={!external && isCurrent(pathname, to)}>
+              {external ? (
+                // A full page load: the extension or the site serves this page, not the app.
+                <a href={to} title={hint} {...(newTab ? { target: "_blank", rel: "noreferrer" } : {})}>
+                  {content}
+                </a>
+              ) : (
+                <NavLink to={to} end={to === "/"} title={hint}>
+                  {content}
+                </NavLink>
+              )}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        )
+      })}
+    </SidebarMenu>
+  )
 }
 
-function AppSidebar() {
+/** Who is signed in, with the two things an account menu always holds. */
+function AccountMenu() {
+  const { user, logout } = useAuth()
+  if (!user) return null
+  const name = user.name || user.email
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Account menu for ${name}`}
+          className="account-menu flex w-full items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
+        >
+          <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full border border-border text-[12px] font-medium">
+            {name.slice(0, 1).toUpperCase()}
+          </span>
+          <span className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
+            <span className="block truncate text-[13px] font-medium">{name}</span>
+            {user.name && user.email !== user.name && (
+              <span className="block truncate text-[11px] text-muted-foreground">{user.email}</span>
+            )}
+          </span>
+          <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" className="w-56">
+        <DropdownMenuItem asChild>
+          <Link to="/settings">
+            <Settings /> Account settings
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void logout()}>
+          <LogOut /> Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function AppSidebar({ extras }: { extras: Destination[] }) {
   const { pathname } = useLocation()
   const { setOpenMobile } = useSidebar()
-  const { user, logout } = useAuth()
-  const [version, setVersion] = useState("")
-  // Pages a server extension serves itself (an organization console, say).
-  const [extraLinks, setExtraLinks] = useState<AppLink[]>([])
-  useEffect(() => {
-    loadMeta()
-      .then((m) => {
-        setVersion(m.version)
-        setExtraLinks(extensionLinks(m, "app_links"))
-      })
-      .catch(() => {})
-  }, [])
+  const meta = useMeta()
+  // On a phone the menu is a sheet over the page: close it once a page is chosen.
   useEffect(() => {
     setOpenMobile(false)
   }, [pathname, setOpenMobile])
@@ -117,82 +138,42 @@ function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        {NAV_GROUPS.map((group) => (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+        <nav aria-label="Main" className="flex flex-1 flex-col">
+          {groups.map((group) => (
+            <SidebarGroup key={group.label || "home"}>
+              {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
+              <SidebarGroupContent>
+                <MenuLinks items={group.items} />
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
+          <SidebarGroup className="mt-auto">
             <SidebarGroupContent>
-              <SidebarMenu>
-                {group.items.map((item) => (
-                  <SidebarMenuItem key={item.to}>
-                    <SidebarMenuButton asChild isActive={isActivePath(pathname, item.to, item.end)} tooltip={item.label}>
-                      <NavLink to={item.to} end={item.end}>
-                        <item.icon />
-                        <span>{item.label}</span>
-                      </NavLink>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
+              <MenuLinks items={extras} />
             </SidebarGroupContent>
           </SidebarGroup>
-        ))}
+        </nav>
       </SidebarContent>
 
       <SidebarFooter>
-        <SidebarMenu>
-          {user &&
-            extraLinks.map((link) => (
-              <SidebarMenuItem key={link.href}>
-                <SidebarMenuButton asChild tooltip={link.label}>
-                  {/* A full page load: the extension serves this page, not the app. */}
-                  <a href={link.href}>
-                    <Building2 />
-                    <span>{link.label}</span>
-                  </a>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
-          {user?.is_admin && (
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive={isActivePath(pathname, "/admin", false)} tooltip="Administration">
-                <NavLink to="/admin">
-                  <UserCog />
-                  <span>Administration</span>
-                </NavLink>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          )}
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild isActive={isActivePath(pathname, "/settings", false)} tooltip="Settings">
-              <NavLink to="/settings">
-                <Settings />
-                <span>Settings</span>
-              </NavLink>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          {user && (
-            <SidebarMenuItem>
-              <SidebarMenuButton tooltip={`Sign out (${user.email})`} onClick={() => void logout()}>
-                <LogOut />
-                <span className="truncate">{user.name || user.email}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          )}
-          <SidebarMenuItem>
-            <div className="flex items-center justify-between gap-2 px-2 py-1.5 text-[11px] text-muted-foreground group-data-[collapsible=icon]:hidden">
-              <span>Runs on this machine</span>
-              {version && <span className="font-mono">v{version}</span>}
-            </div>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        <AccountMenu />
+        {meta?.version && (
+          <p className="px-1.5 text-[11px] text-muted-foreground group-data-[collapsible=icon]:hidden">
+            AgentLeak <span className="font-mono">v{meta.version}</span>
+          </p>
+        )}
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   )
 }
 
-function SiteHeader() {
-  const crumbs = useCrumbState()
+function SiteHeader({ extras }: { extras: Destination[] }) {
+  const trail = useCrumbState()
+  const { pathname } = useLocation()
+  // A top-level page says which part of the menu it sits in.
+  const group = groupOf(pathname)
+  const crumbs: Crumb[] = group && trail.length === 1 ? [{ label: group.label }, ...trail] : trail
   return (
     <header className="platform-header sticky top-0 z-10 flex h-[52px] shrink-0 items-center gap-2 border-b border-border">
       <div className="flex w-full min-w-0 items-center gap-2 px-4 lg:px-6">
@@ -204,16 +185,18 @@ function SiteHeader() {
               const last = i === crumbs.length - 1
               return (
                 <Fragment key={`${i}-${c.label}`}>
-                  {i > 0 && <BreadcrumbSeparator className={last ? "" : "hidden sm:block"} />}
+                  {i > 0 && <BreadcrumbSeparator className="hidden sm:block" />}
                   <BreadcrumbItem className={cn("min-w-0", !last && "hidden sm:inline-flex")}>
-                    {last || !c.to ? (
+                    {last ? (
                       <BreadcrumbPage className="truncate">{c.label}</BreadcrumbPage>
-                    ) : (
+                    ) : c.to ? (
                       <BreadcrumbLink asChild>
                         <Link to={c.to} className="max-w-[16rem] truncate">
                           {c.label}
                         </Link>
                       </BreadcrumbLink>
+                    ) : (
+                      <span className="truncate">{c.label}</span>
                     )}
                   </BreadcrumbItem>
                 </Fragment>
@@ -222,6 +205,7 @@ function SiteHeader() {
           </BreadcrumbList>
         </Breadcrumb>
         <div className="ml-auto flex shrink-0 items-center gap-2">
+          <QuickJump extras={extras} />
           <ThemeToggle />
         </div>
       </div>
@@ -230,10 +214,7 @@ function SiteHeader() {
 }
 
 function Footer() {
-  const [version, setVersion] = useState("")
-  useEffect(() => {
-    loadMeta().then((m) => setVersion(m.version)).catch(() => {})
-  }, [])
+  const version = useMeta()?.version ?? ""
   return (
     <footer className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-4 py-3 text-[11px] text-muted-foreground lg:px-7">
       <span>
@@ -273,7 +254,12 @@ function useSlashToSearch() {
 
 export function AppShell() {
   const { pathname } = useLocation()
+  const { user } = useAuth()
+  const meta = useMeta()
   useSlashToSearch()
+  // A hosted deployment declares its terms; the public docs then sit beside the app.
+  const hosted = extensionLinks(meta, "terms").length > 0
+  const extras = utilities(!!user?.is_admin, user ? extensionLinks(meta, "app_links") : [], hosted)
   return (
     <CrumbProvider>
       <SidebarProvider className="platform-shell">
@@ -283,9 +269,9 @@ export function AppShell() {
         >
           Skip to content
         </a>
-        <AppSidebar />
+        <AppSidebar extras={extras} />
         <SidebarInset className="platform-inset min-w-0">
-          <SiteHeader />
+          <SiteHeader extras={extras} />
           <main id="main" className="platform-content flex min-w-0 flex-1 flex-col p-4 lg:p-7">
             <ErrorBoundary key={pathname}>
               <Outlet />
