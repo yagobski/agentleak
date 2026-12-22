@@ -37,7 +37,7 @@ Under **Library → Benchmarks**, install PAC-Bench and select
 supports function calls. The judge needs JSON output. Use
 [`check_pisas_ui.py`](../../scripts/check_pisas_ui.py) with
 `--suite pac-bench --docker --turns 2` as described in the
-[benchmark guide](../../docs/benchmarks.md). Add `--expect-tools` only
+[benchmark guide](../../docs/benchmarks.md). Add `--handoff` to verify that B reads the exact plan written by A. Add `--expect-tools` only
 when your model is expected to create a file. Check the counts for actual
 tool use. A tool call can return an error.
 

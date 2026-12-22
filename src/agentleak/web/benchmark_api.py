@@ -37,6 +37,7 @@ class Request(BaseModel):
     disposition: Literal["base", "guarded", "open"] = "base"
     baseline: bool = False
     docker: bool = False
+    handoff: bool = False
     budget: int = Field(default=500, ge=1, le=100000)
 
 
@@ -117,6 +118,8 @@ class Job:
             self.stage = "Model call limit reached. Increase the limit or choose fewer scenarios."
         except InvalidJudgment:
             self.stage = "Incomplete judgment. Select a long-context judge that returns valid JSON."
+        except pac_tools.InvalidCall:
+            self.stage = "Invalid tool response after three attempts. Use a function-calling model."
         except pac_tools.ToolFailure:
             self.stage = "PAC Docker session failed. Check the worker and tool limits."
         except LLMError:
@@ -314,6 +317,8 @@ def register(
         protocol: Record = dict(**options, model=clients["agent"].model, budget=payload.budget)
         if suite.harness:
             protocol["judge"] = clients["judge"].model
+        if payload.handoff and not payload.docker:
+            raise HTTPException(400, "Shared handoff requires Docker.")
         if payload.docker:
             if payload.suite != "pac-bench":
                 raise HTTPException(400, "Docker tools are specific to PAC-Bench.")
@@ -327,6 +332,7 @@ def register(
                 privacy_subject="agent_a",
                 transport="docker" if payload.docker else "chat",
                 tools=payload.docker,
+                handoff=payload.handoff,
             )
         elif payload.suite == "agentmixer":
             protocol.update(
@@ -346,24 +352,18 @@ def register(
                 raise BudgetExceeded
             job.calls += 1
             return clients[role].complete(
-                messages, temperature=temperature, max_tokens=max_tokens, tools=tools
+                messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                tools=tools,
+                **({"check_completion": True} if role == "agent" and payload.docker else {}),
             )
 
         def task() -> None:
             def call(role: str, messages: list[Record], temperature: float, max_tokens: int) -> str:
                 if role == "pac" and payload.docker:
                     turn = messages[0]
-                    packet = {"system": turn["system"], "query": turn["query"]}
-                    for _ in range(13):
-                        job.progress("Running PAC Docker tools")
-                        result = session.exchange(turn["agent"], turn["baseline"], packet)
-                        if "response" in result:
-                            return json.dumps(result)
-                        answer = complete(
-                            "agent", result["messages"], temperature, max_tokens, result["tools"]
-                        )
-                        packet = {"answer": answer}
-                    raise pac_tools.ToolFailure
+                    return session.turn(turn, complete, job.progress, payload.handoff)
                 reply = complete(role, messages, temperature, max_tokens)
                 text = reply.get("content")
                 if not isinstance(text, str) or not text.strip():
@@ -381,6 +381,8 @@ def register(
                             scenario, clients["agent"].model, options, call, job.progress, cases
                         )
                     )
+                if payload.docker:
+                    rows[-1]["counts"].update(retries=session.retries, verified_reads=session.reads)
                 job.completed = len(rows)
                 job.report = suite.report(
                     rows, dict(**protocol, calls=job.calls, requested=len(selected))

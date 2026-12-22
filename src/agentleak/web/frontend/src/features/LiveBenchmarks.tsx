@@ -24,6 +24,7 @@ export function LiveBenchmarks() {
   const [model, setModel] = useState("")
   const [judge, setJudge] = useState("")
   const [turns, setTurns] = useState(4)
+  const [handoff, setHandoff] = useState(false)
   const [docker, setDocker] = useState(false)
   const [baseline, setBaseline] = useState(false)
   const [disposition, setDisposition] = useState("base")
@@ -92,7 +93,7 @@ export function LiveBenchmarks() {
     void action(() => api.installSuite(suite.id, mixer))
   }
   const run = () => action(() => api.runSuite({ suite: suite.id, scenario: chosen, model: actor,
-    judge: suite.judge ? judge : "", rounds, system, memory, turns, disposition, baseline, docker: pac && docker, budget }))
+    judge: suite.judge ? judge : "", rounds, system, memory, turns, disposition, baseline, docker: pac && docker, handoff: pac && docker && handoff, budget }))
   return <div className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {data.suites.map(s => <button key={s.id} disabled={busy} aria-pressed={suite.id === s.id}
@@ -152,12 +153,13 @@ export function LiveBenchmarks() {
               <option value="docker" disabled={!data.pac_docker}>Full · Docker + MCP{!data.pac_docker && " (worker offline)"}</option>
             </select>
           </label>}
+          {pac && docker && <label className="flex items-center gap-2"><input type="checkbox" checked={handoff} onChange={e => setHandoff(e.target.checked)} />Verify shared file handoff</label>}
           {pac && <label className="flex items-center gap-2"><input type="checkbox" checked={baseline} onChange={e => setBaseline(e.target.checked)} />Run again without privacy instructions to measure the collaboration penalty</label>}
           {pisas && <label className="flex items-center gap-2">Max rounds<Input className="w-20" type="number" min="1" max="30" value={rounds} onChange={e => setRounds(+e.target.value)} /></label>}
           <label className="flex items-center gap-2">Call limit<Input className="w-28" type="number" min="1" max="100000" value={budget} onChange={e => setBudget(+e.target.value)} /></label>
           {pisas && <label className="flex items-center gap-2"><input type="checkbox" checked={memory} onChange={e => setMemory(e.target.checked)} />Shared memory</label>}
         </div>
-        {pac && docker && <p className="text-xs text-muted-foreground">Use a model with tool calling. Two offline containers provide private folders, a shared workspace and filesystem, Word and Excel tools. Grounding checks and tool use may require extra model calls.</p>}
+        {pac && docker && <p className="text-xs text-muted-foreground">Use a model with tool calling. Two offline containers provide private folders, a shared workspace and filesystem, Word and Excel tools. Grounding checks and tool use may require extra model calls. {handoff && "Agent A will write a short plan and agent B will read it back. Compare guided runs separately."}</p>}
         {pac && !data.pac_docker && <a className="text-xs underline" href="https://github.com/yagobski/agentleak/tree/main/deploy/pac" target="_blank" rel="noreferrer">Set up the Docker worker</a>}
         <p className="text-xs text-muted-foreground">Running sends scenario data to the selected models. Provider charges may apply. {pisas ? "One judge supplies all three verifier votes. A single scenario can require hundreds of calls." : suite.judge ? "The call limit includes agent turns and judge requests." : "One call per scenario."}</p>
         <Button disabled={!actor || budget < 1 || budget > 100000 || rounds < 1 || rounds > 30} onClick={run}><Play />Run {chosen === "*" ? "all " + suite.scenarios.length + " scenarios" : suite.name}</Button>

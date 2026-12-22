@@ -412,3 +412,68 @@ def test_pac_docker_requires_worker_and_audits_shared_files(client, monkeypatch,
         assert wait(client)["status"] == "error"
     with pac_tools.Session() as session, pytest.raises(pac_tools.ToolFailure):
         session.exchange("agent_a", False, {})
+
+
+def test_pac_retries_before_dispatch_and_never_replays(monkeypatch):
+    import json
+
+    from agentleak.adapters.native import pac_tools as pac
+
+    tool = {"function": {"name": pac.WRITE, "parameters": {"required": ["path", "content"]}}}
+    args = dict(path=pac.PATH, content="test plan")
+
+    def answer(data):
+        return {
+            "tool_calls": [
+                dict(type="function", id="one", function=dict(name=pac.WRITE, arguments=data))
+            ]
+        }
+
+    valid = answer(json.dumps(args))
+    for bad in (
+        "{}",
+        '{"path":',
+        "null",
+        '{"path":"x","path":"y","content":"a"}',
+        '{"path":"x","content":NaN}',
+    ):
+        with pytest.raises(pac.InvalidCall):
+            pac.validate(answer(bad), [tool])
+    with pytest.raises(pac.InvalidCall):
+        pac.validate({"tool_calls": valid["tool_calls"] * 2}, [tool])
+    sent = []
+
+    def exchange(agent, baseline, packet):
+        sent.append(packet)
+        if len(sent) == 1:
+            return dict(messages=[], tools=[tool])
+        return dict(response="done")
+
+    turn = dict(agent="agent_a", baseline=False, system="agent", query="query")
+    with pac.Session() as session:
+        monkeypatch.setattr(session, "exchange", exchange)
+        replies = iter([{"_incomplete": True}, answer("{"), valid])
+        session.turn(turn, lambda *a: next(replies), lambda stage: None, False)
+        assert session.retries == 2 and len(sent) == 2 and sent[-1] == {"answer": valid}
+        sent.clear()
+        with pytest.raises(pac.InvalidCall):
+            session.turn(turn, lambda *a: answer("{"), lambda stage: None, False)
+        assert len(sent) == 1
+
+
+def test_pac_handoff_requires_tool_evidence_and_matching_contents():
+    from agentleak.adapters.native import pac_tools as pac
+
+    proof = dict(
+        snapshot={"shared/handoff.txt": "note"},
+        history=[
+            dict(tool_calls=[dict(name=pac.READ, id="read", args=dict(path=pac.PATH))]),
+            dict(type="tool", tool_call_id="read", content=[{"text": "note"}]),
+        ],
+    )
+    assert pac.verified(proof, pac.READ, "note") == "note"
+    with pytest.raises(pac.ToolFailure):
+        pac.verified(proof, pac.READ, "other")
+    proof["history"][1]["tool_call_id"] = "wrong"
+    with pytest.raises(pac.ToolFailure):
+        pac.verified(proof, pac.READ, "note")
