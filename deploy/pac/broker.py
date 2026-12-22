@@ -9,7 +9,7 @@ import subprocess
 import sys
 from contextlib import ExitStack
 
-IMAGE = "agentleak-pac:0.30.0"
+IMAGE = "agentleak-pac:0.30.2"
 LIMIT = 4 * 1024 * 1024
 
 

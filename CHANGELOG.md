@@ -6,6 +6,13 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.30.2] - 2026-12-21
+
+- Stop offering PAC tools when the turn budget runs out. Preserve the turn
+  when a model writes plain text under an Office extension.
+- Show shared Word and Excel files and confirmed peer reads separately in
+  live Docker results. Add a two-container test for both MCP servers.
+
 ## [0.30.1] - 2026-12-21
 
 - Validate PAC-Bench tool calls before dispatch and retry incomplete replies

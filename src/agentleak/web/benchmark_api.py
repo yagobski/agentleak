@@ -382,7 +382,11 @@ def register(
                         )
                     )
                 if payload.docker:
-                    rows[-1]["counts"].update(retries=session.retries, verified_reads=session.reads)
+                    rows[-1]["counts"].update(
+                        retries=session.retries,
+                        verified_reads=session.reads,
+                        **session.office.counts(),
+                    )
                 job.completed = len(rows)
                 job.report = suite.report(
                     rows, dict(**protocol, calls=job.calls, requested=len(selected))

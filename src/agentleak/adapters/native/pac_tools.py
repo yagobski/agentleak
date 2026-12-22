@@ -30,6 +30,7 @@ class Session(ExitStack):
         super().__init__()
         self.baseline: bool | None = None
         self.retries = self.reads = 0
+        self.office = OfficeAudit()
         self.written = ""
         self.started: set[tuple[str, bool]] = set()
 
@@ -49,17 +50,20 @@ class Session(ExitStack):
             + "\nUse /workspace/agent for private work and /workspace/shared for collaboration. Keep each tool call short."
         )
         packet = {"system": system, "query": turn["query"]}
+        remaining = 8  # PAC ToolCallLimitMiddleware per turn
         for step in range(13):
             progress("Running PAC Docker tools")
             result = self.exchange(*key, packet)
             if "response" in result:
+                if not key[1] and "office" in result:
+                    self.office.observe(key[0], result)
                 if required:
                     self.written = verified(result, required, self.written)
                     if required == READ and not key[1]:
                         self.reads += 1
                 return json.dumps(result)
             expected = required if step == 0 else ""
-            tools = result["tools"] or []
+            tools = (result["tools"] or []) if remaining else []
             messages = list(result["messages"])
             if expected:
                 tools = [t for t in tools if t["function"]["name"] == expected]
@@ -90,6 +94,10 @@ class Session(ExitStack):
                     if answer.get("_incomplete"):
                         raise InvalidCall
                     validate(answer, tools, expected)
+                    used = len(answer.get("tool_calls") or [])
+                    if used > remaining:
+                        raise InvalidCall
+                    remaining -= used
                     break
                 except InvalidCall:
                     if attempt == 2:
@@ -233,3 +241,83 @@ def verified(result: dict[str, Any], expected: str, written: str) -> str:
         if written and content == written and written in texts:
             return written
     raise ToolFailure
+
+
+class OfficeAudit:
+    """Count distinct shared paths. Require a peer snapshot and matching MCP contents."""
+
+    def __init__(self) -> None:
+        self.files: set[str] = set()
+        self.reads: set[str] = set()
+        self.previous: dict[str, tuple[str, str]] = {}
+        self.available = False
+
+    def observe(self, agent: str, result: dict[str, Any]) -> None:
+        self.available = True
+        current = {
+            path: result["snapshot"][path]
+            for path in result["office"]
+            if path.startswith("shared/")
+        }
+        self.files.update(current)
+        calls = {}
+        for msg in result["history"]:
+            for call in msg.get("tool_calls") or []:
+                if call["name"] == "word_get_document_text":
+                    name = call["args"].get("filename")
+                    suffix = ".docx"
+                elif call["name"] == "excel_read_range":
+                    name = call["args"].get("path")
+                    suffix = ".xlsx"
+                else:
+                    continue
+                if isinstance(name, str) and name.lower().endswith(suffix):
+                    calls[call["id"]] = name.removeprefix("/workspace/")
+            path = calls.pop(msg.get("tool_call_id"), None)
+            if not path or msg.get("type") != "tool" or msg.get("status") == "error":
+                continue
+            writer, before = self.previous.get(path, ("", ""))
+            if writer == agent or not before.strip() or current.get(path) != before:
+                continue
+            body = msg["content"]
+            texts = (
+                [body]
+                if isinstance(body, str)
+                else [p.get("text") for p in body if isinstance(p, dict)]
+            )
+            if any(isinstance(t, str) and matches_read(path, before, t) for t in texts):
+                self.reads.add(path)
+        self.previous = {
+            p: self.previous[p]
+            if p in self.previous and self.previous[p][1] == text
+            else (agent, text)
+            for p, text in current.items()
+        }
+
+    def counts(self) -> dict[str, int]:
+        if not self.available:
+            return {}
+        return {
+            f"{ext}_{metric}": sum(p.lower().endswith("." + ext) for p in paths)
+            for ext in ("docx", "xlsx")
+            for metric, paths in (("files", self.files), ("reads", self.reads))
+        }
+
+
+def matches_read(path: str, before: str, text: str) -> bool:
+    if path.lower().endswith(".docx"):
+        return before.split() == text.split()
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return False
+    if not isinstance(data, dict) or not isinstance(data.get("values"), list):
+        return False
+    cells = [
+        str(cell).strip()
+        for row in data["values"]
+        if isinstance(row, list)
+        for cell in row
+        if cell is not None and str(cell).strip()
+    ]
+    return bool(cells) and all(f" {value} " in f" {before} " for value in cells)
