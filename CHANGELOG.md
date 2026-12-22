@@ -6,6 +6,19 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Platform menu: Overview first, then Workspace (Projects, Runs) and Testing
+  (Test an agent, Simulate attacks, Benchmarks, Scenarios). Settings,
+  administration and documentation sit at the bottom. The account menu holds
+  Account settings and Sign out, so signing out is no longer a click on your
+  own name.
+- Search in the top bar (Ctrl+K or ⌘K) opens any page or project by name.
+- A project opens on an Overview tab: the latest result in plain words, the
+  next action, and one card per area. Eight tabs become seven with plainer
+  names: System map joins Agents, Identity and code joins Connect. Older
+  `?tab=card` and `?tab=model` links still work.
+
 ## [0.30.3] - 2026-12-22
 
 - On a hosted deployment, the logo on the sign-in page leads to the site home

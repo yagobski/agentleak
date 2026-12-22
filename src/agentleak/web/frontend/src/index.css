@@ -433,7 +433,7 @@
 .platform-sidebar [data-sidebar="header"] [data-sidebar="menu"] { width: 100%; }
 .platform-sidebar [data-sidebar="header"] [data-sidebar="menu-button"] { height: 34px; padding: 0 4px; }
 .platform-sidebar [data-sidebar="footer"] { padding: 10px 12px; border-top: 1px solid hsl(var(--sidebar-border)); }
-.platform-sidebar [data-sidebar="group-label"] { font-size: 10px; font-weight: 500; letter-spacing: .04em; color: hsl(var(--muted-foreground)); }
+.platform-sidebar [data-sidebar="group-label"] { font-size: 11px; font-weight: 500; letter-spacing: .04em; color: hsl(var(--muted-foreground)); }
 .platform-sidebar [data-sidebar="menu-button"] { min-height: 34px; border-radius: 4px; font-size: 13px; }
 .platform-sidebar [data-sidebar="menu-button"][data-active="true"] { background: hsl(var(--sidebar-accent)); box-shadow: inset 2px 0 0 hsl(var(--foreground)); }
 .platform-brand { display: flex; height: 34px; align-items: center; overflow: hidden; }
