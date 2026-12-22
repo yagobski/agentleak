@@ -103,6 +103,11 @@ class Session(ExitStack):
                     if attempt == 2:
                         raise
                     self.retries += 1
+                    if not required and step and attempt == 1:
+                        # Preserve prior work. The last retry can only finish this turn.
+                        tools = []
+                        messages = list(result["messages"])
+                        continue
                     messages.append(
                         dict(
                             role="user",

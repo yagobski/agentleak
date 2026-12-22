@@ -90,6 +90,9 @@ constrained run and retries include both runs.
 For all Docker runs the bridge rejects truncated replies, malformed JSON,
 unknown tools, duplicate call IDs and missing required arguments before
 execution. The model gets up to two retries within the call budget.
+In free mode, if an agent already used a tool this turn and two replies
+fail validation, the last retry uses the original history without tools.
+The model must still produce a complete final message.
 A failed validation sends no calls from that response to the worker.
 MCP execution errors are handled separately by the upstream agent.
 

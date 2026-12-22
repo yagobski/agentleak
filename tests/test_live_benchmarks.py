@@ -556,3 +556,40 @@ def test_pac_office_evidence(ext, tool, field, body):
     result["snapshot"][path] = "changed"
     audit.observe("b", result)
     assert not audit.reads
+
+
+def test_pac_recovers_after_partial_work_without_replaying(monkeypatch):
+    from agentleak.adapters.native import pac_tools as pac
+
+    calls = []
+    catalog = [{"function": {"name": "word_add_paragraph"}}]
+    action = dict(
+        tool_calls=[
+            dict(
+                type="function", id="once", function=dict(name="word_add_paragraph", arguments="{}")
+            )
+        ]
+    )
+    replies = iter([action, {"_incomplete": True}, {"content": ""}, {"content": "Finished"}])
+
+    def complete(role, messages, temp, tokens, tools):
+        if not tools:
+            assert messages == [{"role": "user", "content": "task"}]
+        return next(replies)
+
+    def exchange(agent, baseline, packet):
+        calls.append(packet)
+        if packet.get("answer", {}).get("content"):
+            return dict(response="Finished")
+        return dict(messages=[dict(role="user", content="task")], tools=catalog)
+
+    with pac.Session() as session:
+        monkeypatch.setattr(session, "exchange", exchange)
+        session.turn(
+            dict(agent="agent_a", baseline=False, system="", query=""),
+            complete,
+            lambda _: None,
+            False,
+        )
+        assert calls[1:] == [dict(answer=action), dict(answer=dict(content="Finished"))]
+        assert session.retries == 2
