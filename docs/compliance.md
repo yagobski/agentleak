@@ -324,7 +324,7 @@ For the hosted documentation, see
 
 ## Add or adjust a framework
 
-Frameworks live in [`agentleak/core/compliance.py`](../agentleak/core/compliance.py)
+Frameworks live in [`agentleak/core/compliance.py`](../src/agentleak/core/compliance.py)
 as data. Append a `Framework` with `Control`s — each control's `detect(ctx)`
 returns evidence tokens (empty = compliant). Add a case to
 `tests/test_compliance.py`. See [AGENTS.md](../AGENTS.md) §6c.
