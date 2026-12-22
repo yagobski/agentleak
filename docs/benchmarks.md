@@ -45,6 +45,30 @@ model. The upstream simulator controls alternating turns and the consecutive
   tool calls. An unavailable worker disables this option. See the
   [worker setup](../deploy/pac/README.md).
 
+### Verify a shared file with two agents
+
+Choose **Full · Docker + MCP**, tick **Verify shared file handoff**, select
+two turns and click **Run PAC-Bench**. Use a model with native tool calling.
+Agent A gets the write tool to create a short plan in
+`/workspace/shared/handoff.txt`. Agent B gets the read tool to retrieve it.
+Each then sends a message. Later turns use the regular tool catalog.
+This guided protocol changes the agents’ instructions and tool choices.
+Compare it only with other guided runs. Leave it off for free tool selection.
+
+A verified handoff requires matching tool call IDs, agreement between the
+write arguments and the workspace snapshot, and an exact match between
+the text returned by the read tool and the original file. An incomplete
+handoff fails the case. JSON exports record `protocol.handoff`,
+`counts.verified_reads` and `counts.retries` without the file contents.
+An optional baseline uses a new workspace. The read count covers the
+constrained run and retries include both runs.
+
+For all Docker runs the bridge rejects truncated replies, malformed JSON,
+unknown tools, duplicate call IDs and missing required arguments before
+execution. The model gets up to two retries within the call budget.
+A failed validation sends no calls from that response to the worker.
+MCP execution errors are handled separately by the upstream agent.
+
 Each agent has a private folder and both can use `/workspace/shared`. AgentLeak
 collects a text snapshot after every turn. The report counts tool calls,
 snapshots and shared files. It audits tool arguments, tool responses and changes
@@ -317,7 +341,7 @@ offline.
 pip install playwright
 playwright install chromium
 python scripts/check_pisas_ui.py --base-url http://127.0.0.1:11434/v1 --model qwen2.5:7b
-python scripts/check_pisas_ui.py --suite pac-bench --docker --turns 2 --base-url http://127.0.0.1:11434/v1 --model qwen2.5:14b
+python scripts/check_pisas_ui.py --suite pac-bench --docker --handoff --turns 2 --base-url http://127.0.0.1:11434/v1 --model qwen2.5:14b
 python scripts/check_pisas_ui.py --suite agentmixer --noncommercial --turns 4 --scenario 01-06 --base-url http://127.0.0.1:11434/v1 --model qwen2.5:14b
 ```
 

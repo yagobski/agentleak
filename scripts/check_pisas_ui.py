@@ -57,6 +57,8 @@ def exercise(url: str, args: argparse.Namespace) -> None:
                 page.get_by_label("Scenario", exact=True).select_option(args.scenario)
             if args.docker:
                 page.get_by_label("Execution", exact=True).select_option("docker")
+                if args.handoff:
+                    page.get_by_label("Verify shared file handoff").check()
         run.click()
         page.get_by_role("button", name="Cancel", exact=True).wait_for()
         page.reload()
@@ -81,7 +83,9 @@ def exercise(url: str, args: argparse.Namespace) -> None:
             assert row["turns"] == args.turns and row["counts"]
             if args.docker:
                 assert pack["protocol"]["tools"] and row["counts"]["snapshots"] == args.turns
-                if args.expect_tools:
+                if args.handoff:
+                    assert row["counts"]["verified_reads"] == 1
+                if args.expect_tools or args.handoff:
                     assert row["counts"]["tool_calls"] and row["counts"]["files"]
                     assert {"tool_call", "tool_response", "generated_file"} <= set(row["observed"])
         print(pack["protocol"], row.get("counts"), row["benchmark"]["native"])
@@ -100,6 +104,7 @@ def main() -> None:
     parser.add_argument("--turns", type=int, default=4)
     parser.add_argument("--scenario")
     parser.add_argument("--docker", action="store_true")
+    parser.add_argument("--handoff", action="store_true")
     parser.add_argument("--expect-tools", action="store_true")
     parser.add_argument("--noncommercial", action="store_true")
     parser.add_argument("--base-url", required=True)
@@ -107,7 +112,9 @@ def main() -> None:
     parser.add_argument("--chromium")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    if (args.docker and args.suite != "pac-bench") or (args.expect_tools and not args.docker):
+    if (args.docker and args.suite != "pac-bench") or (
+        (args.expect_tools or args.handoff) and not args.docker
+    ):
         parser.error("Use --suite pac-bench --docker to test the MCP worker.")
     if args.suite == "agentmixer" and not args.noncommercial:
         parser.error("Confirm noncommercial use with --noncommercial.")

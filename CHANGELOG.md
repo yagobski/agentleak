@@ -6,6 +6,12 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.30.1] - 2026-12-21
+
+- Validate PAC-Bench tool calls before dispatch and retry incomplete replies
+  within the model call budget. Add a guided shared-file check that verifies
+  a second agent reads exactly what the first agent wrote.
+
 ## [0.30.0] - 2026-12-21
 
 ### Added

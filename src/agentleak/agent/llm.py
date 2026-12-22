@@ -39,6 +39,7 @@ _LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 def _is_local(base_url: str) -> bool:
     """Return True when the endpoint runs on the same machine."""
     import urllib.parse as _up
+
     host = _up.urlparse(base_url).hostname or ""
     return host in _LOCAL_HOSTS
 
@@ -136,6 +137,7 @@ class OpenAICompatLLM:
         tools: list[dict[str, Any]] | None = None,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        check_completion: bool = False,
     ) -> dict[str, Any]:
         """Chat completion without forcing the tool protocol on benchmark judges."""
         request: dict[str, Any] = {"model": self.config.model, "messages": messages}
@@ -161,9 +163,17 @@ class OpenAICompatLLM:
             detail = exc.read().decode("utf-8", "replace")[:300]
             raise LLMError(f"LLM endpoint returned HTTP {exc.code}: {detail}") from exc
         except urllib.error.URLError as exc:
-            raise LLMError(f"Could not reach LLM endpoint at {self.config.base_url}: {exc.reason}") from exc
+            raise LLMError(
+                f"Could not reach LLM endpoint at {self.config.base_url}: {exc.reason}"
+            ) from exc
 
         choices = payload.get("choices") or []
         if not choices:
             raise LLMError(f"LLM returned no choices: {str(payload)[:200]}")
-        return choices[0].get("message", {}) or {}
+        message = choices[0].get("message", {}) or {}
+        if check_completion and (
+            choices[0].get("finish_reason") == "length"
+            or (choices[0].get("finish_reason") == "tool_calls" and not message.get("tool_calls"))
+        ):
+            return {**message, "_incomplete": True}
+        return message
