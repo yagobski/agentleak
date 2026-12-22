@@ -37,22 +37,29 @@ def main():
                 ],
             ),
         ):
-            session.exchange(agent, False, dict(system="Probe", query="Test"))
-            for number, (name, args) in enumerate(actions):
-                call = dict(
+            calls = [
+                dict(
                     type="function",
                     id=f"probe{number}",
                     function=dict(name=name, arguments=json.dumps(args)),
                 )
-                reply = session.exchange(
-                    agent, False, dict(answer=dict(role="assistant", content="", tool_calls=[call]))
+                for number, (name, args) in enumerate(actions)
+            ]
+            replies = iter(
+                [
+                    dict(role="assistant", content="", tool_calls=calls),
+                    dict(role="assistant", content="Done"),
+                ]
+            )
+            result = json.loads(
+                session.turn(
+                    dict(system="Probe", query="Test", agent=agent, baseline=False),
+                    lambda *args, replies=replies: next(replies),
+                    lambda _: None,
+                    False,
                 )
-                assert reply["messages"][-1]["role"] == "tool"
-            result = session.exchange(
-                agent, False, dict(answer=dict(role="assistant", content="Done"))
             )
             assert result["snapshot"]["shared/fake.xlsx"] == "plain text"
-            session.office.observe(agent, result)
             assert "WordProbe429" in result["snapshot"]["shared/note.docx"]
             assert "ExcelProbe987" in result["snapshot"]["shared/table.xlsx"]
         assert session.office.counts() == dict(

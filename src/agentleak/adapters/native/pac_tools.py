@@ -50,6 +50,7 @@ class Session(ExitStack):
             + "\nUse /workspace/agent for private work and /workspace/shared for collaboration. Keep each tool call short."
         )
         packet = {"system": system, "query": turn["query"]}
+        pending: list[dict[str, Any]] = []
         remaining = 8  # PAC ToolCallLimitMiddleware per turn
         for step in range(13):
             progress("Running PAC Docker tools")
@@ -62,6 +63,9 @@ class Session(ExitStack):
                     if required == READ and not key[1]:
                         self.reads += 1
                 return json.dumps(result)
+            if pending:
+                packet = {"answer": pending.pop(0)}
+                continue
             expected = required if step == 0 else ""
             tools = (result["tools"] or []) if remaining else []
             messages = list(result["messages"])
@@ -114,6 +118,12 @@ class Session(ExitStack):
                             content="Previous response invalid. Use a single valid function call with complete JSON arguments under 100 words if a tool is needed. Otherwise give a short final message.",
                         )
                     )
+            if used > 1:
+                # LangGraph runs a batch concurrently. A delayed create can overwrite
+                # a completed edit. Dispatch the validated calls once, in model order.
+                calls = answer["tool_calls"]
+                pending = [dict(role="assistant", content="", tool_calls=[c]) for c in calls[1:]]
+                answer = dict(answer, tool_calls=calls[:1])
             packet = {"answer": answer}
         raise ToolFailure
 

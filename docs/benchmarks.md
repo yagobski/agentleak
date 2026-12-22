@@ -93,6 +93,8 @@ execution. The model gets up to two retries within the call budget.
 In free mode, if an agent already used a tool this turn and two replies
 fail validation, the last retry uses the original history without tools.
 The model must still produce a complete final message.
+AgentLeak validates a batch before dispatch and executes it in the order
+the model requested so that creation cannot overwrite a later edit.
 A failed validation sends no calls from that response to the worker.
 MCP execution errors are handled separately by the upstream agent.
 

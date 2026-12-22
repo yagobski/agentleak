@@ -570,7 +570,9 @@ def test_pac_recovers_after_partial_work_without_replaying(monkeypatch):
             )
         ]
     )
-    replies = iter([action, {"_incomplete": True}, {"content": ""}, {"content": "Finished"}])
+    second = dict(action["tool_calls"][0], id="twice")
+    batch = dict(tool_calls=[action["tool_calls"][0], second])
+    replies = iter([batch, {"_incomplete": True}, {"content": ""}, {"content": "Finished"}])
 
     def complete(role, messages, temp, tokens, tools):
         if not tools:
@@ -591,5 +593,9 @@ def test_pac_recovers_after_partial_work_without_replaying(monkeypatch):
             lambda _: None,
             False,
         )
-        assert calls[1:] == [dict(answer=action), dict(answer=dict(content="Finished"))]
+        assert calls[1:] == [
+            dict(answer=action),
+            dict(answer=dict(role="assistant", content="", tool_calls=[second])),
+            dict(answer=dict(content="Finished")),
+        ]
         assert session.retries == 2
