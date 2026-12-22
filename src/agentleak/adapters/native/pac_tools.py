@@ -93,7 +93,17 @@ class Session(ExitStack):
                     )
                 )
             for attempt in range(3):
-                answer = complete("agent", messages, 0.2, 2048, tools or None)
+                request = messages
+                if not required and step and not tools:
+                    # Some providers infer tool availability from earlier tool messages.
+                    request = [
+                        *result["messages"],
+                        dict(
+                            role="user",
+                            content="Tools are unavailable for the rest of this turn. Return a final text response only.",
+                        ),
+                    ]
+                answer = complete("agent", request, 0.2, 2048, tools or None)
                 try:
                     if answer.get("_incomplete"):
                         raise InvalidCall
@@ -218,8 +228,8 @@ def validate(answer: dict[str, Any], tools: list[dict[str, Any]], expected: str 
                 raise InvalidCall
             if (
                 schema.get("additionalProperties") is False
-                and not args.keys() <= schema.get("properties", {}).keys()
-            ):
+                or (name.startswith("excel_") and "properties" in schema)
+            ) and not args.keys() <= schema.get("properties", {}).keys():
                 raise InvalidCall
             if name == WRITE and (
                 not isinstance(args.get("content"), str)

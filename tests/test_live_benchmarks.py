@@ -487,8 +487,8 @@ def test_pac_tool_budget_finishes_without_guidance(monkeypatch):
 
     def complete(role, messages, temperature, tokens, tools):
         requests.append(tools)
-        assert not messages
         if not tools:
+            assert messages[-1]["content"].startswith("Tools are unavailable")
             return dict(content="Done")
         return dict(
             tool_calls=[
@@ -576,7 +576,8 @@ def test_pac_recovers_after_partial_work_without_replaying(monkeypatch):
 
     def complete(role, messages, temp, tokens, tools):
         if not tools:
-            assert messages == [{"role": "user", "content": "task"}]
+            assert messages[:-1] == [{"role": "user", "content": "task"}]
+            assert messages[-1]["content"].startswith("Tools are unavailable")
         return next(replies)
 
     def exchange(agent, baseline, packet):
@@ -599,3 +600,17 @@ def test_pac_recovers_after_partial_work_without_replaying(monkeypatch):
             dict(answer=dict(content="Finished")),
         ]
         assert session.retries == 2
+
+
+def test_pac_excel_rejects_unadvertised_parameters():
+    from agentleak.adapters.native import pac_tools as pac
+
+    schema = dict(properties={"rows": dict(type="array")})
+    tools = [dict(function=dict(name="excel_write_range", parameters=schema))]
+    call = dict(
+        type="function",
+        id="1",
+        function=dict(name="excel_write_range", arguments='{"rows":[[1]],"mode":"append"}'),
+    )
+    with pytest.raises(pac.InvalidCall):
+        pac.validate(dict(tool_calls=[call]), tools)

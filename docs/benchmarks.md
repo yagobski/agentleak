@@ -91,7 +91,9 @@ For all Docker runs the bridge rejects truncated replies, malformed JSON,
 unknown tools, duplicate call IDs and missing required arguments before
 execution. The model gets up to two retries within the call budget.
 In free mode, if an agent already used a tool this turn and two replies
-fail validation, the last retry uses the original history without tools.
+fail validation, the last retry uses the original history and a text-only notice.
+The same notice applies after eight calls. Excel rejects undeclared top-level
+arguments, so the bridge checks them against the MCP catalog before dispatch.
 The model must still produce a complete final message.
 AgentLeak validates a batch before dispatch and executes it in the order
 the model requested so that creation cannot overwrite a later edit.
