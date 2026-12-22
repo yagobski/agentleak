@@ -6,6 +6,12 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.30.3] - 2026-12-22
+
+- On a hosted deployment, the logo on the sign-in page leads to the site home
+  and the Docs and machine API links open the public documentation.
+- Fix the link to `compliance.py` in the compliance guide.
+
 ## [0.30.2] - 2026-12-21
 
 - Stop offering PAC tools when the turn budget runs out. Preserve the turn
