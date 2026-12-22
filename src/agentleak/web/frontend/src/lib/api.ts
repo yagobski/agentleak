@@ -1136,6 +1136,7 @@ export const api = {
       { method: "POST" },
     ),
   example: (id: string) => jsonFetch<Record<string, unknown>>(`/api/example/${id}`),
+  readTrace: (value: { text?: string; trace?: unknown; name?: string }) => postJSON<import("@/lib/traceInput").TraceReading>("/api/trace/read", value),
   analyze: (payload: AnalyzePayload) =>
     jsonFetch<Report>("/api/analyze", {
       method: "POST",

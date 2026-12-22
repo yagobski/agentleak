@@ -6,6 +6,29 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Test an agent** reads the recordings people already have. A file or a pasted
+  text in any format the engine knows (OpenAI chat messages, Responses and Agents
+  SDK items, Claude Code transcripts, OpenTelemetry GenAI and OpenInference spans,
+  agent steps, AgentLeak traces, JSON or JSON lines) is recognised as it is; the
+  page used to accept the native trace format only.
+- Before scoring, the page says what it read: the format, the number of events and
+  which channels the recording covers. A recording that only has the final answer
+  is flagged, since a leak through tools, memory or logs cannot be found in it.
+- The page opens on three choices (an example, a file, a pasted text), explains
+  how to obtain a recording (Python SDK, existing logs, CLI), shows what a result
+  contains before the first test, and ends a result with the next steps: save it
+  as a run, test again after a fix, simulate attacks.
+- The footer no longer says that traces stay on this machine on a hosted
+  deployment.
+
+### Added
+
+- `POST /api/trace/read`: reads a recording in any supported format and returns
+  the detected format, the events per channel and the same run as a native trace.
+  Nothing is scored or stored.
+
 ## [0.31.0] - 2026-12-22
 
 ### Changed
