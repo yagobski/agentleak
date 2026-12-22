@@ -6,6 +6,8 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-22
+
 ### Changed
 
 - Platform menu: Overview first, then Workspace (Projects, Runs) and Testing
