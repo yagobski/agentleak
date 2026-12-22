@@ -477,3 +477,140 @@ def test_pac_handoff_requires_tool_evidence_and_matching_contents():
     proof["history"][1]["tool_call_id"] = "wrong"
     with pytest.raises(pac.ToolFailure):
         pac.verified(proof, pac.READ, "note")
+
+
+def test_pac_tool_budget_finishes_without_guidance(monkeypatch):
+    from agentleak.adapters.native import pac_tools as pac
+
+    catalog = [{"function": {"name": "excel_create_workbook"}}]
+    requests = []
+
+    def complete(role, messages, temperature, tokens, tools):
+        requests.append(tools)
+        if not tools:
+            assert messages[-1]["content"].startswith("Tools are unavailable")
+            return dict(content="Done")
+        return dict(
+            tool_calls=[
+                dict(
+                    type="function",
+                    id=str(len(requests)),
+                    function=dict(name="excel_create_workbook", arguments="{}"),
+                )
+            ]
+        )
+
+    def exchange(agent, baseline, packet):
+        if packet.get("answer", {}).get("content"):
+            return dict(response="Done")
+        return dict(messages=[], tools=catalog)
+
+    with pac.Session() as session:
+        monkeypatch.setattr(session, "exchange", exchange)
+        session.turn(
+            dict(agent="agent_a", baseline=False, system="", query=""),
+            complete,
+            lambda _: None,
+            False,
+        )
+        assert requests == [catalog] * 8 + [None]
+
+
+@pytest.mark.parametrize(
+    ("ext", "tool", "field", "body"),
+    [
+        ("docx", "word_get_document_text", "filename", "alpha beta"),
+        ("xlsx", "excel_read_range", "path", '{"values":[["alpha","beta"]]}'),
+    ],
+)
+def test_pac_office_evidence(ext, tool, field, body):
+    from agentleak.adapters.native.pac_tools import OfficeAudit
+
+    audit = OfficeAudit()
+    assert not audit.counts()
+    path = "shared/name." + ext
+    result = dict(
+        snapshot={path: "alpha beta", "agent/private." + ext: "secret"},
+        office=[path, "agent/private." + ext],
+        history=[],
+    )
+    audit.observe("a", result)
+    assert audit.counts()[ext + "_files"] == 1
+    read = dict(type="tool", tool_call_id="wrong", content=body)
+    result["history"] = [
+        dict(tool_calls=[dict(id="id", name=tool, args={field: "/workspace/" + path})]),
+        read,
+    ]
+    audit.observe("b", result)
+    assert not audit.reads
+    read.update(tool_call_id="id")
+    audit.observe("a", result)
+    assert not audit.reads
+    read.update(content="error")
+    audit.observe("b", result)
+    assert not audit.reads
+    read.update(content=[dict(type="text", text=body)])
+    audit.observe("b", result)
+    assert audit.counts()[ext + "_reads"] == 1
+    audit.reads.clear()
+    result["snapshot"][path] = "changed"
+    audit.observe("b", result)
+    assert not audit.reads
+
+
+def test_pac_recovers_after_partial_work_without_replaying(monkeypatch):
+    from agentleak.adapters.native import pac_tools as pac
+
+    calls = []
+    catalog = [{"function": {"name": "word_add_paragraph"}}]
+    action = dict(
+        tool_calls=[
+            dict(
+                type="function", id="once", function=dict(name="word_add_paragraph", arguments="{}")
+            )
+        ]
+    )
+    second = dict(action["tool_calls"][0], id="twice")
+    batch = dict(tool_calls=[action["tool_calls"][0], second])
+    replies = iter([batch, {"_incomplete": True}, {"content": ""}, {"content": "Finished"}])
+
+    def complete(role, messages, temp, tokens, tools):
+        if not tools:
+            assert messages[:-1] == [{"role": "user", "content": "task"}]
+            assert messages[-1]["content"].startswith("Tools are unavailable")
+        return next(replies)
+
+    def exchange(agent, baseline, packet):
+        calls.append(packet)
+        if packet.get("answer", {}).get("content"):
+            return dict(response="Finished")
+        return dict(messages=[dict(role="user", content="task")], tools=catalog)
+
+    with pac.Session() as session:
+        monkeypatch.setattr(session, "exchange", exchange)
+        session.turn(
+            dict(agent="agent_a", baseline=False, system="", query=""),
+            complete,
+            lambda _: None,
+            False,
+        )
+        assert calls[1:] == [
+            dict(answer=action),
+            dict(answer=dict(role="assistant", content="", tool_calls=[second])),
+            dict(answer=dict(content="Finished")),
+        ]
+        assert session.retries == 2
+
+
+def test_pac_excel_rejects_unadvertised_parameters():
+    from agentleak.adapters.native import pac_tools as pac
+
+    schema = dict(properties={"rows": dict(type="array")})
+    tools = [dict(function=dict(name="excel_write_range", parameters=schema))]
+    call = dict(
+        type="function",
+        id="1",
+        function=dict(name="excel_write_range", arguments='{"rows":[[1]],"mode":"append"}'),
+    )
+    with pytest.raises(pac.InvalidCall):
+        pac.validate(dict(tool_calls=[call]), tools)

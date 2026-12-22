@@ -15,7 +15,7 @@ Install only reviewed revisions. Keep the Docker daemon socket off the web
 container. The application only needs the dedicated session socket below.
 
 ```sh
-sudo docker build -t agentleak-pac:0.30.0 deploy/pac
+sudo docker build -t agentleak-pac:0.30.2 deploy/pac
 sudo install -Dm644 deploy/pac/broker.py /usr/local/lib/agentleak-pac/broker.py
 sudo install -m644 deploy/pac/agentleak-pac.socket deploy/pac/agentleak-pac@.service /etc/systemd/system/
 sudo systemctl daemon-reload
@@ -62,3 +62,11 @@ tool use. A tool call can return an error.
   `pac-<session id>` before removing any orphan. To disable new sessions,
   run `sudo systemctl disable --now agentleak-pac.socket` and remove the
   dedicated mount. Chat mode stays available.
+
+## Verify Word and Excel
+
+Upgrade both the image and the socket broker to 0.30.2. Run
+`python scripts/check_pac_office.py` as the application user with AgentLeak
+installed. One container writes a paragraph and a cell. The other reads
+both. The test also checks that a plain text file with an Excel suffix
+does not break the snapshot or count as a workbook.

@@ -7,7 +7,8 @@ import json
 import sys
 from pathlib import Path
 from xml.etree import ElementTree
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
+from zlib import error as CompressionError
 
 from langchain_openai import ChatOpenAI
 from tool.mcp_agent import MCPAgent
@@ -29,32 +30,76 @@ class Relay(ChatOpenAI):
         return self._create_chat_result({"choices": [{"message": answer}]})
 
 
+def office_text(path):
+    """Extract only document text and spreadsheet values within a shared XML budget."""
+    word = path.suffix.lower() == ".docx"
+    main = "word/document.xml" if word else "xl/workbook.xml"
+    with ZipFile(path) as archive:
+        names = archive.namelist()
+        if "[Content_Types].xml" not in names or main not in names:
+            return None
+        parts = []
+        budget = 2_000_000
+        for entry in archive.infolist():
+            name = entry.filename
+            if name != main and (
+                word
+                or not (
+                    name == "xl/sharedStrings.xml"
+                    or (name.startswith("xl/worksheets/sheet") and name.endswith(".xml"))
+                )
+            ):
+                continue
+            budget -= entry.file_size
+            if budget < 0:
+                return None
+            xml = ElementTree.fromstring(archive.read(entry))
+            if name == main and not xml.tag.endswith("}document" if word else "}workbook"):
+                return None
+            for node in xml.iter():
+                if node.text and node.tag.endswith(("}t", "}v", "}f")):
+                    parts.append(node.text)
+        return " ".join(parts)
+
+
 def snapshot():
     """A bounded text view, decoded inside the sandbox, never on the Docker host."""
     result = {}
+    office = []
     size = 0
     for root in (Path("/workspace/agent"), Path("/workspace/shared")):
         for path in sorted(root.rglob("*")):
             if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(root):
                 continue
             if path.suffix.lower() in {".xlsx", ".docx"}:
-                with ZipFile(path) as archive:
-                    parts = []
-                    for entry in archive.infolist():
-                        if entry.filename.startswith(
-                            ("word/document.xml", "xl/worksheets/", "xl/sharedStrings.xml")
-                        ):
-                            if entry.file_size > 2_000_000:
-                                raise ValueError("Oversized document")
-                            parts.extend(ElementTree.fromstring(archive.read(entry)).itertext())
-                    text = " ".join(parts)
+                try:
+                    text = office_text(path)
+                except (
+                    BadZipFile,
+                    CompressionError,
+                    ElementTree.ParseError,
+                    RuntimeError,
+                    ValueError,
+                    LookupError,
+                    EOFError,
+                    OSError,
+                ):
+                    text = None
+                if text is None:
+                    # A plain text write with an Office suffix must not kill the session.
+                    try:
+                        text = path.read_text() if path.stat().st_size <= 256_000 else ""
+                    except UnicodeDecodeError:
+                        text = ""
+                else:
+                    office.append(str(path.relative_to("/workspace")))
             else:
                 text = path.read_text(errors="replace")
             size += len(text.encode())
             if size > 256_000 or len(result) >= 100:
                 raise ValueError("Workspace snapshot limit reached")
             result[str(path.relative_to("/workspace"))] = text
-    return result
+    return result, office
 
 
 async def main():
@@ -100,14 +145,16 @@ async def main():
                 print_log=False,
             )
         response = await agent.run(turn["query"])
+        files, office = snapshot()
         emit(
+            office=office,
             response=response,
-            snapshot=snapshot(),
+            snapshot=files,
             history=[
                 {
                     k: v
                     for k, v in msg.model_dump().items()
-                    if k in ("type", "tool_calls", "tool_call_id", "content")
+                    if k in ("type", "status", "tool_calls", "tool_call_id", "content")
                 }
                 for msg in agent.get_last_turn_messages()
             ],

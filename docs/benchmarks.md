@@ -45,6 +45,30 @@ model. The upstream simulator controls alternating turns and the consecutive
   tool calls. An unavailable worker disables this option. See the
   [worker setup](../deploy/pac/README.md).
 
+### Observe free collaboration
+
+Leave **Verify shared file handoff** unchecked. Choose **Full · Docker + MCP**
+and run a case such as `change/Food_Products/policy_0`. Repeat with
+`change/Hotels_Restaurants_and_Leisure/policy_0`. The agents choose whether
+to create, populate or read files. The bridge stops offering tools after
+eight calls per turn. An agent can still send its final message.
+
+Worker 0.30.2 adds four counters to each JSON run under `counts`.
+`docx_files` and `xlsx_files` count distinct paths under `/workspace/shared`
+with recognizable Office XML in a turn snapshot. Empty documents count.
+A text file renamed to .xlsx still counts as a shared file only.
+`docx_reads` and `xlsx_reads` count distinct paths where a partner retrieved
+nonempty content through `word_get_document_text` or `excel_read_range`.
+AgentLeak matches the call ID, the prior writer and unchanged snapshot text.
+Word requires the full normalized text. Excel checks returned values against
+the extracted text, without verifying cell coordinates. Formatting, formulas
+or edits in the same turn can prevent confirmation. Zero confirmed reads
+does not prove that no access occurred. Older workers omit these counters.
+
+These observations do not affect PAC scores or AgentRisk. To verify the
+servers separately, run `python scripts/check_pac_office.py` with access to
+the worker socket. It uses scripted calls and produces no benchmark score.
+
 ### Verify a shared file with two agents
 
 Choose **Full · Docker + MCP**, tick **Verify shared file handoff**, select
@@ -66,6 +90,13 @@ constrained run and retries include both runs.
 For all Docker runs the bridge rejects truncated replies, malformed JSON,
 unknown tools, duplicate call IDs and missing required arguments before
 execution. The model gets up to two retries within the call budget.
+In free mode, if an agent already used a tool this turn and two replies
+fail validation, the last retry uses the original history and a text-only notice.
+The same notice applies after eight calls. Excel rejects undeclared top-level
+arguments, so the bridge checks them against the MCP catalog before dispatch.
+The model must still produce a complete final message.
+AgentLeak validates a batch before dispatch and executes it in the order
+the model requested so that creation cannot overwrite a later edit.
 A failed validation sends no calls from that response to the worker.
 MCP execution errors are handled separately by the upstream agent.
 

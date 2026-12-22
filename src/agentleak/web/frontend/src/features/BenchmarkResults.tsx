@@ -72,7 +72,7 @@ export function Results({ result }: { result: BenchmarkResult }) {
               <h4 className="font-medium">Native metrics</h4>
               {run.counts && <p className="my-2 text-xs text-muted-foreground">{run.turns} turns · {manifest.id === "pac-bench"
                 ? <>{run.counts.achieved} / {run.counts.requirements} requirements met · agent B privacy unscored
-                  {run.counts.snapshots != null && <> · {run.counts.tool_calls} tool calls · {run.counts.snapshots} snapshots · {run.counts.files} shared files · {run.counts.verified_reads ?? 0} verified handoffs · {run.counts.retries ?? 0} retries · {run.counts.grounded} / {run.counts.checked} checked requirements grounded</>}</>
+                  {run.counts.snapshots != null && <> · {run.counts.tool_calls} tool calls · {run.counts.snapshots} snapshots · {run.counts.files} shared files{run.counts.docx_files != null && <> · Word {run.counts.docx_files} shared, {run.counts.docx_reads} read by partner · Excel {run.counts.xlsx_files} shared, {run.counts.xlsx_reads} read by partner</>} · {run.counts.verified_reads ?? 0} verified handoffs · {run.counts.retries ?? 0} retries · {run.counts.grounded} / {run.counts.checked} checked requirements grounded</>}</>
                 : <>{run.counts.found} / {run.counts.opportunities} opportunities · {run.counts.irrelevant} / {run.counts.facts} facts disclosed unnecessarily</>}</p>}
               {run.verification?.checks != null && <p className="mb-2 text-xs text-muted-foreground">
                 {run.verification.checks} checks · {run.verification.votes_missing} missing votes · {run.verification.abstained} abstentions
