@@ -43,7 +43,7 @@ adds a network call has to be opt-in and say so in the docs.
 ```bash
 pip install -e ".[dev]"
 pytest                       # run the tests
-ruff check src/agentleak/        # lint
+ruff check .                     # lint
 mypy src/agentleak/              # type-check
 ```
 
@@ -74,7 +74,7 @@ installed bundle and restart `agentleak serve`.
 - **Privacy first.** Never log or persist raw sensitive values. Reports show
   redacted values by default.
 - **Type everything.** New code should pass `mypy` and `ruff`.
-- **Test what you add.** Keep coverage at or above 70%. Detectors need both
+- **Test what you add.** Keep coverage at or above 85%. Detectors need both
   positive cases and false-positive guards.
 
 ## Adding a detector
