@@ -314,6 +314,39 @@ def test_history_no_runs_shows_message(tmp_path):
     assert "No runs" in result.stdout
 
 
+def test_history_json_lists_the_runs_in_table_order(tmp_path):
+    db_path, runs = _make_db_with_runs(tmp_path)
+    result = runner.invoke(app, ["history", "my-agent", "--db", db_path, "--format", "json"])
+    assert result.exit_code == 0, result.output
+    document = json.loads(result.stdout)
+    assert document == {"project": "my-agent", "runs": runs}
+    assert [run["label"] for run in document["runs"]] == ["v1", "v2", "v3"]
+    assert [run["privacy_score"] for run in document["runs"]] == [20, 60, 90]
+    assert [run["delta_score"] for run in document["runs"]] == [None, 40, 30]
+
+    limited = runner.invoke(app, ["history", "my-agent", "--db", db_path, "-n", "2", "-f", "json"])
+    assert json.loads(limited.stdout)["runs"] == runs[:2]
+
+
+def test_history_json_missing_project_exits_1_with_an_empty_stdout(tmp_path):
+    from agentleak.core.store import Store
+    db_path = str(tmp_path / "empty.db")
+    Store(db_path)
+    result = runner.invoke(app, ["history", "nonexistent", "--db", db_path, "--format", "json"])
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert "not found" in result.stderr.lower()
+
+
+def test_history_json_without_runs_is_an_empty_list(tmp_path):
+    from agentleak.core.store import Store
+    db_path = str(tmp_path / "norun.db")
+    Store(db_path).create_project("empty-agent")
+    result = runner.invoke(app, ["history", "empty-agent", "--db", db_path, "--format", "json"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout) == {"project": "empty-agent", "runs": []}
+
+
 def test_compare_improvement(tmp_path):
     db_path, runs = _make_db_with_runs(tmp_path)
     id_a, id_b = runs[0]["id"], runs[2]["id"]
