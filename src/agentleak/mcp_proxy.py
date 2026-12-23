@@ -417,6 +417,7 @@ def run_proxy(
     pins_path: str | None = None,
     block_changed_tools: bool = False,
     repin: bool = False,
+    known_values: Any = None,
 ) -> int:
     gateway = Gateway(
         flows=flows,
@@ -426,6 +427,7 @@ def run_proxy(
         block_on_violation=block_on_violation,
         agent=agent,
         redaction_style=style,
+        known_values=known_values,
     )
     pins = None
     if pins_path:

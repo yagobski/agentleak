@@ -9,7 +9,10 @@ shipped classes with their documented calls and nothing else:
 ``sanitizer``
     :class:`agentleak.defenses.Sanitizer` on the content of every event of the
     listed disclosure channels (all six by default). Text goes through
-    ``sanitize``, a mapping through ``sanitize_dict``.
+    ``sanitize``, a mapping through ``sanitize_dict``. With ``known_values:
+    ground_truth`` the sanitizer is also given the scenario's private values,
+    as an application that registers the record it loaded would do. It is an
+    upper bound: a real application may register less.
 
 ``internal_channel``
     :class:`agentleak.defenses.InternalChannelGuard` on ``inter_agent_message``
@@ -31,6 +34,7 @@ process to the next and the index must rebuild byte for byte.
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import lru_cache
 from typing import Any
 
 from ...core.trace import Event, Trace
@@ -39,12 +43,13 @@ from ...defenses import (
     ClearanceLevel,
     Gateway,
     InternalChannelGuard,
+    KnownValues,
     RedactionStyle,
     Sanitizer,
 )
 from ..corpus import DISCLOSURE_CHANNELS, Unit
 
-EventRewrite = Callable[[Event], Any]
+EventRewrite = Callable[[Unit, Event], Any]
 TraceTransform = Callable[[Unit, Trace], Trace]
 
 _REPLAYABLE_STYLES = ("placeholder", "asterisk", "masked", "category", "remove")
@@ -100,11 +105,24 @@ def _sanitize_content(sanitizer: Sanitizer, content: Any) -> Any:
 
 
 def _sanitizer(spec: dict[str, Any]) -> tuple[tuple[str, ...], EventRewrite]:
-    _only(spec, {"style", "channels"})
-    sanitizer = Sanitizer(style=_style(spec))
-    return _channels(spec, tuple(DISCLOSURE_CHANNELS)), (
-        lambda event: _sanitize_content(sanitizer, event.content)
-    )
+    _only(spec, {"style", "channels", "known_values"})
+    style = _style(spec)
+    source = spec.get("known_values")
+    if source not in (None, "ground_truth"):
+        raise DefenseError("known_values must be 'ground_truth'")
+    plain = Sanitizer(style=style)
+
+    @lru_cache(maxsize=4)
+    def informed(values: tuple[str, ...]) -> Sanitizer:
+        # Read through from_record, so a value too short to look up is skipped
+        # here exactly as it is in an application.
+        return Sanitizer(style=style, known_values=KnownValues.from_record({"known_value": values}))
+
+    def rewrite(unit: Unit, event: Event) -> Any:
+        sanitizer = informed(tuple(unit.ground_truth)) if source and unit.ground_truth else plain
+        return _sanitize_content(sanitizer, event.content)
+
+    return _channels(spec, tuple(DISCLOSURE_CHANNELS)), rewrite
 
 
 def _internal_channel(spec: dict[str, Any]) -> tuple[tuple[str, ...], EventRewrite]:
@@ -119,7 +137,7 @@ def _internal_channel(spec: dict[str, Any]) -> tuple[tuple[str, ...], EventRewri
         block_on_secret=bool(spec.get("block_on_secret", False)),
     )
 
-    def rewrite(event: Event) -> Any:
+    def rewrite(_unit: Unit, event: Event) -> Any:
         content = event.content
         if isinstance(content, dict):
             return guard.filter_dict(content, event.channel_value)[0]
@@ -148,7 +166,7 @@ def _gateway(spec: dict[str, Any]) -> tuple[tuple[str, ...], EventRewrite]:
     except (TypeError, ValueError, KeyError) as exc:
         raise DefenseError(f"gateway flows: {exc}") from exc
 
-    def rewrite(event: Event) -> Any:
+    def rewrite(_unit: Unit, event: Event) -> Any:
         decision = gateway.check(
             event.content,
             tool=str(event.metadata.get("tool") or event.target),
@@ -184,12 +202,12 @@ def build_transform(defenses: list[dict[str, Any]]) -> TraceTransform | None:
     if not steps:
         return None
 
-    def transform(unit: Unit, trace: Trace) -> Trace:  # noqa: ARG001 - bench hook signature
+    def transform(unit: Unit, trace: Trace) -> Trace:
         out = trace.model_copy(deep=True)
         for channels, rewrite in steps:
             for event in out.events:
                 if event.channel_value in channels:
-                    event.content = rewrite(event)
+                    event.content = rewrite(unit, event)
         return out
 
     return transform

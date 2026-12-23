@@ -257,10 +257,12 @@ def run_llm_proxy(
     style: str = "placeholder",
     sign_key: str | None = None,
     verbose: bool = True,
+    known_values: Any = None,
 ) -> int:
     gateway = Gateway(
         flows=flows, groups=groups, evidence=evidence, block_on_violation=block_on_violation,
         agent=agent, redaction_style=style, sign_key=sign_key,
+        known_values=known_values,
     )
     proxy = LlmProxy(upstream, gateway=gateway, recipient=recipient, agent=agent,
                      inspect_responses=inspect_responses, verbose=verbose)

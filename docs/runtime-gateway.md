@@ -64,6 +64,7 @@ policy first.
 | `--agent` | What the agent is called in flow rules, for responses. Default `mcp-client`. |
 | `--pins` | Tool fingerprints, pinned on first use. Default `.agentleak/mcp-pins.json`; `''` disables. See [Tool pinning](#tool-pinning). |
 | `--block-changed-tools` / `--repin` | Hide and refuse a tool whose definition changed; accept the current definitions. |
+| `--known-values` | JSON file of private values no detector can recognise, by type. See [Known values](defenses.md#known-values). |
 | `--sign-key` | Ed25519 key that signs every evidence entry (`agentleak[sign]`). See [Signing](#signing-the-log). |
 
 One JSON-RPC message is one line. The proxy reads at most 32 MiB of

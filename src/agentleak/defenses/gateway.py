@@ -86,22 +86,6 @@ class GatewayDecision:
         }
 
 
-def _walk_strings(value: Any) -> list[str]:
-    """Every string anywhere in a nested argument structure."""
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, dict):
-        # Keys carry signal too: the key-name detector reads `diagnosis: ...`,
-        # and a bare value string would throw that away.
-        return [f"{k}: {v}" if isinstance(v, str) else str(k)
-                for k, v in value.items()] + [
-            s for v in value.values() if not isinstance(v, str) for s in _walk_strings(v)
-        ]
-    if isinstance(value, (list, tuple)):
-        return [s for item in value for s in _walk_strings(item)]
-    return []
-
-
 class Gateway:
     """Runtime preflight for outbound tool calls.
 
@@ -114,6 +98,9 @@ class Gateway:
         block_on_violation: Escalate every inappropriate flow to a block rather
             than redacting it. Off by default — see the module docstring.
         detectors: Override the detector chain (tests, custom rules).
+        known_values: Values the application knows are private and no detector
+            can recognise (:class:`~agentleak.defenses.known_values.KnownValues`).
+            Flow rules judge them under the type they were given.
     """
 
     def __init__(
@@ -128,12 +115,15 @@ class Gateway:
         sign_key: str | None = None,
         agent: str = "",
         run_id: str = "",
+        known_values: Any = None,
     ) -> None:
         self.rules: tuple[FlowRule, ...] = (
             tuple(flows) if flows and isinstance(flows[0], FlowRule)  # type: ignore[index]
             else parse_flow_rules(flows, groups)
         )
-        self.sanitizer = Sanitizer(style=redaction_style, detectors=detectors)
+        self.sanitizer = Sanitizer(
+            style=redaction_style, detectors=detectors, known_values=known_values,
+        )
         self.block_on_violation = block_on_violation
         self.agent = agent
         self.run_id = run_id
@@ -151,24 +141,22 @@ class Gateway:
         """Detector hits over the proposed arguments, shaped as findings so the
         flow rules can judge them with no special case."""
         findings: list[Finding] = []
-        for index, text in enumerate(_walk_strings(arguments)):
-            for raw in self.sanitizer._spans(text):  # noqa: SLF001 - same module family
-                _, _, value, data_type = raw
-                findings.append(Finding(
-                    finding_id=f"preflight_{index}_{len(findings)}",
-                    run_id=self.run_id,
-                    event_id="preflight",
-                    channel="tool_call",
-                    data_type=data_type.lower(),
-                    severity=Severity.HIGH,
-                    confidence=0.8,
-                    matched_value=value,
-                    redacted_value=value,
-                    detector="gateway",
-                    source=sender or self.agent or "agent",
-                    target=recipient,
-                    metadata={"purpose": purpose} if purpose else {},
-                ))
+        for value, data_type in self.sanitizer.structure_spans(arguments):
+            findings.append(Finding(
+                finding_id=f"preflight_{len(findings)}",
+                run_id=self.run_id,
+                event_id="preflight",
+                channel="tool_call",
+                data_type=data_type.lower(),
+                severity=Severity.HIGH,
+                confidence=0.8,
+                matched_value=value,
+                redacted_value=value,
+                detector="gateway",
+                source=sender or self.agent or "agent",
+                target=recipient,
+                metadata={"purpose": purpose} if purpose else {},
+            ))
         return findings
 
     # ------------------------------------------------------------------
@@ -241,19 +229,7 @@ class Gateway:
         order number out with the diagnosis, and the tool call would fail for a
         reason nobody could see. Only the offending types go.
         """
-        if isinstance(value, str):
-            out = value
-            for start, end, matched, data_type in reversed(self.sanitizer._spans(value)):  # noqa: SLF001
-                if data_type.lower() in data_types:
-                    out = out[:start] + self.sanitizer.redact_value(matched, data_type) + out[end:]
-            return out
-        if isinstance(value, dict):
-            return {k: self._redact(v, data_types) for k, v in value.items()}
-        if isinstance(value, list):
-            return [self._redact(item, data_types) for item in value]
-        if isinstance(value, tuple):
-            return tuple(self._redact(item, data_types) for item in value)
-        return value
+        return self.sanitizer.sanitize_structure(value, data_types=data_types)
 
     def _record(self, decision: GatewayDecision) -> GatewayDecision:
         if self.log is not None:

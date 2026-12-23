@@ -6,6 +6,30 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- The gateway (`agentleak proxy`, `agentleak llm-proxy`, the LiteLLM guardrail,
+  `Gateway`) could report a value as "removed before emission" and send it. This
+  happened when only the key made the value sensitive, as in
+  `{"ssn": "412559087"}`, or when the value was itself a mapping key. Numbers
+  (`{"card": 4111111111111111}`) and values in a list under a sensitive key were
+  not seen at all. Finding and removing now use one walk over the arguments.
+- `Sanitizer.sanitize_dict` returned mappings and lists nested in a list
+  unchanged. It now reaches every depth. The internal-channel guard uses it, so
+  it had the same gap.
+
+If you rely on either, upgrade, and review what was sent: an evidence log
+written by an earlier version can record as redacted a value that left.
+
+### Added
+
+- `KnownValues`: private values the application knows and no detector can
+  recognise, such as a sentence from a customer's record. `Sanitizer` and
+  `Gateway` take them (`known_values=`), and `agentleak redact`, `proxy` and
+  `llm-proxy` read them from a file (`--known-values`). The match is exact, not
+  semantic. See docs/defenses.md.
+- `Sanitizer.sanitize_structure`: redact any nested structure.
+
 ## [0.34.0] - 2026-12-23
 
 ### Added
