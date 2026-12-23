@@ -1447,6 +1447,7 @@ def compare(
     run_a: str = typer.Argument(..., help="First run ID (baseline)."),
     run_b: str = typer.Argument(..., help="Second run ID (comparison)."),
     db_path: str | None = typer.Option(None, "--db", help="Path to agentleak.db."),
+    fmt: str = typer.Option("text", "--format", "-f", help="text | json."),
 ) -> None:
     """Compare two runs side by side and show score/RI/compliance deltas."""
     from typing import Any as _Any
@@ -1456,13 +1457,35 @@ def compare(
     store = Store(db_path) if db_path else Store()
     result = store.compare_runs(run_a, run_b)
     if result is None:
-        secho("✗ One or both run IDs not found.", fg=typer.colors.RED)
+        secho("✗ One or both run IDs not found.", fg=typer.colors.RED, err=fmt == "json")
         raise typer.Exit(code=1)
 
     a, b, diff = result["run_a"], result["run_b"], result["diff"]
 
     ver_a = (a.get("report") or {}).get("score_version") or "unknown"
     ver_b = (b.get("report") or {}).get("score_version") or "unknown"
+    total_a = a.get("report", {}).get("summary", {}).get("total_findings", 0)
+    total_b = b.get("report", {}).get("summary", {}).get("total_findings", 0)
+    if fmt == "json":
+        def _side(run: dict[str, _Any], version: str, findings: int) -> dict[str, _Any]:
+            return {
+                "id": run["id"],
+                "label": run.get("label") or "",
+                "score_version": version,
+                "privacy_score": run["privacy_score"],
+                "risk_index": run["risk_index"],
+                "leaked_secrets": run["leaked_secrets"],
+                "total_findings": findings,
+                "blocked": run["blocked"],
+            }
+
+        echo(json.dumps({
+            "run_a": _side(a, ver_a, total_a),
+            "run_b": _side(b, ver_b, total_b),
+            "score_versions_differ": ver_a != ver_b,
+            "diff": diff,
+        }, indent=2))
+        return
     if ver_a != ver_b:
         secho(
             f"Warning: comparing runs from different score_version values "
@@ -1498,8 +1521,6 @@ def compare(
     _row("Privacy score", a["privacy_score"], b["privacy_score"], diff["delta_score"])
     _row("Risk Index (RI)", a["risk_index"], b["risk_index"], diff["delta_ri"], invert=True)
     _row("Leaked secrets", a["leaked_secrets"], b["leaked_secrets"], diff["delta_leaked"], invert=True)
-    total_a = a.get("report", {}).get("summary", {}).get("total_findings", 0)
-    total_b = b.get("report", {}).get("summary", {}).get("total_findings", 0)
     _row("Total findings", total_a, total_b, diff["delta_findings"], invert=True)
     _row("Blocked", "yes" if a["blocked"] else "no", "yes" if b["blocked"] else "no", None)
 
