@@ -86,6 +86,9 @@ _register_import(app)
 from .attest.cli import register as _register_attest  # noqa: E402
 
 _register_attest(app)
+from .evidence_pack.cli import register as _register_evidence_pack  # noqa: E402
+
+_register_evidence_pack(app)
 
 
 # ----------------------------------------------------------------------
