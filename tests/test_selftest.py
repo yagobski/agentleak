@@ -482,3 +482,16 @@ def test_network_use_is_reported_when_the_llm_judge_ran():
     validate(doc)
     assert doc["detection"]["llm_judge"] and not doc["detection"]["deterministic_only"]
     assert doc["network"]["used_by_agentleak"] is True
+
+
+def test_selftest_document_includes_score_and_package_versions():
+    from agentleak import __version__
+    from agentleak.core.versions import SCORE_VERSION
+    from agentleak.selftest.document import SCHEMA_VERSION, build_document
+
+    doc = build_document(mode="engine")
+    validate(doc)
+    assert SCHEMA_VERSION == "1.1"
+    assert doc["schema_version"] == "1.1"
+    assert doc["score_version"] == SCORE_VERSION
+    assert doc["agentleak_version"] == __version__
