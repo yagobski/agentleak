@@ -39,6 +39,8 @@ __all__ = ["KnownValues", "MIN_KNOWN_LENGTH"]
 MIN_KNOWN_LENGTH = 4
 #: The same for a script written without spaces, where a name is two or three characters.
 _MIN_UNSPACED = 2
+#: An identifier this long is also found when it was split into other groups.
+_MIN_REGROUPED = 6
 #: Values compiled into one expression. Python's ``re`` slows down on very long ones.
 _CHUNK = 200
 
@@ -66,15 +68,22 @@ def _is_identifier(runs: list[str]) -> bool:
 
 def _pattern(value: str) -> str | None:
     """The expression for one value, or ``None`` when it is too short to look up."""
-    runs = _RUN_RE.findall(unicodedata.normalize("NFC", value))
+    value = unicodedata.normalize("NFC", value)
+    found = list(_RUN_RE.finditer(value))
+    runs = [m.group(0) for m in found]
     joined = "".join(runs)
     unspaced = bool(_UNSPACED_RE.search(joined))
     if len(joined) < (_MIN_UNSPACED if unspaced else MIN_KNOWN_LENGTH):
         return None
     if _is_identifier(runs):
-        body = r"[\s.\-/()]{0,2}".join(_char(c) for c in joined)
+        # Between groups any separator, or none. Inside a group, one common
+        # separator, and only in a long identifier: "1 2 3 4" is not "1234".
+        inside = r"[ .\-/]?" if len(joined) >= _MIN_REGROUPED else ""
+        body = r"[\W_]{0,4}".join(inside.join(_char(c) for c in run) for run in runs)
     else:
-        body = r"[\W_]{1,4}".join("".join(_char(c) for c in run) for run in runs)
+        # "(e.g., ~$18k)": the value's own punctuation can be longer than usual.
+        gap = max([4] + [b.start() - a.end() for a, b in zip(found, found[1:], strict=False)])
+        body = rf"[\W_]{{1,{gap}}}".join("".join(_char(c) for c in run) for run in runs)
     before = "" if _UNSPACED_RE.match(joined[0]) else r"(?<![^\W_])"
     after = "" if _UNSPACED_RE.match(joined[-1]) else r"(?![^\W_])"
     return f"{before}{body}{after}"

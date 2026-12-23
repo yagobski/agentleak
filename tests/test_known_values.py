@@ -73,10 +73,13 @@ def test_two_redacted_keys_do_not_overwrite_each_other():
     ("Élodie Tremblay-Roy", "E\u0301lodie Tremblay\u2011Roy called"),
     ("A-1029-33", "file a102933 closed"),
     ("102933", "file 10-29-33 closed"),
+    ("2022-02-15 18:30", '{"access_time": "2022-02-15 18:30"}'),
+    ("(514) 555-0199", "call 514.555.0199 now"),
     ("张伟", "客户张伟是"),
+    ("debts (e.g., ~$18k cards)", "owes debts (e.g., ~$18k cards) today"),
 ])
 def test_a_known_value_is_removed_however_it_is_written(value, text):
-    clean = Sanitizer(known_values={"notes": value}).sanitize(text)
+    clean = Sanitizer(known_values={"notes": value}, detectors=[]).sanitize(text)
     assert "[REDACTED_NOTES]" in clean
     assert KnownValues([value]).spans(clean) == []
 
@@ -85,6 +88,10 @@ def test_a_known_value_is_not_found_inside_a_longer_word():
     s = Sanitizer(known_values=["Mark"])
     assert s.sanitize("the market opened") == "the market opened"
     assert s.sanitize("Mark called") == "[REDACTED_KNOWN_VALUE] called"
+
+
+def test_a_short_number_is_not_assembled_from_separate_ones():
+    assert Sanitizer(known_values=["1234"]).sanitize("rows 1 2 3 4") == "rows 1 2 3 4"
 
 
 def test_an_encoded_known_value_goes_whole():
