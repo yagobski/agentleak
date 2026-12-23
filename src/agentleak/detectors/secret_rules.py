@@ -96,6 +96,9 @@ RULES: tuple[SecretRule, ...] = (
     SecretRule("vault_token", "HashiCorp Vault", "api_key",
                _r(r"hv[sb]\.[A-Za-z0-9_-]{90,}"), 0.93,
                hints=('hvs.', 'hvb.')),
+    SecretRule("doppler_token", "Doppler", "api_key",
+               _r(r"dp\.(?:ct|pt|sa|said|scim|audit|st(?:\.[a-z0-9_-]{2,35})?)\.[A-Za-z0-9]{40,44}"),
+               0.95, hints=('dp.',)),
     # --- Code hosting and package registries ------------------------------
     SecretRule("gitlab_token", "GitLab", "api_key",
                _r(r"gl(?:pat|dt|rt|ptt|ft|imt|oas|cbt|soat|ffct)-[A-Za-z0-9_-]{20,}"), 0.95,
