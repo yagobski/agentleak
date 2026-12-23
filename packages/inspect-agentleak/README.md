@@ -48,6 +48,6 @@ python -m pip install pytest
 python -m pytest packages/inspect-agentleak/tests
 ```
 
-The package pins [Inspect AI 0.3.298](https://pypi.org/project/inspect-ai/0.3.298/)
+The package is tested with [Inspect AI 0.3.298](https://pypi.org/project/inspect-ai/0.3.298/)
 (MIT, UK AI Security Institute). See the [scorer guide](../../docs/inspect.md)
 for channel coverage and interpretation. This package uses the MIT license.

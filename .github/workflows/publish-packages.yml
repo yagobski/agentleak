@@ -1,0 +1,88 @@
+# SPDX-FileCopyrightText: 2026 AgentLeak contributors
+# SPDX-License-Identifier: MIT
+#
+# Publishes the two companion packages that live in this repository. Each has
+# its own version and its own tag, so a release of one never ships the other:
+#
+#   inspect-agentleak-vX.Y.Z  -> packages/inspect-agentleak  -> PyPI
+#   sdk-typescript-vX.Y.Z     -> sdk/typescript (@agentleak/sdk) -> npm
+#
+# PyPI uses Trusted Publishing (OIDC): no token is stored. It needs a one-time
+# publisher entry on PyPI for project `inspect-agentleak`, repository
+# `yagobski/agentleak`, workflow `publish-packages.yml`, environment
+# `pypi-inspect`. npm needs the repository secret NPM_TOKEN (an automation
+# token allowed to publish in the `agentleak` scope).
+name: Publish companion packages
+
+on:
+  push:
+    tags:
+      - "inspect-agentleak-v*"
+      - "sdk-typescript-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-agentleak:
+    if: startsWith(github.ref, 'refs/tags/inspect-agentleak-v')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi-inspect
+      url: https://pypi.org/p/inspect-agentleak
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: The tag must match the package version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(python -c "import tomllib;print(tomllib.load(open('packages/inspect-agentleak/pyproject.toml','rb'))['project']['version'])")"
+          test "$TAG" = "inspect-agentleak-v$version"
+      - name: Test, then build
+        run: |
+          python -m pip install --upgrade pip build
+          python -m pip install -e . -e packages/inspect-agentleak pytest
+          python -m pytest packages/inspect-agentleak/tests -q
+          python -m build --outdir dist packages/inspect-agentleak
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1 (v1.14.3)
+        with:
+          packages-dir: dist/
+
+  sdk-typescript:
+    if: startsWith(github.ref, 'refs/tags/sdk-typescript-v')
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/@agentleak/sdk
+    permissions:
+      contents: read
+      id-token: write   # npm provenance
+    defaults:
+      run:
+        working-directory: sdk/typescript
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: The tag must match the package version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: test "$TAG" = "sdk-typescript-v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
