@@ -13,6 +13,8 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   the failure was cached.
 - The PII detector no longer reports a MAC address or an MD5 fingerprint as an
   IP address.
+- The PII detector no longer reports a dotted section number ("section 3.1.4.1",
+  "§ 3.1.4.1") as an IP address.
 
 ## [0.33.0] - 2026-12-23
 

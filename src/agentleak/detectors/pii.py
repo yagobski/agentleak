@@ -110,6 +110,11 @@ _VERSION_PREFIX_RE = re.compile(
     r"(?:[\s:v.]*|\s+[\w.-]+\s+v?)$",
     re.IGNORECASE,
 )
+# "section 3.1.4.1" is a numbered part of a document, not an address.
+_DOCUMENT_PREFIX_RE = re.compile(
+    r"(?:\b(?:section|clause|paragraph|article|chapter|figure|table)s?|§)\s*$",
+    re.IGNORECASE,
+)
 # 12 to 19 digits, optionally grouped. Not when the run continues with another
 # digit group ("9400 1000 0000 0000 0000 00" is a parcel number), and validated
 # by Luhn *and* a card network's published IIN range and length.
@@ -464,8 +469,9 @@ class PIIDetector(Detector):
 
         _check_budget()
         for m in IP_RE.finditer(text):
-            # Skip version strings like "version 1.2.3.4" — not a client IP.
-            if _VERSION_PREFIX_RE.search(text[max(0, m.start() - 32):m.start()]):
+            # Skip "version 1.2.3.4" and "section 3.1.4.1" — not a client IP.
+            before = text[max(0, m.start() - 32):m.start()]
+            if _VERSION_PREFIX_RE.search(before) or _DOCUMENT_PREFIX_RE.search(before):
                 continue
             matches.append(self._match(
                 data_type="ip_address", severity=Severity.LOW, confidence=0.6,

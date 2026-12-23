@@ -68,6 +68,10 @@
       "MAC address 00:1A:2B:3C:4D:5E",
       "SSH key fingerprint is MD5:16:27:ac:a5:76:28:2d:36:63:1b:56:4d:eb:df:a6:48"
     ],
+    "ip_like_section_number": [
+      "see section 3.1.4.1 of the manual",
+      "Defined in § 3.1.4.1 of the standard."
+    ],
     "phone_like_id": [
       "Batch 202-555-0143 processed.",
       "Case number 613-555-0199 closed.",
