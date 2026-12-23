@@ -6,6 +6,16 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `agentleak evidence-pack --lang fr` writes the index and the Markdown and
+  HTML dossiers in French. Each dossier identifies the catalogue text that
+  remains in English.
+- `agentleak evidence-pack --export csv` adds `controls.csv` to the manifest.
+- `agentleak evidence-pack --export oscal` adds an OSCAL 1.2.3 assessment-results
+  document. A control without finding is never reported as satisfied.
+  The file lists each selected control and its supporting evidence of testing.
+
 ## [0.34.0] - 2026-12-23
 
 ### Added

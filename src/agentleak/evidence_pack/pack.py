@@ -7,6 +7,8 @@ Layout of a pack directory::
     report.json                       the report, byte for byte
     attestation.intoto.dsse.json      the signed Statement (attestation.intoto.json when unsigned)
     evidence.cdx.json                 CycloneDX 1.7 declarations for the chosen frameworks
+    controls.csv                      optional control inventory
+    assessment-results.oscal.json     optional OSCAL assessment results
     frameworks/<id>.json|.md|.html    one dossier per framework
     index.md                          what the pack holds
     manifest.json                     SHA-256 and size of every file above
@@ -34,7 +36,8 @@ from ..attest.statement import (
     check_statement,
     statement_bytes,
 )
-from .dossier import LABEL, build_dossier, dossier_document
+from .dossier import LABEL, LABEL_FR, build_dossier, dossier_document
+from .exports import controls_csv, oscal_assessment_results
 from .facts import PackError, ensure_report
 from .render import to_html, to_markdown
 
@@ -73,12 +76,19 @@ def build_pack(
     threshold: int | None = None,
     config: str | None = None,
     check_reproduction: bool = True,
+    lang: str = "en",
+    exports: list[str] | None = None,
 ) -> dict[str, Any]:
     """Write the pack for ``report_path`` into ``out_dir`` and return its manifest.
 
     ``frameworks`` are framework ids of the report's scope; ``None`` means
     every framework the report assessed.
     """
+    if lang not in {"en", "fr"}:
+        raise PackError("--lang is fr or en")
+    formats = set(exports or [])
+    if formats - {"csv", "oscal"}:
+        raise PackError("--export accepts csv and oscal")
     raw = Path(report_path).read_bytes()
     try:
         report = ensure_report(json.loads(raw.decode("utf-8")))
@@ -130,10 +140,13 @@ def build_pack(
     bom = cyclonedx.build_bom(report, raw, report_name="report.json", frameworks=chosen)
     written["evidence.cdx.json"] = _pretty(bom)
 
+    fr = lang == "fr"
+    dossiers = []
     index_rows = []
     for framework_id in chosen:
         dossier = build_dossier(report, framework_id, report_sha, attestation)
-        document = dossier_document(dossier)
+        dossiers.append(dossier)
+        document = dossier_document(dossier, lang)
         written[f"frameworks/{framework_id}.json"] = _pretty(dossier)
         written[f"frameworks/{framework_id}.md"] = to_markdown(document).encode("utf-8")
         written[f"frameworks/{framework_id}.html"] = to_html(document).encode("utf-8")
@@ -142,20 +155,32 @@ def build_pack(
             dossier["framework"]["name"], f"frameworks/{framework_id}.md", summary["controls"],
             summary["at_risk"], summary["ok"], summary["not_assessed"],
         ])
+    if "csv" in formats:
+        written["controls.csv"] = controls_csv(dossiers, str(report.get("agentleak_version") or ""))
+    if "oscal" in formats:
+        written["assessment-results.oscal.json"] = _pretty(oscal_assessment_results(dossiers, report_sha))
+
+    signature_label = ("signée" if sign_key else "non signée") if fr else ("signed" if sign_key else "not signed")
     written["index.md"] = to_markdown({
-        "title": f"Evidence pack: run {report.get('run_id')}",
-        "label": LABEL,
-        "lang": "en",
-        "facts": [["Tool", f"agentleak {__version__}"], ["Report SHA-256", report_sha],
-                  ["Generated at", str(report.get("generated_at"))],
-                  ["Attestation", f"{name} ({'signed' if sign_key else 'not signed'})"]],
+        "title": (f"Preuves d'essai pour l'exécution {report.get('run_id')}" if fr else
+                  f"Evidence pack: run {report.get('run_id')}"),
+        "label": LABEL_FR if fr else LABEL,
+        "lang": lang,
+        "facts": [["Outil" if fr else "Tool", f"agentleak {__version__}"],
+                  ["Empreinte SHA-256 du rapport" if fr else "Report SHA-256", report_sha],
+                  ["Date de création" if fr else "Generated at", str(report.get("generated_at"))],
+                  ["Attestation", f"{name} ({signature_label})"]],
         "sections": [
             {"title": "Dossiers", "blocks": [{
                 "type": "table",
-                "columns": ["Framework", "Dossier", "Controls", "At risk", "Without finding", "Not assessed"],
+                "columns": (["Cadre", "Dossier", "Contrôles", "À risque", "Sans constat", "Non évalués"] if fr
+                            else ["Framework", "Dossier", "Controls", "At risk", "Without finding", "Not assessed"]),
                 "rows": index_rows,
             }]},
-            {"title": "Verify", "blocks": [{"type": "p", "text": (
+            {"title": "Vérification" if fr else "Verify", "blocks": [{"type": "p", "text": (
+                "Depuis ce répertoire, exécutez `agentleak evidence-pack verify .` pour vérifier chaque "
+                "fichier à partir de manifest.json. Ajoutez `--public-key KEY.pub` pour vérifier les signatures."
+                if fr else
                 "Run `agentleak evidence-pack verify <this directory>` to check every file against "
                 "manifest.json; add `--public-key KEY.pub` to also check the signatures."
             )}]},
@@ -179,6 +204,9 @@ def build_pack(
             for relative, data in sorted(written.items())
         ],
     }
+    # A missing language means English in the original pack format.
+    if fr or formats:
+        manifest["lang"] = lang
     manifest_bytes = canonical_json(manifest)
     (out / "manifest.json").write_bytes(manifest_bytes + b"\n")
     if sign_key:
