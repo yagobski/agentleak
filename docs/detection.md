@@ -21,7 +21,7 @@ network calls:
 | Group | Data types |
 | --- | --- |
 | `pii` | email, phone (North American, international with an E.164 calling code, French national format, or any number next to the word for "phone" in EN/FR/ES/DE/PT/IT), SSN (SSA issuance rules), Canadian SIN (Luhn, or the hyphenated print format), payment card (Luhn plus a network's IIN range and length), IPv4/IPv6, date of birth (keywords in six languages, numeric and month-name dates), UK NINO, Spanish DNI/NIE and NUSS, address (USPS, a US street with its city, state and ZIP, US military APO/FPO/DPO, French/Québec and Spanish shapes), person name, context-window rules for local phone numbers and dates of birth (below), and the check-digit-validated national identifiers below |
-| `secrets` | 42 provider token formats (below), OpenAI/Anthropic, Google, Stripe and AWS keys, GitHub tokens (classic with CRC32 check, and fine-grained `github_pat_`), Slack tokens, JWTs, bearer tokens, private-key blocks, URL and key=value connection strings with embedded passwords, assigned secrets (`DB_PASSWORD=…`, `mot_de_passe=…`, `contraseña: …`) |
+| `secrets` | 46 provider token formats (below), OpenAI/Anthropic, Google, Stripe and AWS keys, GitHub tokens (classic with CRC32 check, and fine-grained `github_pat_`), Slack tokens, JWTs, bearer tokens, private-key blocks, URL and key=value connection strings with embedded passwords, assigned secrets (`DB_PASSWORD=…`, `mot_de_passe=…`, `contraseña: …`) |
 | `healthcare` | NAM and medical record numbers (`MRN 12345678`, `MRN-12345678`), health conditions and medications (EN, FR, ES dictionaries), and the phrase after a clinical cue (below) |
 | `finance` | IBAN (ISO 13616: registered country, its exact length, mod-97 check), account numbers (after a keyword, or named by "account" a few words away, below), credit scores, income, loans, balances |
 | `hr` | salary (after a keyword, an amount that says gross or net, or an amount a pay word names a few words away, below), sick leave, performance reviews, disciplinary actions, complaints |
@@ -89,7 +89,7 @@ test. Placeholders that cannot be a value (`sk-xxxx…`, `****`, `<your-key>`,
 
 ### Provider token formats
 
-`agentleak/detectors/secret_rules.py` holds 42 rules for 41 providers, each a
+`agentleak/detectors/secret_rules.py` holds 46 rules for 45 providers, each a
 distinctive prefix with a fixed or bounded length and alphabet, written from
 the vendor's documentation and cross-checked against gitleaks (MIT) and
 detect-secrets (Apache-2.0); see [detection-sources.md](detection-sources.md).
@@ -100,8 +100,9 @@ packages: GitLab (all token types), GitLab runner registration, npm (CRC32),
 PyPI, Docker Hub, Atlassian, Linear, Postman. Messaging: Slack app, config and
 webhook tokens, Discord bot tokens and webhooks, Telegram bots, Twilio,
 SendGrid, Mailgun, Mailchimp. Payments: Stripe webhook secrets, Square,
-Shopify. AI: Hugging Face, Groq, xAI, Replicate, Perplexity. Observability:
-Grafana, New Relic, Sentry. Keys: age secret keys, PuTTY private keys.
+Shopify. AI: Hugging Face, Groq, xAI, Replicate, Perplexity. Agent tools and
+infrastructure: Pinecone, Tavily, Firecrawl, E2B. Observability: Grafana,
+New Relic, Sentry. Keys: age secret keys, PuTTY private keys.
 
 Formats without a prefix (an AWS secret access key, a Twilio auth token) are
 found through the key that holds them by the generic assignment rule. Coverage
