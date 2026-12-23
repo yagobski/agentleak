@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 import zlib
+from datetime import date
 
 _NON_ALNUM_RE = re.compile(r"[^0-9A-Za-z]")
 
@@ -349,6 +350,46 @@ def no_fodselsnummer(value: str) -> bool:
         if (11 - rest) % 11 != int(d[length]):
             return False
     return True
+
+
+_FI_CENTURY = {
+    "+": 1800,
+    "-": 1900,
+    "Y": 1900,
+    "X": 1900,
+    "W": 1900,
+    "V": 1900,
+    "U": 1900,
+    "A": 2000,
+    "B": 2000,
+    "C": 2000,
+    "D": 2000,
+    "E": 2000,
+    "F": 2000,
+}
+_FI_CONTROL = "0123456789ABCDEFHJKLMNPRSTUVWXY"
+
+
+def fi_hetu(value: str) -> bool:
+    """Finnish personal identity code / henkilötunnus (Digital and Population
+    Data Services Agency, DVV): DDMMYY, a century sign (+ for 1800s; - or
+    Y/X/W/V/U for 1900s; A/B/C/D/E/F for 2000s), a three-digit individual
+    number (002-899 issued; 900-999 reserved for test codes), and a mod-31
+    control character over the nine digits DDMMYYNNN."""
+    raw = value.strip().upper()
+    if len(raw) != 11 or not _is_digits(raw[:6]) or not _is_digits(raw[7:10]):
+        return False
+    century = _FI_CENTURY.get(raw[6])
+    if century is None:
+        return False
+    day, month, year = int(raw[:2]), int(raw[2:4]), century + int(raw[4:6])
+    try:
+        date(year, month, day)
+    except ValueError:
+        return False
+    if int(raw[7:10]) < 2:
+        return False
+    return _FI_CONTROL[int(raw[:6] + raw[7:10]) % 31] == raw[10]
 
 
 _SG_WEIGHTS = (2, 7, 6, 5, 4, 3, 2)

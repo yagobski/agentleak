@@ -29,6 +29,8 @@ VALID = [
     (cs.se_personnummer, "811228-9874"),
     (cs.no_fodselsnummer, "15068712375"),
     (cs.no_fodselsnummer, "550687 12369"),  # D-number: day + 40
+    (cs.fi_hetu, "131052-308T"),
+    (cs.fi_hetu, "311280Y999J"),  # 2023 intermediate century sign + test range 900-999
     (cs.de_steuer_id, "86095742719"),
     (cs.sg_nric_fin, "S1234567D"),
     (cs.ca_sin, "046 454 286"),
@@ -85,6 +87,17 @@ def test_za_id_checks_date_and_citizenship_as_well_as_luhn() -> None:
         assert not cs.za_id(value)
 
 
+def test_fi_hetu_century_signs_and_dates() -> None:
+    # 1800s (+), 1900s (-, Y-U), and 2000s (A-F) are accepted; leap day
+    # 2000-02-29 is valid while 1900-02-29 is not.
+    assert cs.fi_hetu("290200A002C")
+    assert not cs.fi_hetu("290200-002C")  # 1900 was not a leap year
+    assert cs.fi_hetu("131052+308T")  # 1800s
+    assert not cs.fi_hetu("131052Z308T")  # invalid century sign
+    assert not cs.fi_hetu("131052-001W")  # valid check char, individual number < 002
+    assert not cs.fi_hetu("310299-308T")  # impossible date Feb 31
+
+
 def test_github_token_checksum() -> None:
     body = "a" * 30
     good = "ghp_" + body + cs.base62(__import__("zlib").crc32(body.encode()), 6)
@@ -107,6 +120,9 @@ def test_github_token_checksum() -> None:
         ("personnummer 811228-9874", "se_personnummer"),
         ("fødselsnummer: 15068712375", "no_fodselsnummer"),
         ("National identity number 150687 12375", "no_fodselsnummer"),
+        ("henkilötunnus 131052-308T", "fi_hetu"),
+        ("HETU: 131052-308T", "fi_hetu"),
+        ("personal identity code 311280Y999J", "fi_hetu"),
         ("CPF 529.982.247-25", "br_cpf"),
         ("CPF 52998224725", "br_cpf_labelled"),
         ("CNPJ 11.222.333/0001-81", "br_cnpj"),
