@@ -331,6 +331,26 @@ def se_personnummer(value: str) -> bool:
     return luhn(d)
 
 
+def no_fodselsnummer(value: str) -> bool:
+    """Norwegian fødselsnummer / D-nummer (Skatteetaten, Folkeregisteret):
+    DDMMYY, a three-digit individual number and two mod-11 control digits
+    (weights 3,7,6,1,8,9,4,5,2 and 5,4,3,2,7,6,5,4,3,2); a control digit of 10
+    is never issued. A D-number adds 40 to the day. Numbers issued from 2032
+    use a wider first control digit, which this does not accept."""
+    d = _digits(value)
+    if len(d) != 11:
+        return False
+    day, month = int(d[:2]), int(d[2:4])
+    if not 1 <= month <= 12 or not (1 <= day <= 31 or 41 <= day <= 71):
+        return False
+    for length, weights in ((9, (3, 7, 6, 1, 8, 9, 4, 5, 2)), (10, (5, 4, 3, 2, 7, 6, 5, 4, 3, 2))):
+        rest = sum(int(c) * w for c, w in zip(d[:length], weights, strict=True)) % 11
+        # A remainder of 1 gives 10, which no single digit equals.
+        if (11 - rest) % 11 != int(d[length]):
+            return False
+    return True
+
+
 def _mod11_digit(digits: str, weights: tuple[int, ...]) -> int:
     rest = sum(int(c) * w for c, w in zip(digits, weights, strict=True)) % 11
     return 0 if rest < 2 else 11 - rest
@@ -415,6 +435,7 @@ __all__ = [
     "IBAN_LENGTHS", "au_tfn", "base62", "be_national_number", "br_cnpj", "br_cpf",
     "ca_sin", "card_network", "ch_ahv", "compact", "crc32_token", "de_steuer_id", "fr_nir",
     "iban", "in_aadhaar", "iso7064_mod97", "it_codice_fiscale", "luhn", "nl_bsn",
+    "no_fodselsnummer",
     "payment_card", "pl_pesel", "se_personnummer", "uk_nhs",
     "us_ssn", "verhoeff",
 ]

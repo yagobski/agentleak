@@ -26,6 +26,8 @@ VALID = [
     (cs.br_cnpj, "11.222.333/0001-81"),
     (cs.au_tfn, "123 456 782"),
     (cs.se_personnummer, "811228-9874"),
+    (cs.no_fodselsnummer, "15068712375"),
+    (cs.no_fodselsnummer, "550687 12369"),  # D-number: day + 40
     (cs.de_steuer_id, "86095742719"),
     (cs.ca_sin, "046 454 286"),
     (cs.fr_nir, "1 85 05 78 006 084 91"),
@@ -90,6 +92,8 @@ def test_github_token_checksum() -> None:
         ("rijksregisternummer 85.07.30-033.28", "be_national_number"),
         ("PESEL 44051401359", "pl_pesel"),
         ("personnummer 811228-9874", "se_personnummer"),
+        ("fødselsnummer: 15068712375", "no_fodselsnummer"),
+        ("National identity number 150687 12375", "no_fodselsnummer"),
         ("CPF 529.982.247-25", "br_cpf"),
         ("CPF 52998224725", "br_cpf_labelled"),
         ("CNPJ 11.222.333/0001-81", "br_cnpj"),
@@ -108,6 +112,7 @@ def test_each_rule_fires_on_its_format(text, rule) -> None:
         "Order 86095742719 shipped.",          # valid Steuer-ID digits, no label
         "Reference 111222333 attached.",       # valid BSN digits, no label
         "Row count 44051401359.",              # valid PESEL digits, no label
+        "Invoice 15068712375 is paid.",         # valid fødselsnummer digits, no label
         "Batch 2345 6789 0124 processed.",     # valid Aadhaar digits, no label
         "NHS number 943 476 5918",             # label, wrong check digit
         "CPF 529.982.247-26",                  # shape, wrong check digit
@@ -137,6 +142,14 @@ def test_ch_ahv_validator_and_rules() -> None:
     assert "ch_ahv" in {r.rule for r, _v, _s in scan("756.1234.5678.97")}
     assert "ch_ahv_labelled" in {r.rule for r, _v, _s in scan("AHV 756 1234 5678 97")}
     assert scan("AHV 756.1234.5678.98") == []
+
+
+def test_no_fodselsnummer_needs_a_date_and_eleven_digits() -> None:
+    assert not cs.no_fodselsnummer("15138712343")  # valid control digits, month 13
+    assert not cs.no_fodselsnummer("1506871237")
+    # The Swedish label is the same word; each format keeps its own rule.
+    assert {r.rule for r, _v, _s in scan("personnummer 15068712375")} == {"no_fodselsnummer"}
+    assert {r.rule for r, _v, _s in scan("personnummer 811228-9874")} == {"se_personnummer"}
 
 
 def test_national_id_claims_its_span_from_cards_and_phones() -> None:
