@@ -30,6 +30,7 @@ version's complete help output.
 | `certify --agent module:function` | Earn a signed test certificate for a release from AgentLeak Cloud: from GitHub Actions (the repository is the identity) or with `--domain`. See [certification.md](certification.md). |
 | `admin reset-password` / `admin list-users` | Operator recovery for a self-hosted platform. |
 | `bench init` / `repin` / `run` / `compare` / `export` / `capsule` / `verify` / `score-corpus` / `properties` / `ablate-scope` / `show` | Research workflow: experiment manifests, benchmark runs, paired statistics, paper-ready exports, reproducibility capsules. See [research.md](research.md). |
+| `index build` / `verify` / `show` | The public index: measure every subject of an index manifest with the bench runner, write `index.json`, `index.md` and a replay capsule, verify a capsule, show the issue that ships with the package. See [index.md](index.md). |
 
 ## Selftest
 
