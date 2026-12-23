@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: MIT
 import { useEffect } from "react"
 import { Link } from "react-router-dom"
-import { Monitor, Moon, Sun } from "lucide-react"
+export { ThemeToggle as ThemeSwitch } from "./ThemeToggle"
 import { AgentLeakLogo } from "@/features/AgentLeakLogo"
-import { useTheme, type Theme } from "@/lib/theme"
 
 export const PAPER_URL = "https://arxiv.org/abs/2602.11510"
 export const REPO_URL = "https://github.com/yagobski/agentleak"
@@ -77,33 +76,6 @@ export function usePageMeta(title: string, description: string, options: PageMet
       document.head.appendChild(schema)
     }
   }, [description, options.noIndex, options.type, structuredData, title])
-}
-
-/** Cursor-style three-state theme switch, persisted per browser. */
-export function ThemeSwitch() {
-  const { theme, choose } = useTheme()
-  const options: { value: Theme; icon: React.ReactNode; label: string }[] = [
-    { value: "system", icon: <Monitor />, label: "System theme" },
-    { value: "light", icon: <Sun />, label: "Light theme" },
-    { value: "dark", icon: <Moon />, label: "Dark theme" },
-  ]
-  return (
-    <div className="cursor-theme-switch" role="radiogroup" aria-label="Color theme">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={theme === option.value}
-          aria-label={option.label}
-          data-active={theme === option.value}
-          onClick={() => choose(option.value)}
-        >
-          {option.icon}
-        </button>
-      ))}
-    </div>
-  )
 }
 
 export function Brand({ siteHome = false }: { siteHome?: boolean }) {

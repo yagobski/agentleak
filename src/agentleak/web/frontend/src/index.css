@@ -6,25 +6,34 @@
 
 @layer base {
   :root {
-    --background: 60 10% 96%;
-    --foreground: 49 10% 14%;
-    --card: 60 11% 98%;
-    --card-foreground: 49 10% 14%;
-    --popover: 60 11% 98%;
-    --popover-foreground: 49 10% 14%;
-    --primary: 49 10% 14%;
-    --primary-foreground: 60 10% 96%;
-    --secondary: 60 8% 92%;
-    --secondary-foreground: 49 9% 20%;
-    --muted: 60 8% 92%;
-    --muted-foreground: 50 5% 38%;
-    --accent: 60 7% 89%;
-    --accent-foreground: 49 10% 16%;
-    --destructive: 0 72% 48%;
+    --background: 225 30% 97%;
+    --foreground: 228 31% 14%;
+    --card: 0 0% 100%;
+    --card-foreground: var(--foreground);
+    --popover: var(--card);
+    --popover-foreground: var(--foreground);
+    --primary: 245 69% 53%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 229 27% 94%;
+    --secondary-foreground: var(--foreground);
+    --muted: 225 28% 95%;
+    --muted-foreground: 222 15% 39%;
+    --accent: 229 33% 92%;
+    --accent-foreground: var(--foreground);
+    --destructive: 0 71% 46%;
     --destructive-foreground: 0 0% 100%;
-    --border: 60 6% 85%;
-    --input: 60 6% 81%;
-    --ring: 49 10% 18%;
+    --border: 223 23% 88%;
+    --input: 224 20% 79%;
+    --ring: var(--primary);
+    --radius: .8rem;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 225 18% 31%;
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: 242 100% 96%;
+    --sidebar-accent-foreground: var(--primary);
+    --sidebar-border: var(--border);
+    --sidebar-ring: var(--ring);
     /* Severity ramp, tuned for >= 4.5:1 text contrast on every light surface.
        L1 is blue, not green: green is reserved for 'no finding'. */
     --sev-l4: 0 72% 44%;
@@ -32,55 +41,30 @@
     --sev-l2: 38 92% 30%;
     --sev-l1: 212 45% 40%;
     --sev-ok: 160 60% 26%;
-    --radius: 0.35rem;
-    --sidebar-background: 60 8% 93%;
-    --sidebar-foreground: 49 8% 26%;
-    --sidebar-primary: 49 10% 14%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 60 7% 88%;
-    --sidebar-accent-foreground: 49 10% 16%;
-    --sidebar-border: 60 6% 84%;
-    --sidebar-ring: 49 10% 18%;
   }
 
-  /* Black theme — the marketing site's ink (#080909 ground, #f1f1ed type,
-     warm hairline borders), so landing → product feels like one surface.
-     Default theme; Cursor-style flat near-black panels. */
   .dark {
-    /* Native controls (date pickers, select menus, scrollbars) follow the theme. */
     color-scheme: dark;
-    --background: 180 6% 3.3%;
-    --foreground: 60 12% 94%;
-    --card: 180 4% 5%;
-    --card-foreground: 60 12% 94%;
-    --popover: 180 5% 4.2%;
-    --popover-foreground: 60 12% 94%;
-    --primary: 60 12% 94%;
-    --primary-foreground: 180 6% 4%;
-    --secondary: 120 2% 10%;
-    --secondary-foreground: 60 8% 92%;
-    --muted: 120 2% 9%;
-    --muted-foreground: 60 3% 60%;
-    --accent: 120 2% 12%;
-    --accent-foreground: 60 10% 94%;
-    --destructive: 0 72% 56%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 60 4% 15%;
-    --input: 60 4% 19%;
-    --ring: 60 6% 80%;
+    --background: 228 24% 7%;
+    --foreground: 226 40% 96%;
+    --card: 226 21% 11%;
+    --popover: 226 20% 14%;
+    --primary: 244 100% 80%;
+    --primary-foreground: 241 50% 12%;
+    --secondary: 227 18% 19%;
+    --muted: 226 18% 16%;
+    --muted-foreground: 224 16% 70%;
+    --accent: 226 16% 21%;
+    --border: 225 16% 20%;
+    --input: 225 15% 31%;
+    --sidebar-background: 228 22% 9%;
+    --sidebar-foreground: 222 18% 78%;
+    --sidebar-accent: 242 33% 22%;
     --sev-l4: 0 80% 65%;
     --sev-l3: 24 92% 61%;
     --sev-l2: 45 93% 58%;
     --sev-l1: 210 70% 70%;
     --sev-ok: 160 62% 50%;
-    --sidebar-background: 180 5% 4.2%;
-    --sidebar-foreground: 60 4% 76%;
-    --sidebar-primary: 60 12% 94%;
-    --sidebar-primary-foreground: 180 6% 4%;
-    --sidebar-accent: 120 2% 11%;
-    --sidebar-accent-foreground: 60 10% 94%;
-    --sidebar-border: 60 4% 13%;
-    --sidebar-ring: 60 6% 80%;
   }
 
   * {
@@ -91,14 +75,12 @@
     font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
   }
-  /* Product surfaces stay quiet and paper-like. */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: none;
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+  html {
+    scroll-padding-top: 5rem;
   }
   ::selection {
     background: hsl(var(--primary) / 0.28);
@@ -407,9 +389,9 @@
 .agentleak-logo-on-light { visibility: hidden; }
 .agentleak-logo-on-dark { visibility: visible; }
 :root[data-site-theme="light"] :is(.cursor-site, .docs-shell, .auth-shell) .agentleak-logo-on-light,
-:root:not(.dark) .platform-shell .agentleak-logo-on-light { visibility: visible; }
+:root:not(.dark) .platform-sidebar .agentleak-logo-on-light { visibility: visible; }
 :root[data-site-theme="light"] :is(.cursor-site, .docs-shell, .auth-shell) .agentleak-logo-on-dark,
-:root:not(.dark) .platform-shell .agentleak-logo-on-dark { visibility: hidden; }
+:root:not(.dark) .platform-sidebar .agentleak-logo-on-dark { visibility: hidden; }
 .agentleak-logo-site { width: 124px; }
 .agentleak-logo-docs { width: 116px; }
 .agentleak-logo-platform { width: 132px; }
@@ -423,45 +405,57 @@
 :root:not(.dark) .platform-shell .agentleak-mark-on-dark { visibility: hidden; }
 .agentleak-mark-loading { animation: agentleak-mark-pulse 1.35s ease-in-out infinite; }
 
-/* Authenticated platform — the same paper, border, and density system as the
-   public site. Semantic risk colors remain available only where they convey
-   status; structural UI stays monochrome. */
-.platform-shell { --sidebar-width: 232px !important; background: hsl(var(--background)); font-family: "Hanken Grotesk Variable", "Helvetica Neue", Helvetica, Arial, sans-serif; }
-.platform-sidebar { padding: 0 !important; border-right: 1px solid hsl(var(--sidebar-border)); }
-.platform-sidebar [data-sidebar="sidebar"] { border-radius: 0 !important; background: hsl(var(--sidebar-background)); }
-.platform-sidebar [data-sidebar="header"] { display: flex; height: 52px; align-items: center; justify-content: center; padding: 0 16px; border-bottom: 1px solid hsl(var(--border)); }
-.platform-sidebar [data-sidebar="header"] [data-sidebar="menu"] { width: 100%; }
-.platform-sidebar [data-sidebar="header"] [data-sidebar="menu-button"] { height: 34px; padding: 0 4px; }
-.platform-sidebar [data-sidebar="footer"] { padding: 10px 12px; border-top: 1px solid hsl(var(--sidebar-border)); }
-.platform-sidebar [data-sidebar="group-label"] { font-size: 11px; font-weight: 500; letter-spacing: .04em; color: hsl(var(--muted-foreground)); }
-.platform-sidebar [data-sidebar="menu-button"] { min-height: 34px; border-radius: 4px; font-size: 13px; }
-.platform-sidebar [data-sidebar="menu-button"][data-active="true"] { background: hsl(var(--sidebar-accent)); box-shadow: inset 2px 0 0 hsl(var(--foreground)); }
-.platform-brand { display: flex; height: 34px; align-items: center; overflow: hidden; }
-.platform-sidebar .agentleak-logo-platform { top: -3px; width: 132px; }
-/* Collapsed (icon) sidebar: crop the wordmark down to just its shield mark so the
-   header stays a fixed, uncluttered square instead of an oversized wordmark box. */
-[data-collapsible="icon"] .platform-sidebar .platform-brand { width: 24px; min-width: 0; }
-[data-collapsible="icon"] .platform-sidebar [data-sidebar="header"] { justify-content: center; padding: 0; }
-[data-collapsible="icon"] .platform-sidebar [data-sidebar="header"] [data-sidebar="menu-button"] { width: 24px !important; height: 24px !important; padding: 0 !important; justify-content: center; }
-[data-collapsible="icon"] .platform-sidebar .agentleak-logo-platform { top: 0; width: 24px; height: 24px; }
-[data-collapsible="icon"] .platform-sidebar .agentleak-logo-platform img { width: 126.6px; max-width: none; transform: translate(0, -6.1px); }
-.platform-inset { margin: 0 !important; border-radius: 0 !important; background: hsl(var(--background)); box-shadow: none !important; }
-.platform-header { min-height: 52px; background: hsl(var(--background) / .94); }
-.platform-content { width: 100%; max-width: 1360px; margin: 0 auto; }
-.platform-page { color: hsl(var(--foreground)); }
-.platform-page-header { padding-bottom: 18px; border-bottom: 1px solid hsl(var(--border)); }
-.platform-stat-card { min-height: 142px; background: hsl(var(--card)); transition: background .2s ease, transform .25s cubic-bezier(.16,1,.3,1); }
-.platform-stat-card:hover { background: hsl(var(--muted) / .65); transform: translateY(-2px); }
-.platform-stat-card [class*="text-3xl"] { font-size: 38px; font-weight: 420; letter-spacing: -.055em; }
-.platform-content button, .platform-content [role="button"] { border-radius: 7px; }
-.platform-content pre { border-radius: 7px; }
-.platform-content .animate-fade-up { animation-duration: .55s; }
+/* The mobile sheet is portalled outside the shell. Share sidebar styles there. */
+.platform-shell { --sidebar-width: 15rem !important; }
+.platform-sidebar { border-right: 1px solid hsl(var(--border)); }
+.platform-sidebar [data-sidebar="header"] { height: 64px; flex-shrink: 0; justify-content: center; padding: 0 24px; border-bottom: 1px solid hsl(var(--border)); }
+.platform-brand { display: flex; width: fit-content; align-items: center; overflow: hidden; }
+.platform-sidebar [data-sidebar="footer"] { padding: 10px 12px; border-top: 1px solid hsl(var(--border)); }
+.platform-sidebar [data-sidebar="group"] { padding: 4px 12px; }
+.platform-sidebar [data-sidebar="group-label"] { padding-left: 12px; font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .09em; color: hsl(var(--muted-foreground)); }
+.platform-sidebar [data-sidebar="menu-button"] { min-height: 40px; border-radius: 9px; gap: 12px; font-size: 14px; font-weight: 500; padding-inline: 12px; }
+.platform-sidebar [data-sidebar="menu-button"] > svg { width: 18px; height: 18px; stroke-width: 1.75; }
+.platform-sidebar [data-sidebar="menu-button"][data-active="true"] { font-weight: 650; }
+[data-collapsible="icon"] .platform-sidebar [data-sidebar="header"] { align-items: center; padding: 0; }
+[data-collapsible="icon"] .platform-brand { width: 26px; }
+[data-collapsible="icon"] .platform-sidebar [data-sidebar="group-label"] { display: none; }
+[data-collapsible="icon"] .platform-sidebar [data-sidebar="menu-button"] { justify-content: center; }
+[data-collapsible="icon"] .platform-sidebar [data-sidebar="menu-button"] > span { position: absolute; clip-path: inset(50%); }
+.platform-sidebar[data-mobile] [data-sidebar="menu-button"] { min-height: 44px; }
+.platform-sidebar[data-mobile] > button { right: 10px; top: 10px; width: 44px; height: 44px; display: grid; place-items: center; }
+.platform-header { background: hsl(var(--sidebar-background) / .94); backdrop-filter: blur(16px); }
+.platform-content { width: 100%; max-width: 1400px; margin: 0 auto; }
+.platform-content section.bg-card, .platform-content div.rounded-lg.border.bg-card { box-shadow: 0 2px 4px rgb(12 20 46 / .035); }
+.platform-content table thead { background: hsl(var(--muted) / .65); }
+.platform-content table th { font-size: 12px; font-weight: 600; }
+@media (max-width: 639px) {
+  .platform-content :is(th, td) { padding-inline: 8px; }
+  .platform-content .channel-table :is(th, td) { padding-inline: 5px; font-size: 12px; }
+  .channel-table td > span { flex-wrap: wrap; gap: 3px; }
+}
+@media (max-width: 380px) {
+  .platform-content :is(th, td) { padding-inline: 6px; }
+  .platform-content .channel-table :is(th, td) { padding-inline: 3px; }
+}
+.platform-content h2.text-sm { font-size: 16px; font-weight: 600; }
+.platform-content p, .platform-content dd { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
+}
 
 /* Authentication — full-bleed, split down the middle. The complete logo sits in
    the top bar; the ASCII mark holds the left pane at whatever size the viewport
    allows, and the form takes a fixed measure on the right. Both panes stretch to
    the bottom of the window, so the page has no card edge to end at. */
-.auth-shell { --gutter: clamp(20px, 3vw, 44px); display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 100vh; overflow-x: hidden; background: var(--s-0e0e0c); color: var(--s-ebeae5); font-family: "Hanken Grotesk Variable", "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.auth-shell {
+  --s-0e0e0c: hsl(var(--background));
+  --s-0c0c0b: hsl(var(--card));
+  --s-121210: hsl(var(--background));
+  --s-ebeae5: hsl(var(--foreground));
+  --s-8e8e87: hsl(var(--muted-foreground));
+  --s-b2b1ab: hsl(var(--muted-foreground));
+  --s-252520: hsl(var(--border));
+  --gutter: clamp(20px, 3vw, 44px); display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 100vh; overflow-x: hidden; background: var(--s-0e0e0c); color: var(--s-ebeae5); font-family: "Hanken Grotesk Variable", "Helvetica Neue", Helvetica, Arial, sans-serif; }
 
 /* Top bar: the full logo, then the ways out of a signed-out page. */
 .auth-nav { display: flex; height: 72px; align-items: center; justify-content: space-between; gap: 16px; padding: 0 var(--gutter); }
@@ -470,10 +464,10 @@
 /* Scope the plain and the solid link apart: `.auth-nav-links a` would otherwise
    outrank a bare `.auth-nav-cta` and leave the call to action grey on grey. */
 .auth-nav-links a:not(.auth-nav-cta):hover { border-color: var(--s-252520); background: var(--s-121210); color: var(--s-ebeae5); }
-.auth-nav-links a.auth-nav-cta { border-color: var(--s-e4e4e0); background: var(--s-e4e4e0); color: var(--s-0e0e0c); }
-.auth-nav-links a.auth-nav-cta:hover { border-color: var(--s-f1f1ed); background: var(--s-f1f1ed); }
+.auth-nav-links a.auth-nav-cta { border-color: hsl(var(--input)); border-radius: 9px; background: hsl(var(--card)); color: hsl(var(--foreground)); }
+.auth-nav-links a.auth-nav-cta:hover { background: hsl(var(--accent)); }
 
-.auth-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 33vw); align-items: stretch; border-top: 1px solid var(--s-252520); }
+.auth-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(440px, 42vw); align-items: stretch; border-top: 1px solid var(--s-252520); }
 
 /* Left: the mark, drawn in ASCII and scanned in one row at a time. */
 .auth-mark { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; overflow: hidden; border-right: 1px solid var(--s-252520); background: var(--s-121210); padding: 40px var(--gutter); }
@@ -483,17 +477,17 @@
 .auth-ascii { margin: 0; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: clamp(5px, min(calc((67vw - 120px) / 36), calc((100vh - 250px) / 34)), 21px); line-height: 1; letter-spacing: 0; white-space: pre; color: var(--s-ebeae5); }
 .auth-ascii span { display: block; animation: auth-scan .52s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--row) * 24ms); }
 @keyframes auth-scan {
-  0% { opacity: 0; color: #ff6a3d; }
-  55% { opacity: .94; color: #ff6a3d; }
-  100% { opacity: .8; color: var(--s-ebeae5); }
+  0% { opacity: 0; color: hsl(var(--primary)); }
+  55% { opacity: .94; color: hsl(var(--primary)); }
+  100% { opacity: .9; color: hsl(var(--primary)); }
 }
 .auth-mark-caption { display: flex; flex-wrap: wrap; justify-content: center; margin: 0; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; letter-spacing: .02em; color: var(--s-8e8e87); }
 .auth-mark-caption span + span::before { content: "\00b7"; margin: 0 7px; opacity: .6; }
 
 /* Right: the form, on one fixed measure whatever the pane does. */
 .auth-form-panel { display: flex; flex-direction: column; justify-content: center; background: var(--s-0c0c0b); padding: 48px var(--gutter); }
-.auth-form-inner { width: 100%; max-width: 340px; margin: 0 auto; }
-.auth-col-label { margin: 0 0 24px; text-align: center; font-size: 13.5px; font-weight: 500; color: var(--s-8e8e87); }
+.auth-form-inner { width: 100%; max-width: 360px; margin: 0 auto; }
+.auth-col-label { margin: 0 0 24px; font-size: 28px; font-weight: 650; letter-spacing: -.035em; }
 .auth-form { display: grid; gap: 14px; }
 .auth-field { display: grid; gap: 6px; }
 .auth-field label { font-size: 12px; font-weight: 500; color: var(--s-8e8e87); }
@@ -505,8 +499,8 @@
 .auth-reveal { position: absolute; top: 50%; right: 7px; display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; transform: translateY(-50%); border-radius: 6px; color: var(--s-8e8e87); }
 .auth-reveal svg { width: 16px; height: 16px; }
 .auth-reveal:hover { background: var(--s-1a1a18); color: var(--s-ebeae5); }
-.auth-submit { height: 44px; width: 100%; margin-top: 6px; border-radius: 8px; box-shadow: none; background: var(--s-f1f1ed); color: var(--s-0e0e0c); font-size: 14px; font-weight: 560; }
-.auth-submit:hover:not(:disabled) { background: var(--s-ebeae5); color: var(--s-0e0e0c); }
+.auth-submit { height: 44px; width: 100%; margin-top: 6px; border-radius: 8px; box-shadow: none; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); font-size: 14px; font-weight: 560; }
+.auth-submit:hover:not(:disabled) { background: hsl(var(--primary) / .9); color: hsl(var(--primary-foreground)); }
 .auth-submit:disabled { opacity: .6; }
 .auth-alt { display: grid; gap: 8px; margin-top: 14px; }
 .auth-alt-link { display: flex; align-items: center; justify-content: center; height: 44px; border-radius: 8px; border: 1px solid var(--s-8e8e87); color: inherit; font-size: 14px; font-weight: 560; text-decoration: none; }
@@ -530,19 +524,15 @@
   .auth-ascii { font-size: clamp(5px, calc((100vw - 90px) / 36), 15px); }
 }
 @media (max-width: 620px) {
-  .auth-nav { height: 62px; }
+  .auth-nav { height: 62px; gap: 4px; }
+  .auth-nav-links a.auth-nav-cta { padding-inline: 8px; font-size: 13px; }
+  .agentleak-logo-site { width: 104px; }
   .auth-nav-links a:not(.auth-nav-cta) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .auth-ascii span { animation: none; opacity: .8; }
 }
 
-/* --- theme switch (Cursor-style segmented control, footer) --- */
-.cursor-theme-switch { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--s-252520); border-radius: 999px; background: var(--s-0c0c0b); }
-.cursor-theme-switch button { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 26px; border-radius: 999px; color: var(--s-8e8e87); transition: background .18s ease, color .18s ease; }
-.cursor-theme-switch button svg { width: 15px; height: 15px; }
-.cursor-theme-switch button:hover { color: var(--s-f1f1ed); }
-.cursor-theme-switch button[data-active="true"] { background: var(--s-1d1d19); color: var(--s-f1f1ed); }
 @keyframes agentleak-mark-pulse { 0%, 100% { opacity: .45; transform: scale(.94); } 50% { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .agentleak-mark-loading { animation: none; } }
 
@@ -550,3 +540,11 @@
    scrolling table it would escape the scroll box (its containing block is the
    nearest positioned ancestor) and widen the whole page on phones. */
 .overflow-x-auto, .overflow-auto { position: relative; }
+
+@media (max-width: 1023px) {
+  .pack-table, .pack-table tbody { display: block; }
+  .pack-table thead { position: absolute; clip-path: inset(50%); }
+  .pack-table tr { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 12px; }
+  .platform-content .pack-table td { padding: 6px; text-align: left; overflow-wrap: anywhere; }
+  .pack-table td:nth-child(-n+2) { grid-column: 1 / -1; }
+}

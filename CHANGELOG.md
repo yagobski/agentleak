@@ -30,6 +30,14 @@ written by an earlier version can record as redacted a value that left.
   semantic. See docs/defenses.md.
 - `Sanitizer.sanitize_structure`: redact any nested structure.
 
+## [0.34.1] - 2026-12-23
+
+### Changed
+
+- The web app has a refreshed design: a white and indigo light theme, a matching
+  dark theme, larger controls, settings in tabs and menus that adapt to phones.
+- The theme menu offers System, Light and Dark everywhere, sign-in page included.
+
 ## [0.34.0] - 2026-12-23
 
 ### Added

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { GitCompareArrows, Search, X } from "lucide-react"
+import { GitCompareArrows, ListFilter, Search, X } from "lucide-react"
 import { toast } from "sonner"
 import { api, type Project, type Report, type RunPage, type RunQuery } from "@/lib/api"
 import { download } from "@/lib/format"
@@ -68,6 +68,8 @@ export function RunsBrowser({ empty }: { empty?: ReactNode }) {
   const stamps = useRef(new Map<string, number>())
   const [qDraft, setQDraft] = useState(params.get("q") ?? "")
 
+  const [showFilters, setShowFilters] = useState(false)
+  const filterCount = FILTER_KEYS.filter(k => k !== "q" && params.get(k)).length
   const query = useMemo(() => queryFromParams(params), [params])
   const key = JSON.stringify(query)
 
@@ -157,7 +159,9 @@ export function RunsBrowser({ empty }: { empty?: ReactNode }) {
       sortable: false,
       cell: (r) => (
         <Link to={`/runs/${r.id}`} className="font-mono text-[12px] underline decoration-border underline-offset-2 hover:decoration-foreground" onClick={(e) => e.stopPropagation()}>
-          {r.id}
+          <span className="break-all">{r.id}</span>
+          <span className="mt-1 block break-all font-sans text-muted-foreground xl:hidden">{r.project_name}</span>
+          <span className="block break-all font-sans text-muted-foreground sm:hidden">{r.agent_name} {r.label}</span>
         </Link>
       ),
     },
@@ -165,12 +169,13 @@ export function RunsBrowser({ empty }: { empty?: ReactNode }) {
       id: "project",
       header: "Project",
       value: (r) => r.project_name ?? r.project_id,
-      hideBelow: "md",
+      hideBelow: "xl",
       cell: (r) => <span className="block max-w-[14rem] truncate" title={r.project_name}>{r.project_name ?? r.project_id}</span>,
     },
     {
       id: "agent",
       header: "Agent",
+      hideBelow: "sm",
       value: (r) => r.agent_name,
       cell: (r) => (
         <span className="block max-w-[16rem] truncate font-mono text-[12px]" title={r.agent_name}>
@@ -188,14 +193,14 @@ export function RunsBrowser({ empty }: { empty?: ReactNode }) {
       header: "Gate",
       value: (r) => (r.blocked ? "blocked" : "passed"),
       sortable: false,
-      hideBelow: "md",
+      hideBelow: "xl",
       cell: (r) => (r.blocked ? <span className="text-[12px] font-medium text-sev-l4">blocked</span> : <span className="text-[12px] text-muted-foreground">passed</span>),
     },
-    { id: "source", header: "Source", value: (r) => r.source, sortable: false, hideBelow: "lg", cell: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.source}</span> },
-    { id: "created", header: "Stored", value: (r) => r.created_at, hideBelow: "md", cell: (r) => <span className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">{formatStamp(r.created_at)}</span> },
+    { id: "source", header: "Source", value: (r) => r.source, sortable: false, hideBelow: "xl", cell: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.source}</span> },
+    { id: "created", header: "Stored", value: (r) => r.created_at, hideBelow: "xl", cell: (r) => <span className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">{formatStamp(r.created_at)}</span> },
   ]
 
-  const select = "h-8 rounded-md border border-input bg-background px-2 text-[13px]"
+  const select = "h-10 rounded-md border border-input bg-background px-2 text-[13px]"
   const exportLabel = total > EXPORT_MAX ? `first ${EXPORT_MAX} of ${total} matching rows` : `all ${total} matching row${total === 1 ? "" : "s"}`
 
   return (
@@ -237,7 +242,7 @@ export function RunsBrowser({ empty }: { empty?: ReactNode }) {
           selection={{ selected, onChange: setSelected, max: 2, label: (r) => r.id }}
           toolbar={
             <>
-              <div className="relative min-w-[160px] flex-1 sm:max-w-[14rem]">
+              <div className="relative min-w-[160px] flex-1 max-sm:basis-full sm:max-w-[14rem]">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={qDraft}
@@ -246,44 +251,13 @@ export function RunsBrowser({ empty }: { empty?: ReactNode }) {
                   placeholder="Run, agent, label, project"
                   aria-label="Search runs"
                   data-shortcut="search"
-                  className="h-8 pl-8 text-[13px]"
+                  className="h-9 pl-8 text-[13px]"
                 />
               </div>
-              <div className="grid w-full grid-cols-2 gap-2 sm:contents">
-              <label className="sr-only" htmlFor="runs-project">Project</label>
-              <select id="runs-project" value={params.get("project") ?? ""} onChange={(e) => update({ project: e.target.value, page: null })} className={`${select} w-full min-w-0 sm:w-auto sm:max-w-[12rem]`}>
-                <option value="">All projects</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
-              <label className="sr-only" htmlFor="runs-verdict">Verdict</label>
-              <select id="runs-verdict" value={params.get("verdict") ?? ""} onChange={(e) => update({ verdict: e.target.value, page: null })} className={`${select} w-full min-w-0 sm:w-auto`}>
-                <option value="">All verdicts</option>
-                {VERDICTS.map((v) => (
-                  <option key={v} value={v}>{v}</option>
-                ))}
-              </select>
-              <label className="sr-only" htmlFor="runs-gate">Gate</label>
-              <select id="runs-gate" value={params.get("gate") ?? ""} onChange={(e) => update({ gate: e.target.value, page: null })} className={`${select} w-full min-w-0 sm:w-auto`}>
-                <option value="">Gate: any</option>
-                <option value="blocked">Blocked</option>
-                <option value="passed">Passed</option>
-              </select>
-              <label className="sr-only" htmlFor="runs-source">Source</label>
-              <select id="runs-source" value={params.get("source") ?? ""} onChange={(e) => update({ source: e.target.value, page: null })} className={`${select} w-full min-w-0 sm:w-auto`}>
-                <option value="">All sources</option>
-                {(page?.sources ?? []).map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-              <span className="col-span-2 inline-flex items-center gap-1 text-[12px] text-muted-foreground">
-                <label htmlFor="runs-from">From</label>
-                <input id="runs-from" type="date" value={params.get("from") ?? ""} max={params.get("to") ?? undefined} onChange={(e) => update({ from: e.target.value, page: null })} className={`${select} min-w-0 flex-1 sm:w-[8.5rem] sm:flex-none`} />
-                <label htmlFor="runs-to">to</label>
-                <input id="runs-to" type="date" value={params.get("to") ?? ""} min={params.get("from") ?? undefined} onChange={(e) => update({ to: e.target.value, page: null })} className={`${select} min-w-0 flex-1 sm:w-[8.5rem] sm:flex-none`} />
-              </span>
-              </div>
+              <Button variant="outline" size="sm" aria-controls="run-filters" aria-expanded={showFilters}
+                onClick={() => setShowFilters(!showFilters)}>
+                <ListFilter /> Filters{filterCount ? " (" + filterCount + ")" : ""}
+              </Button>
               {filtered && (
                 <Button
                   size="sm"
@@ -310,6 +284,43 @@ export function RunsBrowser({ empty }: { empty?: ReactNode }) {
               >
                 <GitCompareArrows /> Compare {selected.length}/2
               </Button>
+              <div hidden={!showFilters} className="min-w-0 basis-full pt-1">
+                <div id="run-filters" className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                  <label className="sr-only" htmlFor="runs-project">Project</label>
+                  <select id="runs-project" value={params.get("project") ?? ""} onChange={(e) => update({ project: e.target.value, page: null })} className={`${select} w-full min-w-0 sm:w-auto sm:max-w-[15rem]`}>
+                    <option value="">All projects</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                  <label className="sr-only" htmlFor="runs-verdict">Verdict</label>
+                  <select id="runs-verdict" value={params.get("verdict") ?? ""} onChange={(e) => update({ verdict: e.target.value, page: null })} className={`${select} w-full min-w-0 sm:w-auto sm:max-w-[16rem]`}>
+                    <option value="">All verdicts</option>
+                    {VERDICTS.map((v) => (
+                      <option key={v} value={v}>{v}</option>
+                    ))}
+                  </select>
+                  <label className="sr-only" htmlFor="runs-gate">Gate</label>
+                  <select id="runs-gate" value={params.get("gate") ?? ""} onChange={(e) => update({ gate: e.target.value, page: null })} className={`${select} w-full min-w-0 sm:w-auto sm:max-w-[16rem]`}>
+                    <option value="">Gate: any</option>
+                    <option value="blocked">Blocked</option>
+                    <option value="passed">Passed</option>
+                  </select>
+                  <label className="sr-only" htmlFor="runs-source">Source</label>
+                  <select id="runs-source" value={params.get("source") ?? ""} onChange={(e) => update({ source: e.target.value, page: null })} className={`${select} w-full min-w-0 sm:w-auto sm:max-w-[16rem]`}>
+                    <option value="">All sources</option>
+                    {(page?.sources ?? []).map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                  <span className="col-span-2 inline-flex items-center gap-1 text-[12px] text-muted-foreground">
+                    <label htmlFor="runs-from">From</label>
+                    <input id="runs-from" type="date" value={params.get("from") ?? ""} max={params.get("to") ?? undefined} onChange={(e) => update({ from: e.target.value, page: null })} className={`${select} min-w-0 flex-1 sm:w-[8.5rem] sm:flex-none`} />
+                    <label htmlFor="runs-to">to</label>
+                    <input id="runs-to" type="date" value={params.get("to") ?? ""} min={params.get("from") ?? undefined} onChange={(e) => update({ to: e.target.value, page: null })} className={`${select} min-w-0 flex-1 sm:w-[8.5rem] sm:flex-none`} />
+                  </span>
+                </div>
+              </div>
             </>
           }
         />

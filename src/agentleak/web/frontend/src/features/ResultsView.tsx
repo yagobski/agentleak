@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 AgentLeak contributors
 // SPDX-License-Identifier: MIT
 import { BriefPanel } from "@/features/Brief"
-import { useState, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Check, Copy, Download, TriangleAlert } from "lucide-react"
 import { toast } from "sonner"
@@ -77,11 +77,15 @@ export function ResultsView({
   triage?: TriageBinding
 }) {
   const [params, setParams] = useSearchParams()
-  const tab: Tab = (TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "findings"
+  const evidence = useRef<HTMLDivElement>(null)
+  const tab: Tab = (params.get("tab") !== "compliance" || report.compliance) && (TABS as readonly string[]).includes(params.get("tab") ?? "") ? (params.get("tab") as Tab) : "findings"
   const finding = params.get("finding")
   const event = params.get("event")
 
   function update(next: Record<string, string | null>, push = false) {
+    if (next.tab && !next.finding && !next.event) {
+      requestAnimationFrame(() => evidence.current?.scrollIntoView({ block: "start" }))
+    }
     setParams(
       (prev) => {
         const p = new URLSearchParams(prev)
@@ -193,9 +197,9 @@ export function ResultsView({
         </div>
       </div>
 
-      <Tabs value={tab} onValueChange={(v) => update({ tab: v }, true)}>
-        <div className="overflow-x-auto">
-          <TabsList className="h-auto justify-start">
+      <Tabs activationMode="manual" value={tab} onValueChange={(v) => update({ tab: v }, true)}>
+        <div ref={evidence}>
+          <TabsList aria-label="Report details">
             <TabsTrigger value="findings">
               Findings <Count n={report.findings.length} />
             </TabsTrigger>
