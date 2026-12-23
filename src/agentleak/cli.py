@@ -104,7 +104,7 @@ def init(
         help="Also write a CI privacy gate: the workflow, a starter policy and a README badge.",
     ),
     ci_provider: str = typer.Option(
-        "github", "--ci-provider", help="CI system for --ci: github, gitlab or jenkins.",
+        "github", "--ci-provider", help="CI system for --ci: github, gitlab, jenkins or circleci.",
     ),
 ) -> None:
     """Scaffold an AgentLeak project (config + folders + a sample trace)."""
