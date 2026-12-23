@@ -25,6 +25,7 @@ from .core.runner import AgentLeakRunner
 from .core.trace import Trace
 from .reporters import normalize_formats, render, write_reports
 from .research.cli import bench_app
+from .research.index.cli import index_app
 from .scenarios import list_scenarios, load_example_trace
 
 app = typer.Typer(
@@ -83,6 +84,12 @@ _register_selftest(app)
 from .interop.cli import register as _register_import  # noqa: E402
 
 _register_import(app)
+from .attest.cli import register as _register_attest  # noqa: E402
+
+_register_attest(app)
+from .evidence_pack.cli import register as _register_evidence_pack  # noqa: E402
+
+_register_evidence_pack(app)
 
 
 # ----------------------------------------------------------------------
@@ -92,9 +99,21 @@ _register_import(app)
 def init(
     path: str = typer.Argument(".", help="Directory to initialize."),
     force: bool = typer.Option(False, "--force", help="Overwrite an existing config."),
+    ci: bool = typer.Option(
+        False, "--ci",
+        help="Also write a CI privacy gate: the workflow, a starter policy and a README badge.",
+    ),
+    ci_provider: str = typer.Option(
+        "github", "--ci-provider", help="CI system for --ci: github or gitlab.",
+    ),
 ) -> None:
     """Scaffold an AgentLeak project (config + folders + a sample trace)."""
     root = os.path.abspath(path)
+    if ci:
+        # The CI scaffold owns the whole flow (ci_scaffold.py).
+        from .ci_scaffold import run_init_ci
+
+        raise typer.Exit(code=run_init_ci(root, provider=ci_provider, force=force))
     os.makedirs(root, exist_ok=True)
     for sub in ("scenarios", "reports", "traces"):
         os.makedirs(os.path.join(root, sub), exist_ok=True)
@@ -512,6 +531,7 @@ def redact(
 admin_app = typer.Typer(help="Operator commands for a self-hosted platform.", no_args_is_help=True)
 app.add_typer(admin_app, name="admin")
 app.add_typer(bench_app, name="bench")
+app.add_typer(index_app, name="index")
 app.add_typer(pack_app, name="pack")
 
 
@@ -1149,7 +1169,7 @@ def _print_result(result: AnalysisResult, written: dict[str, str]) -> None:
     verdict_color = _VERDICT_COLORS.get(result.verdict, typer.colors.WHITE)
 
     echo("")
-    secho("AgentLeak Privacy Report (AgentRisk scoring)", bold=True)
+    secho(f"AgentLeak Privacy Report (AgentRisk scoring, score version {data['score_version']})", bold=True)
     echo(f"Agent: {result.agent_name} · run: {result.run_id} · events: {result.event_count}")
     echo("")
     # Words first: did anything leak, what, where, what to change.

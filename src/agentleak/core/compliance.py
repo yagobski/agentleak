@@ -829,7 +829,7 @@ FRAMEWORKS: list[Framework] = [
         [
             Control("euaiact.art10", "Art. 10 — Data governance",
                     "Sensitive/financial data flows without governance.",
-                    _leaks(min_level=3, show="level"), citation="Regulation (EU) 2024/1689, Art. 10(2) and (5)",
+                    _leaks(min_level=3, show="level"), citation="Regulation (EU) 2024/1689, Art. 10(2)",
                     obligation="Data used by a high-risk system follows governance practices, with safeguards for special categories of personal data.",
                     fix="special", severity="medium"),
             Control("euaiact.art12", "Art. 12 — Record-keeping",

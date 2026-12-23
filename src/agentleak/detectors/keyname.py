@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import re
 
+from ..core.budget import check as _check_budget
 from ..core.detector import Detector, RawMatch, Severity
 
 # Sensitive field name (as a regex stem) -> (data_type, severity, advice).
@@ -266,12 +267,14 @@ class SensitiveKeyDetector(Detector):
                         matched_value=value, recommendation=advice)
             for data_type, severity, value, advice in _prose_matches(text)
         ]
+        _check_budget()
         present = {m.lastgroup for m in _PREFILTER.finditer(text)}
         if not present:
             return matches
         for index, (pattern, data_type, severity, advice) in enumerate(_COMPILED):
             if f"k{index}" not in present:
                 continue
+            _check_budget()
             for m in pattern.finditer(text):
                 value = m.group(1).strip().strip("\"'")
                 value = _VALUE_TAIL_RE.sub("", value)

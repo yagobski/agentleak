@@ -113,15 +113,40 @@ def next_month_start(now: float | None = None) -> float:
     return nxt.timestamp()
 
 
-def client_ip(headers: dict[str, str], fallback: str) -> str:
-    """Best-effort client IP behind a trusted reverse proxy.
+TRUSTED_PROXY_HOPS_ENV = "AGENTLEAK_TRUSTED_PROXY_HOPS"
 
-    Reads the left-most hop of ``X-Forwarded-For`` (set by Caddy/nginx in the
-    hosted deployment); falls back to the direct socket peer otherwise.
+
+def trusted_proxy_hops(*, public_mode: bool | None = None) -> int:
+    """How many reverse proxies in front of this process are trusted to have
+    written an ``X-Forwarded-For`` entry (``AGENTLEAK_TRUSTED_PROXY_HOPS``).
+
+    Default: 1 in public mode (the hosted deployment sits behind one reverse
+    proxy), 0 otherwise (the server is reached directly and the header is not
+    read). Behind a CDN and a reverse proxy, set it to 2.
     """
+    if public_mode is None:
+        public_mode = _env_flag("AGENTLEAK_PUBLIC_MODE", False)
+    return max(0, _env_int(TRUSTED_PROXY_HOPS_ENV, 1 if public_mode else 0))
+
+
+def client_ip(
+    headers: dict[str, str], fallback: str, *, trusted_hops: int | None = None
+) -> str:
+    """The client address a per-address limit may rely on.
+
+    Each proxy appends the address it received the request from to
+    ``X-Forwarded-For``. With ``n`` trusted proxies, the entry ``n`` places
+    from the right was written by a proxy we operate; every entry to its left
+    was supplied by the client and can be forged, so it is never used. With no
+    trusted proxy, or a header shorter than ``n`` entries (the request did not
+    come through the whole chain), the address is the socket peer.
+
+    ``trusted_hops`` defaults to :func:`trusted_proxy_hops`.
+    """
+    hops = trusted_proxy_hops() if trusted_hops is None else trusted_hops
     xff = headers.get("x-forwarded-for") or headers.get("X-Forwarded-For")
-    if xff:
-        first = xff.split(",")[0].strip()
-        if first:
-            return first
+    if hops > 0 and xff:
+        entries = [h.strip() for h in xff.split(",") if h.strip()]
+        if len(entries) >= hops:
+            return entries[-hops]
     return fallback or "unknown"

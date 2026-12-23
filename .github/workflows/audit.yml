@@ -1,0 +1,91 @@
+# SPDX-FileCopyrightText: 2026 AgentLeak contributors
+# SPDX-License-Identifier: MIT
+#
+# Known-vulnerability audit of what AgentLeak installs and of what builds its
+# web bundle. Weekly, and on every pull request so that a dependency change is
+# audited before it merges.
+name: Dependency audit
+
+on:
+  pull_request:
+  schedule:
+    - cron: "27 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: pip-audit (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # What `pip install agentleak` brings in.
+          - name: core
+            target: "."
+          # What `agentleak serve` needs.
+          - name: gui
+            target: ".[gui]"
+          # Every optional feature.
+          - name: full
+            target: ".[full]"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the package as a user would
+        env:
+          AL_TARGET: ${{ matrix.target }}
+        run: |
+          python -m venv /tmp/pkg
+          /tmp/pkg/bin/pip install --quiet "$AL_TARGET"
+          # The resolved dependency set, without AgentLeak itself and without
+          # the installer.
+          /tmp/pkg/bin/pip freeze --exclude agentleak --exclude pip > /tmp/requirements.txt
+          cat /tmp/requirements.txt
+
+      - name: Audit the installed dependencies
+        run: |
+          python -m venv /tmp/audit
+          /tmp/audit/bin/pip install --quiet "pip-audit==2.10.1"
+          /tmp/audit/bin/pip-audit -r /tmp/requirements.txt --disable-pip --no-deps \
+            --progress-spinner off --desc
+
+  frontend:
+    name: npm audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/agentleak/web/frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "24"
+
+      # The packages whose code ends up in the bundle that the wheel ships.
+      - name: Runtime dependencies (gate)
+        run: npm audit --package-lock-only --omit=dev --audit-level=high
+
+      # Vite, vitest and the rest of the build tool chain. They run on a
+      # contributor's machine and in CI, not in a user's browser. Reported on
+      # every run; make this step blocking once the list is empty.
+      - name: Build tool chain (report)
+        run: |
+          npm audit --package-lock-only --audit-level=high \
+            || echo "::warning title=npm audit::The build tool chain has advisories at high or above. Run 'npm audit fix' in src/agentleak/web/frontend, rebuild the bundle and commit both."

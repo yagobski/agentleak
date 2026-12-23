@@ -4,6 +4,13 @@ name: Something is broken
 description: A crash, a wrong output, or a command that does not do what it says.
 labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Remove real personal data, API keys and tokens from
+        traces, logs and error output before you paste them, and replace them
+        with invented values. For a security problem, use a
+        [private report](https://github.com/yagobski/agentleak/security/advisories/new).
   - type: textarea
     id: what
     attributes:

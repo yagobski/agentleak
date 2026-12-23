@@ -1,0 +1,46 @@
+{
+  "name": "@agentleak/sdk",
+  "version": "0.1.0",
+  "description": "Capture Node.js agent traces and check them with AgentLeak",
+  "license": "MIT",
+  "author": "AgentLeak contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yagobski/agentleak.git",
+    "directory": "sdk/typescript"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "type": "module",
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup src/index.ts --format esm,cjs --dts --clean --target node18",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.0",
+    "tsup": "^8.5.0",
+    "typescript": "~5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "~3.2.7"
+  }
+}

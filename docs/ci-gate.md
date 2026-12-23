@@ -5,6 +5,56 @@ allowed to fail the build when it crosses the project's privacy policy.
 
 ## Fastest setup
 
+```bash
+pip install agentleak
+agentleak init --ci          # in the repository of your agent
+```
+
+`init --ci` writes three files and prints a README badge:
+
+| File | Content |
+| --- | --- |
+| `.github/workflows/agentleak.yml` | A workflow that runs the AgentLeak Action (`yagobski/agentleak`, pinned to the release tag of the installed version) on pull requests and on pushes to the default branch, and keeps the JSON report as an artifact. |
+| `agentleak.yaml` | A starter policy: the default configuration with `scoring.fail_below: 80` and `privacy_policy.forbid_levels: [4]`. |
+| `traces/agent_trace.json` | A clean sample trace, so that the first run passes. |
+
+In the generated workflow the AgentLeak Action is pinned to its release tag
+(`yagobski/agentleak@vX.Y.Z`), which reads as the version you installed; pin
+the commit SHA of that tag instead if your policy asks for it. The two
+third-party actions it uses (`actions/checkout`, `actions/upload-artifact`)
+are pinned by commit SHA with the tag in a comment, and the checkout step
+sets `persist-credentials: false`.
+
+The sample trace is a placeholder. Until you replace it with a trace captured
+from your agent (see [quickstart.md](quickstart.md) and [pytest.md](pytest.md)),
+the workflow is green without testing anything of yours. The command says so
+each time it runs while the sample is in place, and the workflow has a `TODO`
+step where your agent's tests belong.
+
+Rules the command follows:
+
+- It does not overwrite an existing workflow or `agentleak.yaml`. It lists them
+  as kept. `--force` overwrites those two files.
+- It never overwrites `traces/agent_trace.json`, with or without `--force`.
+- When the directory is inside a Git repository but is not its root, the
+  workflow goes to the repository root and passes `working-directory` to the
+  Action.
+- The badge uses the `origin` remote from `.git/config`. Without a GitHub
+  remote it prints `OWNER/REPO` for you to replace.
+
+For GitLab CI:
+
+```bash
+agentleak init --ci --ci-provider gitlab
+```
+
+writes `.gitlab/agentleak.gitlab-ci.yml`, a job that installs the pinned
+AgentLeak version and runs `agentleak run` with the same policy. Your
+`.gitlab-ci.yml` is not touched; the command prints the `include:` line to add
+to it, and a pipeline badge.
+
+To write the workflow by hand instead:
+
 ```yaml
 name: Agent privacy
 

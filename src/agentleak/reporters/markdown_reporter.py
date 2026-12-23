@@ -220,5 +220,10 @@ def render(data: dict[str, Any]) -> str:
     a("---")
     a("_Scored with AgentRisk: RI = WSL / ρ_S, a density-normalized, "
       "severity-weighted Risk Index grounded in GDPR Article 9 and Québec Law 25._")
+    if data.get("score_version"):
+        a("")
+        tool = f"AgentLeak {_t(str(data['agentleak_version']))} · " if data.get("agentleak_version") else ""
+        a(f"_{tool}Score version {_t(str(data['score_version']))} · "
+          f"report schema {_t(str(data.get('version', '')))}_")
 
     return "\n".join(lines)

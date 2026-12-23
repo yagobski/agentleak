@@ -12,6 +12,20 @@ body:
 
         If the missed leak is in *someone else's* real data, report it privately
         instead — [security advisory](https://github.com/yagobski/agentleak/security/advisories/new).
+  - type: checkboxes
+    id: redaction
+    attributes:
+      label: Before you paste anything
+      description: >-
+        Issues are public and are copied by search engines and mirrors within
+        minutes. Deleting a comment later does not remove those copies.
+      options:
+        - label: >-
+            The trace below contains no real personal data and no working
+            credential. Real values are replaced by invented ones of the same
+            shape (for a number with a check digit, another valid test number),
+            and the finding is still wrong after the replacement.
+          required: true
   - type: dropdown
     id: direction
     attributes:
@@ -24,7 +38,11 @@ body:
     id: trace
     attributes:
       label: The trace
-      description: Paste it, or attach the file. Synthetic values only, please.
+      description: >-
+        Paste it, or attach the file. Synthetic values only. The smallest trace
+        that still shows the problem is the most useful: often one event.
+        `agentleak redact` replaces the values AgentLeak recognises, but by
+        definition not the ones it misses, so read the result before posting.
       render: json
     validations: { required: true }
   - type: textarea

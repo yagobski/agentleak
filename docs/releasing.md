@@ -35,6 +35,11 @@ $EDITOR pyproject.toml agentleak/__init__.py
 # 2. Write the changelog entry.
 $EDITOR CHANGELOG.md
 
+# 2b. Contract check (docs/stability.md). This prints nothing when the public
+#     API, the CLI and the golden scores are unchanged. If it reports a
+#     difference, the changelog entry must explain it before you run --update.
+python scripts/stability_snapshot.py
+
 # 3. Full local gate before tagging.
 pytest && ruff check agentleak/ tests/ scripts/ && mypy agentleak/
 python -m build && python -m twine check --strict dist/*

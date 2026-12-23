@@ -9,7 +9,7 @@ body:
       value: |
         These make good first contributions. An adapter is one function that
         turns the framework's own event objects into an AgentLeak trace — see
-        `agentleak/integrations/` for a dozen worked examples, and
+        `src/agentleak/integrations/` for a dozen worked examples, and
         `docs/integrations.md` for the contract.
   - type: input
     id: framework
@@ -23,6 +23,19 @@ body:
       label: What its run output looks like
       description: A sample of the objects an adapter would read — messages, steps, spans.
       render: python
+  - type: input
+    id: version
+    attributes:
+      label: Framework version and link to its documentation
+      placeholder: "mastra 0.20, https://mastra.ai/docs"
+  - type: textarea
+    id: channels
+    attributes:
+      label: Which channels it exposes
+      description: >-
+        What can be observed from outside the model: tool calls and their
+        results, messages between agents, memory writes, logs, files written.
+        An adapter can only report the channels the framework lets it see.
   - type: checkboxes
     id: offer
     attributes:

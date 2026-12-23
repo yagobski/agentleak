@@ -7,7 +7,7 @@ version's complete help output.
 | --- | --- |
 | `version` | Print the package version. |
 | `selftest` | Test an agent for privacy leaks locally and get one versioned JSON document: engine check (no arguments), `--trace FILE\|DIR\|-`, `--cmd "AGENT"`, `--code PATH`, `--status`. See [selftest-agents.md](selftest-agents.md). |
-| `init [PATH]` | Scaffold configuration, folders and a sample trace. `--force` overwrites config. |
+| `init [PATH]` | Scaffold configuration, folders and a sample trace. `--force` overwrites config. `--ci` writes a CI privacy gate instead (GitHub Actions workflow, starter policy, sample trace) and prints a README badge; `--ci-provider gitlab` writes a GitLab CI job. See [ci-gate.md](ci-gate.md). |
 | `validate CONFIG` | Validate configuration; `--trace` also validates a trace. |
 | `scenarios` | List built-in scenarios and sensitive-data domains. |
 | `agent-card` | Print AgentLeak's own A2A agent card offline — no server needed. |
@@ -27,9 +27,14 @@ version's complete help output.
 | `llm-proxy --upstream URL` | OpenAI-compatible proxy: judge what the agent sends to its model under the same flow rules. |
 | `evidence [PATH]` | Verify and summarize the gateway's hash-chained decision log. |
 | `subjects` | Inspect the cross-session subject ledger, or erase one subject with `--forget`. |
+| `attest REPORT` / `attest verify ENVELOPE` | Sign a report as an in-toto Statement in a DSSE envelope (`--sign-key`), or write it as CycloneDX 1.7 declarations (`--format cyclonedx`); verify an envelope with `--public-key`. See [attestation.md](attestation.md). |
+| `aivss REPORT` | Add the optional OWASP AIVSS v1.0 block (ASI identifiers and vectors) to a report; the score is not touched. See [attestation.md](attestation.md). |
+| `evidence-pack REPORT` / `evidence-pack verify DIR` | Write one evidence dossier per framework with the attestation and a SHA-256 manifest; verify a pack. See [evidence-pack.md](evidence-pack.md). |
+| `pia REPORT --template law25\|gdpr-dpia` | Prefill a draft privacy impact assessment (Québec Law 25 EFVP, GDPR Art. 35 DPIA) from a report. See [evidence-pack.md](evidence-pack.md). |
 | `certify --agent module:function` | Earn a signed test certificate for a release from AgentLeak Cloud: from GitHub Actions (the repository is the identity) or with `--domain`. See [certification.md](certification.md). |
 | `admin reset-password` / `admin list-users` | Operator recovery for a self-hosted platform. |
 | `bench init` / `repin` / `run` / `compare` / `export` / `capsule` / `verify` / `score-corpus` / `properties` / `ablate-scope` / `show` | Research workflow: experiment manifests, benchmark runs, paired statistics, paper-ready exports, reproducibility capsules. See [research.md](research.md). |
+| `index build` / `verify` / `show` | The public index: measure every subject of an index manifest with the bench runner, write `index.json`, `index.md` and a replay capsule, verify a capsule, show the issue that ships with the package. See [index.md](index.md). |
 
 ## Selftest
 

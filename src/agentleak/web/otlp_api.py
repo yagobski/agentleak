@@ -31,13 +31,16 @@ import json
 import os
 import threading
 import time
+import zlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 from fastapi import HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 
+from ..core.budget import analysis_budget
 from ..core.store import Store
 from ..core.trace import Trace
 from ..integrations.otel import trace_from_spans
@@ -49,6 +52,7 @@ PROTOBUF_TYPES = ("application/x-protobuf", "application/protobuf")
 MAX_SPANS_PER_TRACE = 5_000
 MAX_BUFFERED_SPANS = 50_000
 #: A decompressed body may not exceed this (a small gzip can expand a lot).
+#: The server passes the lower analysis cap (``AGENTLEAK_MAX_ANALYSIS_BYTES``).
 MAX_DECODED_BYTES = 32 * 1024 * 1024
 
 
@@ -126,16 +130,28 @@ class SpanBuffer:
             return out
 
 
-def _decode_body(raw: bytes, content_type: str, encoding: str) -> dict[str, Any]:
-    """Return the ExportTraceServiceRequest as the OTLP/JSON dict."""
+def _decode_body(
+    raw: bytes,
+    content_type: str,
+    encoding: str,
+    *,
+    max_decoded: int = MAX_DECODED_BYTES,
+    too_large_detail: str = "Decompressed body is too large.",
+) -> dict[str, Any]:
+    """Return the ExportTraceServiceRequest as the OTLP/JSON dict.
+
+    ``max_decoded`` bounds the body after decompression. The stream is read up
+    to one byte past the bound and no further, so what a compressed body
+    expands to is never held in memory.
+    """
     if encoding.strip().lower() == "gzip":
         try:
             with gzip.GzipFile(fileobj=io.BytesIO(raw)) as fh:
-                raw = fh.read(MAX_DECODED_BYTES + 1)
-        except OSError as exc:
+                raw = fh.read(max_decoded + 1)
+        except (OSError, EOFError, zlib.error) as exc:
             raise HTTPException(status_code=400, detail=f"Body is not valid gzip: {exc}") from exc
-        if len(raw) > MAX_DECODED_BYTES:
-            raise HTTPException(status_code=413, detail="Decompressed body is too large.")
+        if len(raw) > max_decoded:
+            raise HTTPException(status_code=413, detail=too_large_detail)
     elif encoding.strip():
         raise HTTPException(status_code=415, detail=f"Unsupported Content-Encoding {encoding!r}.")
 
@@ -212,9 +228,12 @@ class OtlpIngest:
         analyze: Callable[..., Any],
         record_fingerprints: Callable[..., None],
         buffer: SpanBuffer | None = None,
+        analysis_timeout: float = 0.0,
     ) -> None:
         self.db = db
         self.analyze = analyze
+        #: Seconds one trace may spend in analysis; 0 = no budget.
+        self.analysis_timeout = analysis_timeout
         self.record_fingerprints = record_fingerprints
         self.buffer = buffer or SpanBuffer()
         self._timer: threading.Timer | None = None
@@ -240,9 +259,13 @@ class OtlpIngest:
             owner_id = str(project.get("owner_id") or "")
             payload = {**(project.get("config") or {}), "trace": trace.to_dict()}
             try:
-                result = self.analyze(
-                    payload, project_name=project["name"], store=self.db, owner_id=owner_id
-                )
+                # A budget per trace, not per request: the traces finalized by
+                # one request may belong to several projects, and one of them
+                # running long must not use up the time of the others.
+                with analysis_budget(self.analysis_timeout):
+                    result = self.analyze(
+                        payload, project_name=project["name"], store=self.db, owner_id=owner_id
+                    )
             except Exception:  # noqa: BLE001 - one bad trace must not block the others
                 continue
             self.db.record_api_usage(project["id"], "/v1/traces")
@@ -283,10 +306,18 @@ def register_otlp_routes(
     enforce_quota: Callable[[str], None],
     record_fingerprints: Callable[..., None],
     buffer: SpanBuffer | None = None,
+    max_decoded_bytes: int = 0,
+    too_large_detail: str = "",
+    analysis_timeout: float = 0.0,
 ) -> OtlpIngest:
+    """``max_decoded_bytes`` is the analysis size cap, applied to the body
+    after decompression (0 = only :data:`MAX_DECODED_BYTES`)."""
     ingest = OtlpIngest(
-        db=db, analyze=analyze, record_fingerprints=record_fingerprints, buffer=buffer
+        db=db, analyze=analyze, record_fingerprints=record_fingerprints, buffer=buffer,
+        analysis_timeout=analysis_timeout,
     )
+    max_decoded = min(max_decoded_bytes, MAX_DECODED_BYTES) if max_decoded_bytes > 0 \
+        else MAX_DECODED_BYTES
     # Exporters send many small batches; this guards the pipeline against a
     # runaway one without throttling a normal agent.
     limiter = RateLimiter(max_attempts=1200, window=60.0)
@@ -313,12 +344,16 @@ def register_otlp_routes(
 
         content_type = request.headers.get("content-type", "application/json")
         payload = _decode_body(
-            await request.body(), content_type, request.headers.get("content-encoding", "")
+            await request.body(), content_type, request.headers.get("content-encoding", ""),
+            max_decoded=max_decoded,
+            too_large_detail=too_large_detail or "Decompressed body is too large.",
         )
         rejected = 0
         for trace_id, (service, spans) in _group_spans(payload).items():
             rejected += ingest.buffer.add(project["id"], trace_id, spans, service)
-        ingest.finalize()
+        # The analysis is CPU work: off the event loop, so that other requests
+        # are served while it runs.
+        await run_in_threadpool(ingest.finalize)
         ingest.arm_timer()
 
         if content_type.split(";")[0].strip().lower() in PROTOBUF_TYPES:

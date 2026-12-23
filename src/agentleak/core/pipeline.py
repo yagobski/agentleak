@@ -32,6 +32,7 @@ from enum import Enum
 from typing import Any
 
 from ..core.agentrisk import level_for
+from ..core.budget import check as _check_budget
 from ..core.canary import CanarySet, match_canaries
 from ..core.detector import Finding, RawMatch, Severity, redact
 from ..core.transforms import CREDENTIAL_TYPES, decoded_views, describe
@@ -170,6 +171,7 @@ class HybridPipeline:
         # ---- Tier 1+2: regex detectors ------------------------------------
         if self.mode != DetectionMode.LLM_ONLY:
             for detector in self._tier1:
+                _check_budget()
                 for raw in detector.detect(text):
                     key = (raw.data_type, raw.matched_value)
                     if key in seen:
@@ -217,6 +219,7 @@ class HybridPipeline:
                         finding.metadata["transform"] = view.transform
                         findings.append(finding)
                 for detector in self._tier1:
+                    _check_budget()
                     for raw in detector.detect(view.text):
                         key = (raw.data_type, raw.matched_value)
                         if key in seen:
