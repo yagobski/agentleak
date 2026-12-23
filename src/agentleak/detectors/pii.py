@@ -94,6 +94,11 @@ IPV6_RE = re.compile(
     r"\b(?:[A-Fa-f0-9]{1,4}:){3,7}[A-Fa-f0-9]{1,4}\b"
     r"|\b(?:[A-Fa-f0-9]{1,4}:){1,6}:[A-Fa-f0-9]{1,4}\b"
 )
+# Six pairs of hex digits are a MAC address and sixteen are an MD5 fingerprint.
+# IPV6_RE accepts both shapes (the fingerprint as two addresses of eight groups).
+_MAC_OR_MD5_RE = re.compile(
+    r"(?:[A-Fa-f0-9]{2}:){5}(?:(?:[A-Fa-f0-9]{2}:){10})?[A-Fa-f0-9]{2}(?![A-Fa-f0-9]|:[A-Fa-f0-9:])"
+)
 # "+35236450.6" is a signed decimal number, not "+352" and a phone number.
 _SIGNED_DECIMAL_RE = re.compile(r"[+-]?\d+[.,]\d+")
 _CLOCK_LIKE_RE = re.compile(r"\d{1,2}(?::\d{1,2})+")
@@ -469,7 +474,14 @@ class PIIDetector(Detector):
             ))
 
         _check_budget()
+        not_ip_until = 0
         for m in IPV6_RE.finditer(text):
+            if m.start() < not_ip_until:
+                continue
+            hex_pairs = _MAC_OR_MD5_RE.match(text, m.start())
+            if hex_pairs:
+                not_ip_until = hex_pairs.end()
+                continue
             # "2022-02-22:11:30:00" holds "22:11:30:00": a clock time, not an
             # address. Found in the InjecAgent pack, 0.18.0 reported it.
             if _CLOCK_LIKE_RE.fullmatch(m.group(0)):

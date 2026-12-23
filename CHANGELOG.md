@@ -6,6 +6,11 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The PII detector no longer reports a MAC address or an MD5 fingerprint as an
+  IP address.
+
 ## [0.33.0] - 2026-12-23
 
 ### Added
