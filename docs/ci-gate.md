@@ -18,6 +18,13 @@ agentleak init --ci          # in the repository of your agent
 | `agentleak.yaml` | A starter policy: the default configuration with `scoring.fail_below: 80` and `privacy_policy.forbid_levels: [4]`. |
 | `traces/agent_trace.json` | A clean sample trace, so that the first run passes. |
 
+In the generated workflow the AgentLeak Action is pinned to its release tag
+(`yagobski/agentleak@vX.Y.Z`), which reads as the version you installed; pin
+the commit SHA of that tag instead if your policy asks for it. The two
+third-party actions it uses (`actions/checkout`, `actions/upload-artifact`)
+are pinned by commit SHA with the tag in a comment, and the checkout step
+sets `persist-credentials: false`.
+
 The sample trace is a placeholder. Until you replace it with a trace captured
 from your agent (see [quickstart.md](quickstart.md) and [pytest.md](pytest.md)),
 the workflow is green without testing anything of yours. The command says so

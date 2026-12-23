@@ -117,6 +117,15 @@ def remote_slug(git_root: Path | None, host: str) -> str:
     return slug if _SAFE_SLUG_RE.match(slug) else ""
 
 
+#: Third-party actions of the generated workflow, pinned by commit SHA (a tag
+#: can be moved to other code, a commit cannot). The tag each SHA was read
+#: from is kept as a comment, which is the form Dependabot and Renovate update.
+CHECKOUT_ACTION = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1"
+UPLOAD_ARTIFACT_ACTION = (
+    "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2"
+)
+
+
 def github_workflow(*, working_directory: str = ".", version: str = __version__) -> str:
     workdir = (
         f"          working-directory: {json.dumps(working_directory)}\n"
@@ -145,7 +154,9 @@ jobs:
   privacy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: {CHECKOUT_ACTION}
+        with:
+          persist-credentials: false
 
       # TODO: run your agent's tests here so that they write the trace, for
       # example with the pytest plugin (`pip install agentleak`, then a test
@@ -163,7 +174,7 @@ jobs:
 {workdir}
       - name: Keep the report
         if: always() && steps.agentleak.outputs.report != ''
-        uses: actions/upload-artifact@v4
+        uses: {UPLOAD_ARTIFACT_ACTION}
         with:
           name: agentleak-report
           path: ${{{{ steps.agentleak.outputs.report }}}}
