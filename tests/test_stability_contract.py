@@ -279,11 +279,11 @@ def test_snapshot_records_the_current_surface():
 def test_additions_are_named():
     grown = json.loads(json.dumps(FROZEN))
     grown["cli"]["commands"]["init"]["options"].append("--brand-new")
-    grown["cli"]["commands"]["attest"] = {"options": [], "arguments": []}
+    grown["cli"]["commands"]["brandnew"] = {"options": [], "arguments": []}
     grown["python"]["NewThing"] = {"kind": "class"}
     assert _additions(FROZEN, grown) == [
         "agentleak init: option --brand-new added",
-        "agentleak attest: command added",
+        "agentleak brandnew: command added",
         "agentleak.NewThing added",
     ]
 

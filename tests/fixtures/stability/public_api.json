@@ -24,6 +24,43 @@
         "arguments": [],
         "options": []
       },
+      "aivss": {
+        "arguments": [
+          "report"
+        ],
+        "options": [
+          "--assessment",
+          "--output",
+          "-o"
+        ]
+      },
+      "attest": {
+        "arguments": [
+          "target",
+          "envelope"
+        ],
+        "options": [
+          "--artifact",
+          "--assurance-level",
+          "--commit",
+          "--config",
+          "--evaluator",
+          "--format",
+          "--framework",
+          "--json",
+          "--no-reproduce",
+          "--output",
+          "--public-key",
+          "--sign-key",
+          "--subject",
+          "--threshold",
+          "--trace",
+          "-c",
+          "-f",
+          "-o",
+          "-t"
+        ]
+      },
       "bench": {
         "arguments": [],
         "commands": {
@@ -186,6 +223,28 @@
           "-f"
         ]
       },
+      "evidence-pack": {
+        "arguments": [
+          "target",
+          "pack_dir"
+        ],
+        "options": [
+          "--all-in-scope",
+          "--commit",
+          "--config",
+          "--framework",
+          "--no-reproduce",
+          "--output",
+          "--public-key",
+          "--sign-key",
+          "--subject",
+          "--threshold",
+          "--trace",
+          "-c",
+          "-o",
+          "-t"
+        ]
+      },
       "history": {
         "arguments": [
           "project"
@@ -215,6 +274,40 @@
           "-o",
           "-q"
         ]
+      },
+      "index": {
+        "arguments": [],
+        "commands": {
+          "build": {
+            "arguments": [],
+            "options": [
+              "--allow-drift",
+              "--manifest",
+              "--out",
+              "--quiet",
+              "-m",
+              "-o",
+              "-q"
+            ]
+          },
+          "show": {
+            "arguments": [],
+            "options": [
+              "--issue",
+              "--json",
+              "--manifest"
+            ]
+          },
+          "verify": {
+            "arguments": [
+              "target"
+            ],
+            "options": [
+              "--no-rerun"
+            ]
+          }
+        },
+        "options": []
       },
       "init": {
         "arguments": [
@@ -279,6 +372,21 @@
           }
         },
         "options": []
+      },
+      "pia": {
+        "arguments": [
+          "report"
+        ],
+        "options": [
+          "--config",
+          "--format",
+          "--lang",
+          "--output",
+          "--template",
+          "-c",
+          "-f",
+          "-o"
+        ]
       },
       "proxy": {
         "arguments": [],

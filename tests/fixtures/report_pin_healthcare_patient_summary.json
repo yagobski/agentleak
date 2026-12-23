@@ -2552,7 +2552,7 @@
           "inter_agent_message",
           "shared_memory"
         ],
-        "citation": "Regulation (EU) 2024/1689, Art. 10(2) and (5)",
+        "citation": "Regulation (EU) 2024/1689, Art. 10(2)",
         "control": "Art. 10 \u2014 Data governance",
         "data_types": [
           "health_condition",
@@ -6206,7 +6206,7 @@
         "controls": [
           {
             "assessment_basis": "trace_observation",
-            "citation": "Regulation (EU) 2024/1689, Art. 10(2) and (5)",
+            "citation": "Regulation (EU) 2024/1689, Art. 10(2)",
             "deadline": "",
             "evidence": [
               "L4"
