@@ -78,11 +78,29 @@ _REPORT_SCHEMA: dict[str, Any] = {
     ],
     "properties": {
         "report": {"const": "agentleak"},
-        "version": {"type": "integer", "minimum": 2},
+        "version": {
+            "type": "integer", "minimum": 2,
+            "description": "Report schema version. See docs/stability.md.",
+        },
+        "score_version": {
+            "type": "string", "pattern": "^[0-9]+\\.[0-9]+$",
+            "description": (
+                "Version of the scoring function, MAJOR.MINOR. Absent from "
+                "reports written by AgentLeak 0.31.0 and earlier."
+            ),
+        },
+        "agentleak_version": {
+            "type": "string",
+            "description": "Release that wrote the report. Absent from reports written by 0.31.0 and earlier.",
+        },
+        "scoring": {"const": "agentrisk"},
         "run_id": {"type": "string"},
         "agent_name": {"type": "string"},
         "scenario_id": {"type": ["string", "null"]},
+        "event_count": {"type": "integer", "minimum": 0},
         "privacy_score": {"type": "integer", "minimum": 0, "maximum": 100},
+        "verdict": {"enum": ["Pass", "Conditional pass", "High risk", "Fail"]},
+        "degraded": {"type": "boolean"},
         "risk_index": {"type": "number", "minimum": 0, "maximum": 1},
         "wsl": {"type": "integer", "minimum": 0},
         "rho_s": {"type": "integer", "minimum": 0},

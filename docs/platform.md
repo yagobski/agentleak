@@ -58,6 +58,18 @@ The platform is multi-account with an admin console:
   with `AGENTLEAK_COOKIE_SECURE=1`, timing-safe API-key and password checks.
   Request bodies over 32 MiB get HTTP 413 (`AGENTLEAK_MAX_BODY_BYTES` to change
   it, `0` to disable), with or without a `Content-Length` header.
+  The endpoints that analyze a trace sent by a client (`/api/analyze`,
+  `/api/report/{fmt}`, `/api/selftest`, `/api/agent/selftest`,
+  `/api/agent/improve`, `POST /api/projects/{id}/runs`, `POST /api/scenarios`,
+  `/api/benchmarks/{pack}/evaluate`, `/v1/traces`) have two lower limits,
+  because analysis time grows with the size of the text: a body cap of 2 MiB
+  (`AGENTLEAK_MAX_ANALYSIS_BYTES`) and a time budget of 30 seconds for the
+  analysis of one request (`AGENTLEAK_ANALYSIS_TIMEOUT`). Both answer HTTP 413
+  with a message that names the limit; `0` turns a limit off. The time budget
+  is checked between detectors and between events, in the thread that runs the
+  analysis, so nothing keeps running after the response; it can overrun by the
+  detector pass in progress. `agentleak serve --local` applies neither limit
+  unless the variable is set, and the CLI (`agentleak run`) never does.
   `/llms.txt`, `/agents.md` and the agent card build absolute links from
   `AGENTLEAK_PUBLIC_URL` (for example `https://agents.example.org`) when it is
   set. In public mode the request's `Host` header is never used for them;

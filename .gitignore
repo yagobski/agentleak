@@ -5,6 +5,8 @@ __pycache__/
 .eggs/
 build/
 dist/
+# Built or downloaded wheels never belong in the tree (release.yml builds them).
+*.whl
 .venv/
 venv/
 

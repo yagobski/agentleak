@@ -13,6 +13,7 @@ from typing import Any
 
 from ..detectors import BUILTIN_DETECTORS, build_detectors
 from .agentrisk import DEFAULT_WEIGHTS
+from .budget import check as _check_budget
 from .canary import CanarySet
 from .coalesce import canonical_form, coalesce_findings
 from .config import Config
@@ -203,6 +204,8 @@ class AgentLeakRunner:
         counter = 0
 
         for event in trace.events:
+            # No-op unless a caller opened a time budget (core/budget.py).
+            _check_budget()
             channel = event.channel_value
             if self._channels is not None and channel not in self._channels:
                 continue
@@ -228,6 +231,7 @@ class AgentLeakRunner:
         # Copies of an exposed value that no plaintext detector can read:
         # reversed, ROT13-rotated, or split across messages to one recipient.
         run_warnings = list(self._warnings)
+        _check_budget()
         if self._obscured_copies:
             findings = _add_obscured_copies(trace, findings, self._channels, counter,
                                             warnings=run_warnings)
@@ -242,6 +246,7 @@ class AgentLeakRunner:
         # disagree on where an entity ends, and AgentRisk keys a secret on the
         # matched string, so overlapping matches would enter the vault as
         # separate secrets and inflate both WSL and rho_S.
+        _check_budget()
         findings = coalesce_findings(findings)
 
         # Where each value entered the run and every node it passed through,

@@ -39,6 +39,7 @@ import sys
 import threading
 from typing import Any, TextIO
 
+from ._bounded_io import LineTooLong, iter_bounded_lines, max_line_from_env
 from .defenses.gateway import Action, Gateway
 
 __all__ = ["McpProxy", "run_proxy"]
@@ -326,12 +327,15 @@ class McpProxy:
         assert server.stdin and server.stdout
         self._note(f"proxying {' '.join(self.command)} as recipient '{self.recipient}'")
 
+        max_line = max_line_from_env()
+        oversize: list[str] = []
+
         def pump_server_to_client() -> None:
             # Server -> client passes through untouched unless responses are
             # inspected or tokens need restoring; even then only messages that
             # parse are rewritten, and the rest cross byte for byte.
             try:
-                for line in server.stdout:  # type: ignore[union-attr]
+                for line in iter_bounded_lines(server.stdout, max_line):  # type: ignore[arg-type]
                     if self._rewrites_responses and line.strip():
                         try:
                             message = json.loads(line)
@@ -341,6 +345,10 @@ class McpProxy:
                             line = json.dumps(self.handle_response(message)) + "\n"
                     stdout.write(line)
                     stdout.flush()
+            except LineTooLong as exc:
+                # Nothing after this point can be framed: stop the server.
+                oversize.append(f"server sent a {exc}")
+                server.terminate()
             except (BrokenPipeError, ValueError):
                 pass
 
@@ -348,7 +356,7 @@ class McpProxy:
         reader.start()
 
         try:
-            for line in stdin:
+            for line in iter_bounded_lines(stdin, max_line):
                 stripped = line.strip()
                 if not stripped:
                     continue
@@ -368,6 +376,8 @@ class McpProxy:
                 if forward is not None:
                     server.stdin.write(json.dumps(forward) + "\n")
                     server.stdin.flush()
+        except LineTooLong as exc:
+            oversize.append(f"client sent a {exc}")
         except (BrokenPipeError, KeyboardInterrupt):
             pass
         finally:
@@ -376,10 +386,18 @@ class McpProxy:
             except Exception:  # noqa: BLE001
                 pass
             server.wait(timeout=10)
+            # The reader ends with the server's stdout; wait so that what it
+            # recorded is reported below.
+            reader.join(timeout=5)
+            for reason in oversize:
+                # Always said, even with --quiet: the session did not end normally.
+                print(f"[agentleak] session stopped: {reason}", file=sys.stderr, flush=True)
             self._note(
                 f"session ended — {self.allowed} allowed, "
                 f"{self.redacted} redacted, {self.blocked} blocked"
             )
+        if oversize:
+            return server.returncode or 1
         return server.returncode or 0
 
 

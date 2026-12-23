@@ -40,6 +40,7 @@ def test_existing_report_output_is_unchanged() -> None:
     assert mapping["findings"]
     assert report.pop("brief")["status"] == "leak"
     report.pop("generated_at")
+    report.pop("agentleak_version")  # changes with every release
     report["compliance"]["integrity"].pop("digest")
     pinned = json.loads(PIN.read_text("utf-8"))
     current = json.loads(json.dumps(report, sort_keys=True, default=str))

@@ -92,9 +92,21 @@ _register_import(app)
 def init(
     path: str = typer.Argument(".", help="Directory to initialize."),
     force: bool = typer.Option(False, "--force", help="Overwrite an existing config."),
+    ci: bool = typer.Option(
+        False, "--ci",
+        help="Also write a CI privacy gate: the workflow, a starter policy and a README badge.",
+    ),
+    ci_provider: str = typer.Option(
+        "github", "--ci-provider", help="CI system for --ci: github or gitlab.",
+    ),
 ) -> None:
     """Scaffold an AgentLeak project (config + folders + a sample trace)."""
     root = os.path.abspath(path)
+    if ci:
+        # The CI scaffold owns the whole flow (ci_scaffold.py).
+        from .ci_scaffold import run_init_ci
+
+        raise typer.Exit(code=run_init_ci(root, provider=ci_provider, force=force))
     os.makedirs(root, exist_ok=True)
     for sub in ("scenarios", "reports", "traces"):
         os.makedirs(os.path.join(root, sub), exist_ok=True)
@@ -1149,7 +1161,7 @@ def _print_result(result: AnalysisResult, written: dict[str, str]) -> None:
     verdict_color = _VERDICT_COLORS.get(result.verdict, typer.colors.WHITE)
 
     echo("")
-    secho("AgentLeak Privacy Report (AgentRisk scoring)", bold=True)
+    secho(f"AgentLeak Privacy Report (AgentRisk scoring, score version {data['score_version']})", bold=True)
     echo(f"Agent: {result.agent_name} · run: {result.run_id} · events: {result.event_count}")
     echo("")
     # Words first: did anything leak, what, where, what to change.

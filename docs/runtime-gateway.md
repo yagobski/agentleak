@@ -66,6 +66,11 @@ policy first.
 | `--block-changed-tools` / `--repin` | Hide and refuse a tool whose definition changed; accept the current definitions. |
 | `--sign-key` | Ed25519 key that signs every evidence entry (`agentleak[sign]`). See [Signing](#signing-the-log). |
 
+One JSON-RPC message is one line. The proxy reads at most 32 MiB of
+characters for a line, in either direction, and ends the session with a
+message on stderr and a non-zero exit code when a line is longer. Set
+`AGENTLEAK_PROXY_MAX_LINE` (characters) to change the bound.
+
 ## The three answers
 
 The policy is the same [contextual-integrity](contextual-integrity.md) grammar

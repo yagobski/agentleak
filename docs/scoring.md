@@ -92,6 +92,37 @@ privacy_score = round(100 × (1 − RI))
 40) or when a Level-4 secret leaked and `scoring.block_on_critical` is set.
 Override per run with `--fail-under`.
 
+## Score version
+
+Every report carries `score_version`, the version of the scoring function
+described on this page. The current value is `1.0`.
+
+```json
+{ "report": "agentleak", "version": 2, "scoring": "agentrisk", "score_version": "1.0", "agentleak_version": "0.31.0" }
+```
+
+| Part | Changes when |
+| --- | --- |
+| MAJOR | the formula, the default weights (1, 2, 3, 4), the baseline channels (`user_input`, `tool_response`), the rounding of the privacy score, the verdict bands or the default blocking rule change |
+| MINOR | the level taxonomy changes: a data type is added, removed or moved to another level |
+
+Two reports with the same `score_version` were scored by the same function. A
+difference between them then comes from the trace, the configuration (custom
+`scoring.weights`, `scoring.level_overrides`, the vault) or from what the
+detectors of each release recognise. Detection changes are listed in the
+changelog with the bundled scenarios whose score moved.
+
+`tests/test_stability_contract.py` fingerprints the scoring function and fails
+when it changes without a new score version. The full policy, including how
+long a deprecated behaviour is kept, is in [stability.md](stability.md).
+
+```python
+from agentleak.core.versions import SCORE_VERSION, scoring_definition
+
+print(SCORE_VERSION)            # "1.0"
+print(scoring_definition())     # weights, levels, baseline channels, bands
+```
+
 > AgentRisk is the practical scoring layer from the paper *AgentRisk: A
 > Detector-Agnostic, Severity-Weighted Risk Index for Auditing Privacy Leakage in
 > Multi-Agent LLM Systems*.

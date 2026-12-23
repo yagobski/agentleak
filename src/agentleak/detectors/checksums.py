@@ -25,8 +25,17 @@ def compact(value: str) -> str:
     return _NON_ALNUM_RE.sub("", value)
 
 
+def _is_digits(value: str) -> bool:
+    """True for a non-empty run of ASCII digits 0-9.
+
+    ``str.isdigit`` also accepts superscripts and other Unicode digit
+    characters that ``int`` rejects, so it cannot guard an ``int`` call.
+    """
+    return value.isascii() and value.isdecimal()
+
+
 def _digits(value: str) -> str:
-    return "".join(ch for ch in value if ch.isdigit())
+    return "".join(ch for ch in value if _is_digits(ch))
 
 
 # ---------------------------------------------------------------------------
@@ -36,7 +45,7 @@ def _digits(value: str) -> str:
 
 def luhn(digits: str) -> bool:
     """Luhn mod-10 (ISO/IEC 7812-1, Annex B)."""
-    if not digits or not digits.isdigit():
+    if not digits or not _is_digits(digits):
         return False
     total = 0
     for i, ch in enumerate(reversed(digits)):
@@ -66,7 +75,7 @@ _VERHOEFF_P = (
 
 def verhoeff(digits: str) -> bool:
     """Verhoeff dihedral-group check (Verhoeff 1969), used by Aadhaar."""
-    if not digits or not digits.isdigit():
+    if not digits or not _is_digits(digits):
         return False
     c = 0
     for i, ch in enumerate(reversed(digits)):
@@ -114,7 +123,7 @@ def iban(value: str) -> bool:
     and a letter bank code where the registry requires one."""
     raw = compact(value).upper()
     expected = IBAN_LENGTHS.get(raw[:2])
-    if expected is None or len(raw) != expected or not raw[2:4].isdigit():
+    if expected is None or len(raw) != expected or not _is_digits(raw[2:4]):
         return False
     if raw[:2] in _IBAN_LETTER_BANK and not raw[4:8].isalpha():
         return False
@@ -132,7 +141,7 @@ def card_network(digits: str) -> str | None:
     300-305, 36, 38-39; UnionPay 62; Maestro 50, 56-69).
     """
     n = len(digits)
-    if not digits.isdigit() or not 12 <= n <= 19:
+    if not _is_digits(digits) or not 12 <= n <= 19:
         return None
     p2, p3, p4, p6 = int(digits[:2]), int(digits[:3]), int(digits[:4]), int(digits[:6])
     if digits[0] == "4" and n in (13, 16, 19):
@@ -189,7 +198,7 @@ def fr_nir(value: str) -> bool:
     if len(raw) != 15 or raw[0] not in "123478":
         return False
     month = raw[3:5]
-    if not month.isdigit() or not (
+    if not _is_digits(month) or not (
         1 <= int(month) <= 12 or 20 <= int(month) <= 42 or 50 <= int(month) <= 99
     ):
         return False
@@ -198,7 +207,7 @@ def fr_nir(value: str) -> bool:
         body = body[:5] + "19" + body[7:]
     elif body[5:7] == "2B":
         body = body[:5] + "18" + body[7:]
-    if not body.isdigit() or not raw[13:].isdigit():
+    if not _is_digits(body) or not _is_digits(raw[13:]):
         return False
     return 97 - int(body) % 97 == int(raw[13:])
 
@@ -222,10 +231,10 @@ def it_codice_fiscale(value: str) -> bool:
     if len(raw) != 16 or not raw[:6].isalpha() or raw[8] not in _IT_MONTHS:
         return False
     day = "".join(str(_IT_OMOCODIA.index(c)) if c in _IT_OMOCODIA else c for c in raw[9:11])
-    if not day.isdigit() or not (1 <= int(day) <= 31 or 41 <= int(day) <= 71):
+    if not _is_digits(day) or not (1 <= int(day) <= 31 or 41 <= int(day) <= 71):
         return False
     for pos in (6, 7, 9, 10, 12, 13, 14):
-        if not (raw[pos].isdigit() or raw[pos] in _IT_OMOCODIA):
+        if not (_is_digits(raw[pos]) or raw[pos] in _IT_OMOCODIA):
             return False
     if not raw[11].isalpha() or not raw[15].isalpha():
         return False
@@ -234,7 +243,7 @@ def it_codice_fiscale(value: str) -> bool:
         if i % 2 == 0:  # 1st, 3rd, … position (odd in 1-based counting)
             total += _IT_ODD[ch]
         else:
-            total += int(ch) if ch.isdigit() else ord(ch) - ord("A")
+            total += int(ch) if _is_digits(ch) else ord(ch) - ord("A")
     return chr(ord("A") + total % 26) == raw[15]
 
 

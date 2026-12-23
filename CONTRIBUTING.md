@@ -24,6 +24,12 @@ Two things are worth knowing before you touch scoring or detection:
   they are safe when they are not; the other teaches them to ignore us. Tests
   for new detection should cover both directions.
 
+Looking for something small and already scoped? [docs/good-first-issues.md](docs/good-first-issues.md)
+lists twenty starter issues with the files to read. Who decides what, and how to
+become a maintainer, is in [GOVERNANCE.md](GOVERNANCE.md). What must not change
+by accident (report format, score, public API, CLI flags and exit codes) is in
+[docs/stability.md](docs/stability.md).
+
 ## Ground rules
 
 Everything runs locally by default and sends nothing anywhere. Any change that
@@ -79,11 +85,17 @@ installed bundle and restart `agentleak serve`.
 3. Register it in `src/agentleak/detectors/__init__.py` if it's a built-in toggle.
 4. Add tests in `tests/test_detectors.py` (detection **and** a clean-text guard).
 
+The full walkthrough, with an example you can run, is
+[docs/contributing-detectors.md](docs/contributing-detectors.md).
+
 ## Adding a scenario
 
 1. Define a `Scenario` under `src/agentleak/scenarios/`.
 2. Bundle a **synthetic** trace under `src/agentleak/examples/`.
 3. Add it to the registry and to `tests/test_scenarios.py`.
+
+To write a scenario pack (a JSON file of scenarios with its provenance), follow
+[docs/contributing-packs.md](docs/contributing-packs.md).
 
 ## Test coverage guarantees
 

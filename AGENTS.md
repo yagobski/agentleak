@@ -211,6 +211,14 @@ privacy_score = round(100 × (1 − RI))
     `ALTER TABLE ADD COLUMN`) so older local DBs keep working. `_scenario_row`
     tolerates a missing `spec` column for the same reason.
 
+14. **Public surfaces are snapshotted** ([docs/stability.md](docs/stability.md)).
+    `tests/test_stability_contract.py` fails when a name leaves
+    `agentleak.__all__`, a public parameter or CLI flag disappears, an exit code
+    moves, the scoring function changes without a new `SCORE_VERSION`
+    (`core/versions.py`), or the score of a golden scenario moves. Adding a
+    public name or a CLI command also fails it until you record the addition
+    with `python scripts/stability_snapshot.py --update` and commit the diff.
+
 ---
 
 ## 6. How to extend
