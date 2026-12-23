@@ -7,7 +7,8 @@ set (and a trace is never overwritten at all):
 
 * the CI definition: ``.github/workflows/agentleak.yml`` for GitHub Actions,
   using this project's own Action, ``.gitlab/agentleak.gitlab-ci.yml`` for
-  GitLab CI, or a ``Jenkinsfile`` for Jenkins;
+  GitLab CI, a ``Jenkinsfile`` for Jenkins, or ``.circleci/config.yml`` for
+  CircleCI;
 * a starter policy, ``agentleak.yaml``, with a release threshold;
 * a sample trace at ``traces/agent_trace.json`` so that the first pipeline
   runs. It is a clean sample: until it is replaced by a trace captured from
@@ -28,7 +29,7 @@ from pathlib import Path
 from . import __version__
 from .core.config import DEFAULT_CONFIG_YAML
 
-PROVIDERS = ("github", "gitlab", "jenkins")
+PROVIDERS = ("github", "gitlab", "jenkins", "circleci")
 
 #: Score under which the starter policy fails a build.
 STARTER_FAIL_UNDER = 80
@@ -285,6 +286,46 @@ pipeline {{
 """
 
 
+def circleci_config(*, working_directory: str = ".", version: str = __version__) -> str:
+    pin = f"agentleak=={version}" if _RELEASE_RE.match(version) else "agentleak"
+    in_subdir = working_directory not in ("", ".")
+    # Relative to the checkout, which is the job's own working directory.
+    workdir = f"          working_directory: {json.dumps(working_directory)}\n" if in_subdir else ""
+    prefix = working_directory.rstrip("/") + "/" if in_subdir else ""
+    reports = json.dumps(f"{prefix}agentleak-reports")
+    return f"""\
+# Written by `agentleak init --ci --ci-provider circleci` (AgentLeak {version}).
+# Guide: {DOCS_URL}
+#
+# The gate analyzes {prefix}{TRACE_RELATIVE}. As written by `init --ci` that
+# file is a clean sample, so this job passes without testing your agent.
+# Produce the trace from your agent's tests in a step before the gate, or
+# commit one captured from a test run.
+version: 2.1
+
+jobs:
+  agentleak-privacy-gate:
+    docker:
+      - image: cimg/python:3.12
+    steps:
+      - checkout
+      - run:
+          name: Install AgentLeak
+          command: pip install --quiet "{pin}"
+      - run:
+          name: AgentLeak privacy gate
+{workdir}          command: agentleak run --trace {TRACE_RELATIVE} --config {CONFIG_NAME} --fail-under {STARTER_FAIL_UNDER} --format json,markdown --output agentleak-reports
+      - store_artifacts:
+          path: {reports}
+          destination: agentleak-reports
+
+workflows:
+  privacy:
+    jobs:
+      - agentleak-privacy-gate
+"""
+
+
 def badge_markdown(
     provider: str,
     slug: str,
@@ -300,6 +341,13 @@ def badge_markdown(
         return (
             "[![AgentLeak privacy gate](JENKINS_URL/buildStatus/icon?job=JOB)]"
             "(JENKINS_URL/job/JOB/)"
+        )
+    if provider == "circleci":
+        project = slug or "OWNER/REPO"
+        branch = _safe_branch(default_branch) or "main"
+        return (
+            f"[![CircleCI](https://circleci.com/gh/{project}/tree/{branch}.svg?style=svg)]"
+            f"(https://circleci.com/gh/{project}/tree/{branch})"
         )
     repo = slug or "OWNER/REPO"
     url = f"https://github.com/{repo}/actions/workflows/agentleak.yml"
@@ -342,11 +390,20 @@ def scaffold_ci(root: str | os.PathLike[str], *, provider: str = "github",
         target = ci_root / ".gitlab" / "agentleak.gitlab-ci.yml"
         text = gitlab_ci(working_directory=workdir)
         host = "gitlab.com"
+    elif provider == "circleci":
+        target = ci_root / ".circleci" / "config.yml"
+        text = circleci_config(working_directory=workdir)
+        host = "github.com"
     else:
         target = ci_root / "Jenkinsfile"
         text = jenkins_ci(working_directory=workdir)
         host = ""
-    _write(target, text, force=force, result=result)
+    if not _write(target, text, force=force, result=result) and provider == "circleci":
+        # CircleCI reads one file, so the gate cannot sit beside an existing pipeline.
+        result.notes.append(
+            "CircleCI reads only .circleci/config.yml: add the agentleak-privacy-gate job "
+            "to it by hand, as shown in the guide."
+        )
 
     _write(project / CONFIG_NAME, starter_policy_yaml(), force=force, result=result)
 
@@ -376,10 +433,10 @@ def scaffold_ci(root: str | os.PathLike[str], *, provider: str = "github",
         result.notes.append(
             "Add to .gitlab-ci.yml:  include: [{local: .gitlab/agentleak.gitlab-ci.yml}]"
         )
-        if not branch:
-            result.notes.append(
-                "The badge shows the whole pipeline; replace 'main' if your default branch differs."
-            )
+    if provider in ("gitlab", "circleci") and not branch:
+        result.notes.append(
+            "The badge shows the whole pipeline; replace 'main' if your default branch differs."
+        )
     if result.sample_trace:
         result.notes.append(
             f"{TRACE_RELATIVE} is a clean sample, so the first run is green without testing "
@@ -457,6 +514,7 @@ __all__ = [
     "ScaffoldResult",
     "action_ref",
     "badge_markdown",
+    "circleci_config",
     "default_branch",
     "find_git_root",
     "github_workflow",

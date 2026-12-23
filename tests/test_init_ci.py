@@ -19,6 +19,7 @@ from agentleak.ci_scaffold import (
     STARTER_FAIL_UNDER,
     action_ref,
     badge_markdown,
+    circleci_config,
     default_branch,
     github_workflow,
     gitlab_ci,
@@ -270,10 +271,60 @@ def test_jenkins_pipeline_is_kept_without_force(tmp_path):
     assert "AgentLeak privacy gate" in path.read_text()
 
 
+def test_circleci_provider_writes_a_config(tmp_path):
+    repo = _git_repo(tmp_path, "git@github.com:acme/agent.git")
+    result = runner.invoke(app, ["init", str(repo), "--ci", "--ci-provider", "circleci"])
+    assert result.exit_code == 0, result.output
+    config = yaml.safe_load((repo / ".circleci" / "config.yml").read_text())
+    assert not (repo / ".github").exists()
+    assert not (repo / ".gitlab").exists()
+    assert not (repo / "Jenkinsfile").exists()
+    assert config["version"] == 2.1
+    assert config["workflows"]["privacy"]["jobs"] == ["agentleak-privacy-gate"]
+    checkout, install, gate, artifacts = config["jobs"]["agentleak-privacy-gate"]["steps"]
+    assert checkout == "checkout"
+    assert install["run"]["command"] == f'pip install --quiet "agentleak=={__version__}"'
+    assert "working_directory" not in gate["run"]
+    command = gate["run"]["command"]
+    assert f"--fail-under {STARTER_FAIL_UNDER}" in command and "--trace traces/agent_trace.json" in command
+    assert "--config agentleak.yaml" in command and "--output agentleak-reports" in command
+    assert artifacts["store_artifacts"]["path"] == "agentleak-reports"
+    flat = "".join(result.output.split())
+    assert "circleci.com/gh/acme/agent/tree/main.svg" in flat
+    assert "OWNER/REPO" not in flat
+
+
+@pytest.mark.parametrize("directory", ["services/agent", "my project/api", 'odd: "name" #1'])
+def test_circleci_job_in_a_subdirectory_changes_directory(directory):
+    config = yaml.safe_load(circleci_config(working_directory=directory))
+    _, install, gate, artifacts = config["jobs"]["agentleak-privacy-gate"]["steps"]
+    assert "working_directory" not in install["run"]
+    assert gate["run"]["working_directory"] == directory
+    assert artifacts["store_artifacts"]["path"] == f"{directory}/agentleak-reports"
+
+
+def test_circleci_config_is_kept_without_force(tmp_path):
+    path = tmp_path / ".circleci" / "config.yml"
+    path.parent.mkdir()
+    path.write_text("# mine\n", encoding="utf-8")
+    result = scaffold_ci(tmp_path, provider="circleci")
+    assert path in result.kept and path.read_text() == "# mine\n"
+    assert any("by hand" in note for note in result.notes)
+    forced = scaffold_ci(tmp_path, provider="circleci", force=True)
+    assert "agentleak-privacy-gate" in path.read_text()
+    assert not any("by hand" in note for note in forced.notes)
+
+
+def test_circleci_badge_uses_the_default_branch(tmp_path):
+    repo = _git_repo(tmp_path, "git@github.com:acme/agent.git")
+    _write_origin_head(repo, "develop")
+    assert "/gh/acme/agent/tree/develop.svg" in scaffold_ci(repo, provider="circleci").badge
+
+
 def test_unknown_provider_is_a_usage_error_and_writes_nothing(tmp_path):
     result = runner.invoke(app, ["init", str(tmp_path / "p"), "--ci", "--ci-provider", "travis"])
     assert result.exit_code == 2
-    assert "github, gitlab, jenkins" in result.output
+    assert "github, gitlab, jenkins, circleci" in result.output
     assert not (tmp_path / "p" / "agentleak.yaml").exists()
     with pytest.raises(ValueError):
         scaffold_ci(tmp_path, provider="travis")

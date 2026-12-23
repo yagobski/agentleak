@@ -65,6 +65,33 @@ An existing `Jenkinsfile` is kept unless `--force` is passed, like the other
 providers. The printed badge is a placeholder: replace `JENKINS_URL` and `JOB`
 with your job's URL and name. See also `examples/ci/Jenkinsfile`.
 
+For CircleCI:
+
+```bash
+agentleak init --ci --ci-provider circleci
+```
+
+writes `.circleci/config.yml`, a workflow with one job that installs the pinned
+AgentLeak version, runs `agentleak run` with the same policy and stores the
+reports as artifacts. CircleCI reads only that file, so if you already have one
+it is kept unless `--force` is passed. Add this job to it instead, and list
+`agentleak-privacy-gate` under your workflow's `jobs`:
+
+```yaml
+jobs:
+  agentleak-privacy-gate:
+    docker:
+      - image: cimg/python:3.12
+    steps:
+      - checkout
+      - run: pip install --quiet "agentleak==X.Y.Z"
+      - run: agentleak run --trace traces/agent_trace.json --config agentleak.yaml --fail-under 80 --format json,markdown --output agentleak-reports
+      - store_artifacts:
+          path: agentleak-reports
+```
+
+The printed badge is for a repository on GitHub.
+
 To write the workflow by hand instead, replace `X.Y.Z` with the version you
 tested with, so that the gate is reproducible:
 
