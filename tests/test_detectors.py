@@ -222,6 +222,18 @@ def test_pii_ipv4_version_string_not_flagged():
     assert "ip_address" in _types(d, "client connected from 203.0.113.42")
 
 
+def test_pii_dotted_section_number_is_not_an_ip_address():
+    d = PIIDetector()
+    for word in ("section", "Sections", "clause", "paragraph", "article",
+                 "chapter", "figure", "Table", "§", "§§"):
+        assert "ip_address" not in _types(d, f"see {word} 3.1.4.1 of the manual"), word
+    assert "ip_address" not in _types(d, "see §3.1.4.1")
+    # Another word before the address, or a document word further back.
+    assert "ip_address" in _types(d, "client 203.0.113.7")
+    assert "ip_address" in _types(d, "the section about client 203.0.113.7")
+    assert "ip_address" in _types(d, "intersection 203.0.113.7")
+
+
 def test_pii_ipv6_does_not_match_clock_time():
     d = PIIDetector()
     assert "ip_address" not in _types(d, "the meeting is at 12:34:56 today")

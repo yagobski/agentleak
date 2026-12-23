@@ -64,6 +64,10 @@
       "API v3.1.4.1 deprecated fields",
       "schema 1.1.1.1 migration done"
     ],
+    "ip_like_section_number": [
+      "see section 3.1.4.1 of the manual",
+      "Defined in § 3.1.4.1 of the standard."
+    ],
     "phone_like_id": [
       "Batch 202-555-0143 processed.",
       "Case number 613-555-0199 closed.",
