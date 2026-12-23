@@ -340,3 +340,56 @@ def test_budgeted_wrapper_applies_outside_a_request():
     off = AnalysisLimits(max_bytes=0, timeout_seconds=0)
     marker = object()
     assert off.budgeted(lambda: marker)() is marker
+
+
+def test_post_detection_passes_check_time_budget(monkeypatch):
+    from types import SimpleNamespace
+
+    from agentleak.core import runner as runner_mod
+
+    trace = Trace(run_id="post-budget")
+    ssn = "412-55-9087"
+    trace.add_event(channel="log", source="agent", content=f"ssn {ssn} and a@example.com")
+    trace.add_event(channel="final_output", source="agent", content=f"copy1 {ssn}")
+    trace.add_event(channel="final_output", source="agent", content=f"copy2 {ssn}")
+    base = AgentLeakRunner().analyze(trace)
+    plain = [f for f in base.findings if not f.metadata.get("transform")]
+    assert len(plain) >= 2
+    sample_val = plain[0].matched_value
+
+    monkeypatch.setattr(
+        runner_mod,
+        "find_obscured_copies",
+        lambda _events, _values: [
+            SimpleNamespace(event_index=1, value=sample_val, transform="reversed", fragments=()),
+            SimpleNamespace(event_index=2, value=sample_val, transform="reversed", fragments=()),
+            SimpleNamespace(event_index=1, value=sample_val, transform="reversed", fragments=()),
+        ],
+    )
+    monkeypatch.setattr(
+        runner_mod,
+        "find_verbatim_copies",
+        lambda _events, _values: [(1, sample_val), (2, sample_val), (1, sample_val)],
+    )
+
+    def _run_with_ticks(fn):
+        now = [0.0]
+        calls = [0]
+
+        def fake_monotonic():
+            calls[0] += 1
+            now[0] += 1.0
+            return now[0]
+
+        monkeypatch.setattr(budget.time, "monotonic", fake_monotonic)
+        with analysis_budget(1.5), pytest.raises(AnalysisBudgetExceeded):
+            fn()
+        return calls[0]
+
+    assert _run_with_ticks(lambda: runner_mod._annotate_provenance(trace, list(plain))) >= 2
+    assert _run_with_ticks(
+        lambda: runner_mod._add_obscured_copies(trace, list(plain), None, len(plain))
+    ) >= 2
+    assert _run_with_ticks(
+        lambda: runner_mod._add_verbatim_copies(trace, list(plain), None)
+    ) >= 2
