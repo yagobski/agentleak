@@ -18,7 +18,7 @@ def test_docs_quote_the_ci_coverage_threshold_and_lint_command() -> None:
 
     contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
     agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-    pr_template = (ROOT / ".github" / "pull_request_template.md").read_text(encoding="utf-8")
+    pr_template = (ROOT / ".github" / "PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
 
     assert f"at or above {threshold}%" in contributing
     assert f"≥{threshold}% coverage" in agents
