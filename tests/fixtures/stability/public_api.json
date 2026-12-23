@@ -221,6 +221,8 @@
           "path"
         ],
         "options": [
+          "--ci",
+          "--ci-provider",
           "--force"
         ]
       },

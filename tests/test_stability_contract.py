@@ -252,12 +252,36 @@ def test_gate_exit_codes(args, expected, tmp_path, monkeypatch):
     assert result.exit_code == expected, result.output
 
 
+def _additions(frozen: dict[str, Any], current: dict[str, Any]) -> list[str]:
+    """What the current surface has that the snapshot lacks, in words."""
+    added = [
+        line.replace(" removed", " added")
+        for line in _cli_problems("agentleak", current["cli"], frozen["cli"])
+    ]
+    added += [f"agentleak.{name} added" for name in sorted(set(current["python"]) - set(frozen["python"]))]
+    return added
+
+
 def test_snapshot_records_the_current_surface():
     """Additions are allowed, but they are recorded so that they become frozen too."""
     current = snap.public_api()
     assert current == FROZEN, (
-        f"the public surface changed; if the change is intended, run `{UPDATE}` and commit the result"
+        "the public surface differs from tests/fixtures/stability/public_api.json: "
+        f"{_additions(FROZEN, current) or 'see the other tests in this file for removals'}. "
+        f"If the change is intended, run `{UPDATE}` and commit the result."
     )
+
+
+def test_additions_are_named():
+    grown = json.loads(json.dumps(FROZEN))
+    grown["cli"]["commands"]["init"]["options"].append("--brand-new")
+    grown["cli"]["commands"]["attest"] = {"options": [], "arguments": []}
+    grown["python"]["NewThing"] = {"kind": "class"}
+    assert _additions(FROZEN, grown) == [
+        "agentleak init: option --brand-new added",
+        "agentleak attest: command added",
+        "agentleak.NewThing added",
+    ]
 
 
 # ---------------------------------------------------------------------------

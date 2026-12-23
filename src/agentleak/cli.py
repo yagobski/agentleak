@@ -92,9 +92,21 @@ _register_import(app)
 def init(
     path: str = typer.Argument(".", help="Directory to initialize."),
     force: bool = typer.Option(False, "--force", help="Overwrite an existing config."),
+    ci: bool = typer.Option(
+        False, "--ci",
+        help="Also write a CI privacy gate: the workflow, a starter policy and a README badge.",
+    ),
+    ci_provider: str = typer.Option(
+        "github", "--ci-provider", help="CI system for --ci: github or gitlab.",
+    ),
 ) -> None:
     """Scaffold an AgentLeak project (config + folders + a sample trace)."""
     root = os.path.abspath(path)
+    if ci:
+        # The CI scaffold owns the whole flow (ci_scaffold.py).
+        from .ci_scaffold import run_init_ci
+
+        raise typer.Exit(code=run_init_ci(root, provider=ci_provider, force=force))
     os.makedirs(root, exist_ok=True)
     for sub in ("scenarios", "reports", "traces"):
         os.makedirs(os.path.join(root, sub), exist_ok=True)
