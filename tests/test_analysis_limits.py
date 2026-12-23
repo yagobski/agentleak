@@ -286,3 +286,24 @@ def test_budgeted_wrapper_applies_outside_a_request():
     off = AnalysisLimits(max_bytes=0, timeout_seconds=0)
     marker = object()
     assert off.budgeted(lambda: marker)() is marker
+
+
+def test_meta_publishes_analysis_limits(tmp_path, monkeypatch):
+    default_client = _client(tmp_path / "default", monkeypatch)
+    assert default_client.get("/api/meta").json()["analysis_limits"] == AnalysisLimits().describe()
+
+    configured_client = _client(
+        tmp_path / "configured",
+        monkeypatch,
+        **{MAX_BYTES_ENV: "4096", TIMEOUT_ENV: "2.5", SCAN_TIMEOUT_ENV: "10"},
+    )
+    assert (
+        configured_client.get("/api/meta").json()["analysis_limits"]
+        == AnalysisLimits(4096, 2.5, 10.0).describe()
+    )
+
+    local_client = _client(tmp_path / "local", monkeypatch, local=True)
+    assert (
+        local_client.get("/api/meta").json()["analysis_limits"]
+        == AnalysisLimits.from_env(local_mode=True).describe()
+    )

@@ -1413,6 +1413,7 @@ def create_app(  # noqa: ANN201
             },
             "agent_types": registry.frameworks(),
             "agent_card_url": "/.well-known/agent-card.json",
+            "analysis_limits": _analysis_limits.describe(),
             "documentation": {
                 "humans": "/docs",
                 "developers": "/docs/developers",
