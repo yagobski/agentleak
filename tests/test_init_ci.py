@@ -19,6 +19,7 @@ from agentleak.ci_scaffold import (
     STARTER_FAIL_UNDER,
     action_ref,
     badge_markdown,
+    default_branch,
     github_workflow,
     gitlab_ci,
     remote_slug,
@@ -245,3 +246,63 @@ def test_unknown_provider_is_a_usage_error_and_writes_nothing(tmp_path):
     assert not (tmp_path / "p" / "agentleak.yaml").exists()
     with pytest.raises(ValueError):
         scaffold_ci(tmp_path, provider="jenkins")
+
+
+def _write_origin_head(repo: Path, target: str) -> None:
+    head = repo / ".git" / "refs" / "remotes" / "origin" / "HEAD"
+    head.parent.mkdir(parents=True, exist_ok=True)
+    head.write_text(f"ref: refs/remotes/origin/{target}\n", encoding="utf-8")
+
+
+def test_default_branch_is_used_for_github_workflow_and_gitlab_badge(tmp_path):
+    repo = _git_repo(tmp_path / "gh", "git@github.com:acme/agent.git")
+    _write_origin_head(repo, "develop")
+    assert default_branch(repo) == "develop"
+
+    scaffold_ci(repo, provider="github")
+    wf = yaml.safe_load((repo / ".github" / "workflows" / "agentleak.yml").read_text())
+    assert wf[True]["push"]["branches"] == ["develop"]
+
+    gl_repo = _git_repo(tmp_path / "gl", "git@gitlab.com:acme/agent.git")
+    _write_origin_head(gl_repo, "develop")
+    gl_result = scaffold_ci(gl_repo, provider="gitlab")
+    assert "/badges/develop/pipeline.svg" in gl_result.badge
+    assert not any("replace 'main'" in note for note in gl_result.notes)
+
+
+def test_missing_origin_head_falls_back_to_current_defaults(tmp_path):
+    repo = _git_repo(tmp_path, "git@gitlab.com:acme/agent.git")
+    assert default_branch(repo) == ""
+
+    wf = yaml.safe_load(github_workflow(default_branch=default_branch(repo) or None))
+    assert wf[True]["push"]["branches"] == ["main", "master"]
+
+    gl_result = scaffold_ci(repo, provider="gitlab")
+    assert "/badges/main/pipeline.svg" in gl_result.badge
+    assert any("replace 'main'" in note for note in gl_result.notes)
+
+
+@pytest.mark.parametrize("bad_branch", [
+    "main]\n  evil: true",
+    "main)(https://evil.example)",
+    "feature;rm -rf /",
+    "../main",
+    "/main",
+    "main/",
+])
+def test_hostile_default_branch_is_rejected(tmp_path, bad_branch):
+    repo = _git_repo(tmp_path, "git@gitlab.com:acme/agent.git")
+    _write_origin_head(repo, bad_branch)
+    assert default_branch(repo) == ""
+
+    wf = yaml.safe_load(github_workflow(default_branch=bad_branch))
+    assert wf[True]["push"]["branches"] == ["main", "master"]
+    assert "/badges/main/pipeline.svg" in badge_markdown(
+        "gitlab", "acme/agent", default_branch=bad_branch
+    )
+
+
+def test_default_branch_accepts_slashed_branch_names(tmp_path):
+    repo = _git_repo(tmp_path, "git@github.com:acme/agent.git")
+    _write_origin_head(repo, "release/1.2_rc-1")
+    assert default_branch(repo) == "release/1.2_rc-1"

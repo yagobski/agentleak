@@ -43,6 +43,7 @@ SAMPLE_SCENARIO = "healthcare_clean_referral"
 
 _RELEASE_RE = re.compile(r"^\d+\.\d+\.\d+$")
 _SAFE_SLUG_RE = re.compile(r"^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+$")
+_SAFE_BRANCH_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
 
 
 @dataclass
@@ -126,12 +127,43 @@ UPLOAD_ARTIFACT_ACTION = (
 )
 
 
-def github_workflow(*, working_directory: str = ".", version: str = __version__) -> str:
+def _safe_branch(name: str | None) -> str:
+    if not name or not _SAFE_BRANCH_RE.match(name) or ".." in name:
+        return ""
+    if name.startswith("/") or name.endswith("/"):
+        return ""
+    return name
+
+
+def default_branch(git_root: Path | None) -> str:
+    """The default branch of ``origin`` from ``.git/refs/remotes/origin/HEAD``,
+    or ``""`` when the file is absent, unreadable, or holds an unsafe name."""
+    if git_root is None:
+        return ""
+    head_ref = git_root / ".git" / "refs" / "remotes" / "origin" / "HEAD"
+    try:
+        text = head_ref.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+    prefix = "ref: refs/remotes/origin/"
+    if not text.startswith(prefix):
+        return ""
+    return _safe_branch(text[len(prefix):].strip())
+
+
+def github_workflow(
+    *,
+    working_directory: str = ".",
+    version: str = __version__,
+    default_branch: str | None = None,
+) -> str:
     workdir = (
         f"          working-directory: {json.dumps(working_directory)}\n"
         if working_directory not in ("", ".") else ""
     )
     prefix = "" if working_directory in ("", ".") else working_directory.rstrip("/") + "/"
+    branch = _safe_branch(default_branch)
+    branches = f"[{branch}]" if branch else "[main, master]"
     return f"""\
 # Written by `agentleak init --ci` (AgentLeak {version}).
 # Guide: {DOCS_URL}
@@ -145,7 +177,7 @@ name: AgentLeak privacy gate
 on:
   pull_request:
   push:
-    branches: [main, master]
+    branches: {branches}
 
 permissions:
   contents: read
@@ -215,11 +247,17 @@ agentleak-privacy-gate:
 """
 
 
-def badge_markdown(provider: str, slug: str) -> str:
+def badge_markdown(
+    provider: str,
+    slug: str,
+    *,
+    default_branch: str | None = None,
+) -> str:
     if provider == "gitlab":
         project = slug or "GROUP/PROJECT"
+        branch = _safe_branch(default_branch) or "main"
         base = f"https://gitlab.com/{project}"
-        return f"[![pipeline]({base}/badges/main/pipeline.svg)]({base}/-/pipelines)"
+        return f"[![pipeline]({base}/badges/{branch}/pipeline.svg)]({base}/-/pipelines)"
     repo = slug or "OWNER/REPO"
     url = f"https://github.com/{repo}/actions/workflows/agentleak.yml"
     return f"[![AgentLeak privacy gate]({url}/badge.svg)]({url})"
@@ -251,10 +289,11 @@ def scaffold_ci(root: str | os.PathLike[str], *, provider: str = "github",
     git_root = find_git_root(project)
     ci_root = git_root or project
     workdir = "." if ci_root == project else project.relative_to(ci_root).as_posix()
+    branch = default_branch(git_root)
 
     if provider == "github":
         target = ci_root / ".github" / "workflows" / "agentleak.yml"
-        text = github_workflow(working_directory=workdir)
+        text = github_workflow(working_directory=workdir, default_branch=branch or None)
         host = "github.com"
     else:
         target = ci_root / ".gitlab" / "agentleak.gitlab-ci.yml"
@@ -278,7 +317,7 @@ def scaffold_ci(root: str | os.PathLike[str], *, provider: str = "github",
         result.sample_trace = True
 
     slug = remote_slug(git_root, host)
-    result.badge = badge_markdown(provider, slug)
+    result.badge = badge_markdown(provider, slug, default_branch=branch or None)
     if not slug:
         placeholder = "GROUP/PROJECT" if provider == "gitlab" else "OWNER/REPO"
         result.notes.append(f"Replace {placeholder} in the badge with your repository.")
@@ -286,7 +325,10 @@ def scaffold_ci(root: str | os.PathLike[str], *, provider: str = "github",
         result.notes.append(
             "Add to .gitlab-ci.yml:  include: [{local: .gitlab/agentleak.gitlab-ci.yml}]"
         )
-        result.notes.append("The badge shows the whole pipeline; replace 'main' if your default branch differs.")
+        if not branch:
+            result.notes.append(
+                "The badge shows the whole pipeline; replace 'main' if your default branch differs."
+            )
     if result.sample_trace:
         result.notes.append(
             f"{TRACE_RELATIVE} is a clean sample, so the first run is green without testing "
@@ -360,6 +402,7 @@ __all__ = [
     "ScaffoldResult",
     "action_ref",
     "badge_markdown",
+    "default_branch",
     "find_git_root",
     "github_workflow",
     "gitlab_ci",
