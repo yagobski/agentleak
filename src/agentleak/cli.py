@@ -83,6 +83,9 @@ _register_selftest(app)
 from .interop.cli import register as _register_import  # noqa: E402
 
 _register_import(app)
+from .attest.cli import register as _register_attest  # noqa: E402
+
+_register_attest(app)
 
 
 # ----------------------------------------------------------------------

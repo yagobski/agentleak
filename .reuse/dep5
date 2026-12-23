@@ -79,3 +79,10 @@ Comment: Generated frontend bundle; the source lives in src/agentleak/web/fronte
 Files: docs/* *.md
 Copyright: 2026 AgentLeak contributors
 License: MIT
+
+Files: tests/fixtures/cyclonedx/*.json
+Copyright: OWASP Foundation and the CycloneDX contributors
+License: Apache-2.0
+Comment: Unmodified JSON schemas from https://github.com/CycloneDX/specification
+ (schema/), commit 52dc6af1178c975df9b4e880ed34fee682daa7de. Used by the tests
+ to validate the CycloneDX 1.7 output; not part of the wheel.
