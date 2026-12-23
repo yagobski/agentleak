@@ -453,6 +453,11 @@ platform's pickers and Connect snippets.
 | CrewAI | `agentleak.integrations.crewai.CrewAICallback` |
 | AutoGen | `agentleak.integrations.autogen.trace_from_messages` |
 | OpenAI Swarm, Agents SDK | `agentleak.integrations.openai_swarm.trace_from_messages` |
+| Claude Agent SDK | `agentleak.integrations.claude_agent_sdk.trace_from_stream` |
+| OpenAI Agents SDK tracing | `agentleak.integrations.openai_agents.tracing_processor` |
+| Strands Agents | `agentleak.integrations.strands.trace_from_messages` |
+| Agno | `agentleak.integrations.agno.trace_from_run` |
+| A2A | `agentleak.integrations.a2a.trace_from_events` |
 | LlamaIndex | `agentleak.integrations.llamaindex.trace_from_response` |
 | Semantic Kernel | `agentleak.integrations.semantic_kernel.trace_from_chat_history` |
 | Pydantic AI | `agentleak.integrations.pydantic_ai.trace_from_messages` |

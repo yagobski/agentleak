@@ -127,6 +127,69 @@ with agentleak.watch({p!r}) as run:
 print(run.report.risk_index, run.report.verdict)"""
 
 
+def _claude_agent_sdk(p: str) -> str:
+    return f"""{_HEAD}
+import agentleak
+from agentleak.integrations.claude_agent_sdk import trace_from_stream
+
+# Inside your async function, pass the stream from query() or receive_response().
+async with agentleak.watch({p!r}) as run:
+    run.ingest(await trace_from_stream(messages))
+
+print(run.report.risk_index, run.report.verdict)"""
+
+
+def _openai_agents(p: str) -> str:
+    return f"""{_HEAD}
+import agentleak
+from agents import Runner
+from agents.tracing import add_trace_processor
+from agentleak.integrations.openai_agents import tracing_processor
+
+# Register once at startup. Existing exporters remain active.
+add_trace_processor(tracing_processor())
+with agentleak.watch({p!r}) as run:
+    result = Runner.run_sync(agent, "Summarize the request")
+
+print(run.report.risk_index, run.report.verdict)"""
+
+
+def _strands(p: str) -> str:
+    return f"""{_HEAD}
+import agentleak
+from agentleak.integrations.strands import trace_from_messages
+
+with agentleak.watch({p!r}) as run:
+    agent("Summarize the request")
+    run.ingest(trace_from_messages(agent.messages))
+
+print(run.report.risk_index, run.report.verdict)"""
+
+
+def _agno(p: str) -> str:
+    return f"""{_HEAD}
+import agentleak
+from agentleak.integrations.agno import trace_from_run
+
+with agentleak.watch({p!r}) as run:
+    result = agent.run("Summarize the request")
+    run.ingest(trace_from_run(result))
+
+print(run.report.risk_index, run.report.verdict)"""
+
+
+def _a2a(p: str) -> str:
+    return f"""{_HEAD}
+import agentleak
+from agentleak.integrations.a2a import trace_from_events
+
+# Pass your A2A messages, tasks or streaming responses, and optionally the card.
+with agentleak.watch({p!r}) as run:
+    run.ingest(trace_from_events(events, agent_card=card))
+
+print(run.report.risk_index, run.report.verdict)"""
+
+
 def _llamaindex(p: str) -> str:
     return f"""{_HEAD}
 import agentleak
@@ -236,6 +299,11 @@ for _fw in (
     AgentFramework("crewai", "CrewAI", _crewai),
     AgentFramework("autogen", "AutoGen", _autogen),
     AgentFramework("openai_swarm", "OpenAI Swarm / Agents SDK", _openai_swarm),
+    AgentFramework("claude_agent_sdk", "Claude Agent SDK", _claude_agent_sdk),
+    AgentFramework("openai_agents", "OpenAI Agents SDK (TracingProcessor)", _openai_agents),
+    AgentFramework("strands", "Strands Agents", _strands),
+    AgentFramework("agno", "Agno", _agno),
+    AgentFramework("a2a", "A2A (Agent2Agent)", _a2a),
     AgentFramework("llamaindex", "LlamaIndex", _llamaindex),
     AgentFramework("semantic_kernel", "Semantic Kernel", _semantic_kernel),
     AgentFramework("pydantic_ai", "Pydantic AI", _pydantic_ai),
