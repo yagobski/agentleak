@@ -139,6 +139,8 @@ export interface LeaderboardEntry {
 
 export interface Report {
   scoring: string
+  score_version?: string
+  agentleak_version?: string
   project: string
   run_id: string
   agent_name: string

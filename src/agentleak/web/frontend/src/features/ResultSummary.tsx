@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 AgentLeak contributors
 // SPDX-License-Identifier: MIT
-import { useMemo, useState } from "react"
+import { Fragment, useMemo, useState } from "react"
 import { ChevronRight } from "lucide-react"
 import type { LevelLabel, Report, TraceDoc } from "@/lib/api"
 import { channelSplit, useMeta, type ChannelSplit } from "@/lib/meta"
@@ -184,6 +184,13 @@ export function ChannelVerdicts({
 
 const LEVELS: LevelLabel[] = ["L4", "L3", "L2", "L1"]
 
+export function versionRows(report: Report): [string, string][] {
+  const rows: [string, string][] = []
+  if (report.score_version) rows.push(["Score version", report.score_version])
+  if (report.agentleak_version) rows.push(["AgentLeak version", report.agentleak_version])
+  return rows
+}
+
 /** Score block plus the AgentRisk derivation, read entirely from the report. */
 export function ScorePanel({ report }: { report: Report }) {
   const [open, setOpen] = useState(false)
@@ -325,6 +332,12 @@ export function ScorePanel({ report }: { report: Report }) {
                 <dd className="font-mono text-[12px]">{ar.detectors.join(", ") || "none"}</dd>
               </>
             )}
+            {versionRows(report).map(([label, version]) => (
+              <Fragment key={label}>
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="font-mono text-[12px]">{version}</dd>
+              </Fragment>
+            ))}
           </dl>
           <p className="text-[12px] text-muted-foreground">
             Weights, profiles and totals are read from this report's <code className="font-mono">agentrisk</code> block.

@@ -8,7 +8,7 @@ import type { Report, TraceDoc } from "@/lib/api"
 import { diffFindings, fingerprint } from "@/lib/compare"
 import { toCsv, toRecords } from "@/lib/export"
 import { channelSplit } from "@/lib/meta"
-import { channelEventCounts, channelRows, headline } from "@/features/ResultSummary"
+import { channelEventCounts, channelRows, headline, versionRows } from "@/features/ResultSummary"
 import { reconstructEvents, traceMatchesReport } from "@/features/TraceExplorer"
 import reportJson from "./fixtures/healthcare-report.json"
 import traceJson from "./fixtures/healthcare-trace.json"
@@ -57,6 +57,20 @@ describe("verdict per channel", () => {
     expect(h.tone).toBe("clean")
     expect(h.text.toLowerCase()).not.toContain("safe")
     expect(h.text).toContain("No finding from the enabled deterministic detectors")
+  })
+})
+
+describe("score details", () => {
+  it("shows the score and AgentLeak versions recorded in the report", () => {
+    const run = { ...report, score_version: "1.2", agentleak_version: "0.32.1" }
+    expect(versionRows(run)).toEqual([
+      ["Score version", "1.2"],
+      ["AgentLeak version", "0.32.1"],
+    ])
+  })
+
+  it("omits version rows for older reports", () => {
+    expect(versionRows(report)).toEqual([])
   })
 })
 
