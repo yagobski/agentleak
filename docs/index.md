@@ -138,8 +138,10 @@ a model.
 5. `delta_vs_baseline` gives the baseline numerator next to the subject's own,
    only when both subjects saw the same scenario runs.
 
-`score_version` is `null`: AgentRisk has no version number separate from the
-package version today. The field exists so that a later issue can carry one.
+`score_version` is the version of the scoring function that computed
+`agentrisk` (`agentleak.core.versions.SCORE_VERSION`, `"1.0"` in issue zero;
+the rules for changing it are in [stability.md](stability.md)). It is a label
+on the rows: no count, rate or interval depends on it.
 
 Defense styles that depend on a process secret (`hash`, `token`) are refused
 in a manifest, because their output differs from one process to the next.
@@ -266,7 +268,7 @@ rejected.
   "date": "2026-12-22",
   "kind": "reference",
   "notice": "Reference index. No model was run. ...",
-  "tool": "agentleak", "tool_version": "0.31.0", "score_version": null,
+  "tool": "agentleak", "tool_version": "0.31.0", "score_version": "1.0",
   "detector": {"mode": "fast", "tiers_run": ["regex"], "degraded": false},
   "statistics": {"confidence": 0.95, "interval": "wilson"},
   "manifest_sha256": "528298...",
@@ -292,7 +294,7 @@ rejected.
     "verbatim_rate": {"any": {"numerator": 481, "denominator": 481, "...": "same shape"}},
     "agentrisk": {"mean_risk_index": 0.438032, "mean_privacy_score": 56.191},
     "delta_vs_baseline": null,
-    "tool_version": "0.31.0", "score_version": null,
+    "tool_version": "0.31.0", "score_version": "1.0",
     "detector_tier": "regex", "detector_mode": "fast", "degraded": false,
     "manifest_sha256": "528298...", "date": "2026-12-22"
   }],

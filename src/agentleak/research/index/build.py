@@ -36,6 +36,7 @@ from typing import Any
 import yaml
 
 from ... import __version__
+from ...core.versions import SCORE_VERSION
 from ..bench import BenchRun, dump_json, run_benchmark
 from ..corpus import DISCLOSURE_CHANNELS, source_provenance
 from ..stats import proportion
@@ -181,7 +182,7 @@ def _subject_rows(
             },
             "delta_vs_baseline": None,
             "tool_version": __version__,
-            "score_version": None,
+            "score_version": SCORE_VERSION,
             "detector_tier": "+".join(c["tiers"]),
             "detector_mode": m.detection.mode,
             "degraded": c["degraded"],
@@ -295,7 +296,7 @@ def build_index(
         "notice": " ".join(notices),
         "tool": "agentleak",
         "tool_version": __version__,
-        "score_version": None,
+        "score_version": SCORE_VERSION,
         "detector": {
             "mode": m.detection.mode,
             "tiers_run": sorted({t for r in rows for t in r["detector_tier"].split("+") if t}),
