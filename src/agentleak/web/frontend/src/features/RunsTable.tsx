@@ -80,7 +80,8 @@ export function RunsTable({
       value: (r) => r.id,
       cell: (r) => (
         <Link to={`/runs/${r.id}`} className="font-mono text-[12px] underline decoration-border underline-offset-2 hover:decoration-foreground" onClick={(e) => e.stopPropagation()}>
-          {r.id}
+          <span className="break-all">{r.id}</span>
+          <span className="mt-1 block break-all font-sans text-muted-foreground sm:hidden">{r.agent_name} {r.label}</span>
         </Link>
       ),
     },
@@ -90,7 +91,7 @@ export function RunsTable({
             id: "project",
             header: "Project",
             value: (r: RunRow) => r.project_name ?? r.project_id,
-            hideBelow: "md",
+            hideBelow: "xl",
             cell: (r: RunRow) => <span className="block max-w-[14rem] truncate" title={r.project_name}>{r.project_name ?? r.project_id}</span>,
           } satisfies Column<RunRow>,
         ]
@@ -98,6 +99,7 @@ export function RunsTable({
     {
       id: "agent",
       header: "Agent",
+      hideBelow: "sm",
       value: (r) => r.agent_name,
       cell: (r) => (
         <span className="block max-w-[16rem] truncate font-mono text-[12px]" title={r.agent_name}>
@@ -114,11 +116,11 @@ export function RunsTable({
       id: "blocked",
       header: "Gate",
       value: (r) => (r.blocked ? "blocked" : "passed"),
-      hideBelow: "md",
+      hideBelow: "xl",
       cell: (r) => (r.blocked ? <span className="text-[12px] font-medium text-sev-l4">blocked</span> : <span className="text-[12px] text-muted-foreground">passed</span>),
     },
-    { id: "source", header: "Source", value: (r) => r.source, hideBelow: "lg", cell: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.source}</span> },
-    { id: "created", header: "Stored", value: (r) => r.created_at, hideBelow: "md", cell: (r) => <span className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">{formatStamp(r.created_at)}</span> },
+    { id: "source", header: "Source", value: (r) => r.source, hideBelow: "xl", cell: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.source}</span> },
+    { id: "created", header: "Stored", value: (r) => r.created_at, hideBelow: "xl", cell: (r) => <span className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">{formatStamp(r.created_at)}</span> },
     ...extraColumns,
   ]
 
@@ -136,7 +138,7 @@ export function RunsTable({
       selection={compare ? { selected, onChange: setSelected, max: 2, label: (r) => r.id } : undefined}
       toolbar={
         <>
-          <div className="relative min-w-[160px] flex-1 sm:max-w-[16rem]">
+          <div className="relative min-w-[160px] flex-1 max-sm:basis-full sm:max-w-[16rem]">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Run, agent, label, project" aria-label="Search runs" data-shortcut="search" className="h-8 pl-8 text-[13px]" />
           </div>

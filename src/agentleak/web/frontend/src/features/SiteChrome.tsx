@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 AgentLeak contributors
 // SPDX-License-Identifier: MIT
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import { Link } from "react-router-dom"
-import { Monitor, Moon, Sun } from "lucide-react"
+export { ThemeToggle as ThemeSwitch } from "./ThemeToggle"
 import { AgentLeakLogo } from "@/features/AgentLeakLogo"
 
 export const PAPER_URL = "https://arxiv.org/abs/2602.11510"
@@ -76,57 +76,6 @@ export function usePageMeta(title: string, description: string, options: PageMet
       document.head.appendChild(schema)
     }
   }, [description, options.noIndex, options.type, structuredData, title])
-}
-
-type SiteTheme = "system" | "light" | "dark"
-
-function applySiteTheme(theme: SiteTheme) {
-  if (typeof window === "undefined") return
-  const prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches
-  const light = theme === "light" || (theme === "system" && prefersLight)
-  document.documentElement.toggleAttribute("data-site-theme", light)
-  if (light) document.documentElement.setAttribute("data-site-theme", "light")
-}
-
-/** Cursor-style three-state theme switch, persisted per browser. */
-export function ThemeSwitch() {
-  const [theme, setTheme] = useState<SiteTheme>(
-    () =>
-      typeof window === "undefined"
-        ? "dark"
-        : (localStorage.getItem("agentleak-site-theme") as SiteTheme) || "dark",
-  )
-  useEffect(() => {
-    localStorage.setItem("agentleak-site-theme", theme)
-    applySiteTheme(theme)
-    if (theme !== "system") return
-    const media = window.matchMedia("(prefers-color-scheme: light)")
-    const onChange = () => applySiteTheme("system")
-    media.addEventListener("change", onChange)
-    return () => media.removeEventListener("change", onChange)
-  }, [theme])
-  const options: { value: SiteTheme; icon: React.ReactNode; label: string }[] = [
-    { value: "system", icon: <Monitor />, label: "System theme" },
-    { value: "light", icon: <Sun />, label: "Light theme" },
-    { value: "dark", icon: <Moon />, label: "Dark theme" },
-  ]
-  return (
-    <div className="cursor-theme-switch" role="radiogroup" aria-label="Color theme">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={theme === option.value}
-          aria-label={option.label}
-          data-active={theme === option.value}
-          onClick={() => setTheme(option.value)}
-        >
-          {option.icon}
-        </button>
-      ))}
-    </div>
-  )
 }
 
 export function Brand({ siteHome = false }: { siteHome?: boolean }) {

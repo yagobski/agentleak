@@ -1,136 +1,94 @@
 // SPDX-FileCopyrightText: 2026 AgentLeak contributors
 // SPDX-License-Identifier: MIT
 import { useEffect, useState } from "react"
-import { Link } from "react-router-dom"
-import { FolderPlus, ListChecks, ScanSearch, Swords } from "lucide-react"
+import { Link, useNavigate } from "react-router-dom"
+import { Activity, ArrowRight, Bot, CircleAlert, FileUp, FolderPlus, Play, ScanSearch, ShieldX, Terminal, type LucideIcon } from "lucide-react"
 import { api, type Overview, type OverviewAgent, type Stats } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { DataTable, type Column } from "@/components/DataTable"
 import { channelWords } from "@/features/Brief"
 import { LevelChip, VerdictLabel } from "@/features/Chips"
 import { formatStamp, RunsTable, type RunRow } from "@/features/RunsTable"
+import { TraceGraphic } from "@/features/TraceGraphic"
+import { NewProjectDialog } from "./Projects"
 import { PageHeader } from "@/layout/AppShell"
 
 import { FIRST_SCENARIO } from "@/pages/Welcome"
 
-function Stat({ label, value, note }: { label: string; value: React.ReactNode; note?: string }) {
+function Stat({ label, value, note, icon: Icon, tone = "text-primary" }: {
+  label: string; value: React.ReactNode; note?: string; icon: LucideIcon; tone?: string
+}) {
   return (
-    <div className="min-w-0 border-border py-1 sm:border-l sm:pl-4 sm:first:border-l-0 sm:first:pl-0">
-      <dt className="text-[12px] text-muted-foreground">{label}</dt>
-      <dd className="mt-1 font-mono text-2xl leading-none tnum">{value}</dd>
-      {note && <dd className="mt-1 text-[11px] text-muted-foreground">{note}</dd>}
+    <div className="min-w-0 rounded-lg border bg-card p-4 lg:p-5">
+      <dt className="flex items-center gap-2 text-sm font-medium">
+        <Icon className={"size-[18px] shrink-0 " + tone} aria-hidden />{label}
+      </dt>
+      <dd className="mt-3 text-3xl font-semibold leading-none tracking-tight tnum">{value}</dd>
+      {note && <dd className="mt-2 text-xs text-muted-foreground">{note}</dd>}
     </div>
   )
 }
 
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
-  return (
-    <li className="grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 border-b border-border px-4 py-4 last:border-b-0 sm:px-5">
-      <span aria-hidden className="mt-0.5 flex size-6 items-center justify-center rounded-full border border-border font-mono text-[12px]">
-        {n}
-      </span>
-      <div className="min-w-0">
-        <h3 className="text-sm font-medium">{title}</h3>
-        {children}
-      </div>
-    </li>
-  )
-}
-
-function Cmd({ children }: { children: string }) {
-  return (
-    <pre className="mt-2 overflow-x-auto rounded-md border border-border bg-muted/50 px-3 py-2 font-mono text-[12px]">
-      <code>{children}</code>
-    </pre>
-  )
-}
-
-/** First visit: three steps, each one a thing to click or a line to paste. */
 function GetStarted() {
+  const navigate = useNavigate()
   return (
-    <section aria-labelledby="get-started" className="max-w-3xl rounded-lg border border-border bg-card">
-      <div className="border-b border-border px-4 py-4 sm:px-5">
-        <h2 id="get-started" className="text-base font-medium">
-          Find out whether an agent leaks, in three steps
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          AgentLeak reads what an agent wrote while it worked (tool calls, shared memory, messages to other agents, logs,
-          files) and tells you which sensitive data left through which of them. Nothing leaves this machine.
-        </p>
-        <div className="mt-3">
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/welcome">
-              <ListChecks /> Start the guided setup
-            </Link>
-          </Button>
+    <div className="space-y-5">
+      <section className="relative isolate overflow-hidden rounded-lg border bg-card p-6 lg:p-9">
+        <div className="absolute inset-y-0 right-0 -z-10 hidden w-[46%] bg-[radial-gradient(ellipse_at_center,hsl(var(--primary)/.16),transparent_72%)] lg:block">
+          <TraceGraphic />
         </div>
+        <div className="max-w-lg lg:w-[53%]">
+          <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-primary"><ScanSearch className="size-5" /> Sample analysis</div>
+          <h2 className="text-2xl font-semibold tracking-tight lg:text-3xl">See where sensitive data goes</h2>
+          <p className="mb-6 mt-2 text-[15px] leading-relaxed text-muted-foreground">
+            Follow a synthetic patient record through a healthcare agent. See what leaked into tools, messages and memory even though the final answer was clean.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild><Link to={"/analyze?scenario=" + FIRST_SCENARIO}><Play /> Analyze sample</Link></Button>
+            <Button asChild variant="outline"><Link to="/welcome">Guided setup <ArrowRight /></Link></Button>
+          </div>
+        </div>
+      </section>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <section className="flex flex-col items-start rounded-lg border bg-card p-6">
+          <FileUp className="mb-4 size-6 text-primary" />
+          <h2 className="text-lg font-semibold">Check a recorded trace</h2>
+          <p className="mb-5 mt-1 flex-1 text-sm leading-relaxed text-muted-foreground">Upload a JSON file for the workspace server to analyze. Use synthetic data on hosted workspaces.</p>
+          <Button asChild variant="outline"><Link to="/analyze?input=file">Upload a trace <ArrowRight /></Link></Button>
+        </section>
+        <section className="flex flex-col items-start rounded-lg border bg-card p-6">
+          <FolderPlus className="mb-4 size-6 text-primary" />
+          <h2 className="text-lg font-semibold">Track an agent over time</h2>
+          <p className="mb-5 mt-1 flex-1 text-sm leading-relaxed text-muted-foreground">Connect your agent to a project, save its runs and compare results after each change.</p>
+          <NewProjectDialog onCreated={p => navigate("/projects/" + p.id)} />
+        </section>
       </div>
-      <ol>
-        <Step n={1} title="See a leak the final answer hides">
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            A bundled healthcare run: the answer shown to the user is clean, the memory, the messages and the log are not.
-          </p>
-          <div className="mt-3">
-            <Button asChild>
-              <Link to={`/analyze?scenario=${FIRST_SCENARIO}`}>
-                <ScanSearch /> Analyze the sample run
-              </Link>
-            </Button>
-          </div>
-        </Step>
-        <Step n={2} title="Test your own agent">
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Upload a trace of one run, or let the agent test itself from a terminal. The command prints one JSON
-            document with <code className="font-mono">passed</code>, a plain-language headline and the fix to apply.
-          </p>
-          <Cmd>{'agentleak selftest --cmd "python my_agent.py"'}</Cmd>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="outline" asChild>
-              <Link to="/analyze">
-                <ScanSearch /> Upload a trace
-              </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link to="/playground">
-                <Swords /> Simulate attacks
-              </Link>
-            </Button>
-          </div>
-        </Step>
-        <Step n={3} title="Keep it tested">
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            A project stores every run of one agent, so this page can show which agent to look at first. In CI, the same
-            check fails the build when a run leaks.
-          </p>
-          <Cmd>agentleak run --trace run.json --fail-under 80</Cmd>
-          <div className="mt-3">
-            <Button variant="outline" asChild>
-              <Link to="/projects">
-                <FolderPlus /> Create a project
-              </Link>
-            </Button>
-          </div>
-        </Step>
-      </ol>
-    </section>
+      <details className="rounded-lg border bg-card px-5 text-sm">
+        <summary className="cursor-pointer py-4 font-medium"><Terminal className="mx-2 inline size-4" /> Run checks from the terminal</summary>
+        <p>Test an agent locally</p>
+        <pre className="my-3 overflow-auto rounded-md bg-muted p-3 text-xs">agentleak selftest --cmd "python my_agent.py"</pre>
+        <p>Fail a CI build below a privacy score of 80</p>
+        <pre className="my-3 overflow-auto rounded-md bg-muted p-3 text-xs">agentleak run --trace run.json --fail-under 80</pre>
+      </details>
+    </div>
   )
 }
 
 function Bar({ share }: { share: number }) {
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
-      <div className="h-full rounded-full bg-foreground/70" style={{ width: `${Math.max(4, Math.round(share * 100))}%` }} />
+      <div className="h-full rounded-full bg-primary" style={{ width: `${share * 100}%` }} />
     </div>
   )
 }
 
 function Panel({ id, title, note, children }: { id: string; title: string; note: string; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={id} className="min-w-0 rounded-lg border border-border bg-card p-4">
+    <section aria-labelledby={id} className="min-w-0 rounded-lg border border-border bg-card p-5">
       <h2 id={id} className="text-sm font-medium">
         {title}
       </h2>
-      <p className="mb-3 mt-0.5 text-[12px] text-muted-foreground">{note}</p>
+      <p className="mb-4 mt-1 text-[13px] text-muted-foreground">{note}</p>
       {children}
     </section>
   )
@@ -158,21 +116,24 @@ export function Dashboard() {
   const recent: RunRow[] = (stats?.recent_runs ?? []).map((r) => ({ ...r, project_name: names[r.project_id] }))
   const empty = stats !== null && stats.runs === 0
   const tested = overview?.agents.tested ?? 0
+  const findings = overview?.channels.reduce((total, c) => total + c.findings, 0) ?? 0
+  const [expanded, setExpanded] = useState(false)
 
   const agentColumns: Column<OverviewAgent>[] = [
     {
       id: "project",
-      header: "Agent (project)",
+      header: "Agent",
       value: (a) => a.name,
       cell: (a) => (
-        <Link to={`/projects/${a.project_id}`} className="block max-w-[14rem] truncate underline decoration-border underline-offset-2 hover:decoration-foreground" title={a.name} onClick={(ev) => ev.stopPropagation()}>
+        <Link to={`/projects/${a.project_id}`} className="block max-w-[31vw] truncate font-semibold hover:underline sm:max-w-[12rem]" title={a.name} onClick={(ev) => ev.stopPropagation()}>
           {a.name}
         </Link>
       ),
     },
     {
       id: "headline",
-      header: "Latest run, in words",
+      header: "Latest run summary",
+      hideBelow: "sm",
       value: (a) => a.headline,
       cell: (a) => (
         <Link to={`/runs/${a.run_id}`} className="block min-w-[16rem] max-w-[34rem] whitespace-normal text-[13px] hover:underline" onClick={(ev) => ev.stopPropagation()}>
@@ -184,7 +145,7 @@ export function Dashboard() {
       id: "worst",
       header: "Most serious",
       value: (a) => a.worst?.level ?? 0,
-      hideBelow: "md",
+      hideBelow: "xl",
       cell: (a) =>
         a.worst ? (
           <span className="inline-flex items-center gap-2 whitespace-nowrap text-[13px]">
@@ -195,40 +156,29 @@ export function Dashboard() {
         ),
     },
     { id: "risk_index", header: "Risk Index", value: (a) => a.risk_index, align: "right", cell: (a) => <span className="font-mono text-[12px]">{a.risk_index.toFixed(3)}</span> },
-    { id: "verdict", header: "Verdict", value: (a) => a.verdict, hideBelow: "sm", cell: (a) => <VerdictLabel verdict={a.verdict} /> },
-    { id: "last_run_at", header: "Last run", value: (a) => a.last_run_at ?? 0, hideBelow: "lg", cell: (a) => <span className="font-mono text-[11px] text-muted-foreground">{a.last_run_at ? formatStamp(a.last_run_at) : "–"}</span> },
+    { id: "verdict", header: "Verdict", value: (a) => a.verdict, cell: (a) => <Link to={"/runs/" + a.run_id}><VerdictLabel verdict={a.verdict} /></Link> },
+    { id: "last_run_at", header: "Last run", value: (a) => a.last_run_at ?? 0, hideBelow: "2xl", cell: (a) => <span className="font-mono text-[11px] text-muted-foreground">{a.last_run_at ? formatStamp(a.last_run_at) : "–"}</span> },
   ]
 
   return (
     <div className="min-w-0">
       <PageHeader
         title="Overview"
-        description="Which agents leak, through which channels, and which one to look at first. Counted over the latest run of each project."
-        actions={
-          <>
-            <Button variant="outline" asChild>
-              <Link to="/playground">
-                <Swords /> Simulate attacks
-              </Link>
-            </Button>
-            <Button asChild>
-              <Link to="/analyze">
-                <ScanSearch /> Test an agent
-              </Link>
-            </Button>
-          </>
-        }
+        description={empty ? "Start with a sample or test your own agent." : "Privacy risks from the latest run of each project."}
+        actions={!empty && (
+          <Button asChild><Link to="/analyze"><ScanSearch /> Test an agent</Link></Button>
+        )}
       />
 
       {error && <p role="alert" className="mb-4 text-sm text-sev-l4">Could not load the workspace overview: {error}</p>}
 
-      {empty ? (
+      {!stats && !error ? <div aria-busy="true" aria-label="Loading overview" className="h-40 rounded-lg bg-muted motion-safe:animate-pulse" /> : empty ? (
         <GetStarted />
       ) : (
         <>
-          <dl className="mb-6 grid grid-cols-2 gap-4 rounded-lg border border-border bg-card p-4 sm:grid-cols-4">
+          <dl className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <Stat
-              label="Agents tested"
+              icon={Bot} label="Agents tested"
               value={
                 overview ? (
                   <>
@@ -239,17 +189,17 @@ export function Dashboard() {
                   "–"
                 )
               }
-              note={overview && overview.agents.untested > 0 ? `${overview.agents.untested} with no run yet` : "projects with at least one run"}
+              note={overview && overview.agents.untested > 0 ? `${overview.agents.untested} with no run yet` : "All projects tested"}
             />
-            <Stat label="Leaking now" value={overview ? overview.agents.leaking : "–"} note="latest run has at least one leak" />
-            <Stat label="Stopped by the gate" value={overview ? overview.agents.blocked : "–"} note="latest run would fail CI" />
-            <Stat label="Stored runs" value={stats?.runs ?? "–"} note={stats?.avg_risk_index != null ? `mean Risk Index ${stats.avg_risk_index.toFixed(3)}` : undefined} />
+            <Stat icon={CircleAlert} tone="text-sev-l3" label="Agents leaking" value={overview ? overview.agents.leaking : "–"} note="At least one leak" />
+            <Stat icon={ShieldX} tone="text-sev-l4" label="Blocked agents" value={overview ? overview.agents.blocked : "–"} note="Failed the CI gate" />
+            <Stat icon={Activity} label="Stored runs" value={stats?.runs ?? "–"} note={stats?.avg_risk_index != null ? `Mean Risk Index ${stats.avg_risk_index.toFixed(3)}` : undefined} />
           </dl>
 
           <section aria-labelledby="dash-agents" className="mb-6">
-            <h2 id="dash-agents" className="mb-2 text-sm font-medium">Look at these first</h2>
             <div className="rounded-lg border border-border bg-card">
               <DataTable
+                toolbar={<h2 id="dash-agents" className="text-sm">Agent risk</h2>}
                 caption="Agents ranked by the risk of their latest run"
                 columns={agentColumns}
                 rows={overview?.riskiest ?? []}
@@ -262,8 +212,8 @@ export function Dashboard() {
           </section>
 
           {overview && tested > 0 && (
-            <div className="mb-6 grid min-w-0 gap-4 lg:grid-cols-3">
-              <Panel id="dash-channels" title="Where data leaves" note="Channels that leak, by number of agents">
+            <div className="mb-6 grid min-w-0 gap-4 xl:grid-cols-3">
+              <Panel id="dash-channels" title="Leak channels" note="Findings across the latest runs">
                 {overview.channels.length === 0 ? (
                   <p className="text-[13px] text-muted-foreground">No channel leaks in any latest run.</p>
                 ) : (
@@ -271,21 +221,21 @@ export function Dashboard() {
                     {overview.channels.map((c) => (
                       <li key={c.channel}>
                         <div className="mb-1 flex items-baseline justify-between gap-2 text-[13px]">
-                          <span className="min-w-0 truncate">
-                            {channelWords(c.channel)} <code className="font-mono text-[11px] text-muted-foreground">{c.channel}</code>
+                          <span className="min-w-0 first-letter:uppercase" title={c.channel}>
+                            {channelWords(c.channel)}
                           </span>
                           <span className="shrink-0 font-mono text-[12px] tnum text-muted-foreground">
                             {agentsWord(c.agents)} · {c.findings} finding{c.findings === 1 ? "" : "s"}
                           </span>
                         </div>
-                        <Bar share={c.agents / tested} />
+                        <Bar share={c.findings / (findings || 1)} />
                       </li>
                     ))}
                   </ul>
                 )}
               </Panel>
 
-              <Panel id="dash-types" title="What leaks" note="Most severe data types first">
+              <Panel id="dash-types" title="Exposed data" note="Highest severity first">
                 {overview.data_types.length === 0 ? (
                   <p className="text-[13px] text-muted-foreground">No data type leaks in any latest run.</p>
                 ) : (
@@ -303,21 +253,26 @@ export function Dashboard() {
                 )}
               </Panel>
 
-              <Panel id="dash-controls" title="Controls at risk" note="Compliance controls touched, by number of agents">
+              <Panel id="dash-controls" title="Controls at risk" note="Based on observed disclosures">
                 {overview.controls.length === 0 ? (
                   <p className="text-[13px] text-muted-foreground">No control is at risk in any latest run.</p>
                 ) : (
                   <ul className="space-y-2 text-[13px]">
-                    {overview.controls.map((c) => (
+                    {overview.controls.slice(0, expanded ? undefined : 4).map((c) => (
                       <li key={c.id} className="flex items-baseline justify-between gap-2">
                         <span className="min-w-0">
-                          <span className="block truncate" title={c.name}>{c.name}</span>
+                          <span className="block" title={c.name}>{c.name}</span>
                           <span className="block truncate text-[11px] text-muted-foreground">{c.framework}</span>
                         </span>
                         <span className="shrink-0 font-mono text-[12px] tnum text-muted-foreground">{agentsWord(c.agents)}</span>
                       </li>
                     ))}
                   </ul>
+                )}
+                {overview.controls.length > 4 && (
+                  <button className="mt-3 text-sm font-medium text-primary" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                    {expanded ? "Show fewer" : "Show all " + overview.controls.length + " controls"}
+                  </button>
                 )}
                 <p className="mt-3 text-[11px] text-muted-foreground">An observation from traces, not a legal assessment.</p>
               </Panel>

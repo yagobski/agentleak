@@ -55,7 +55,7 @@ export function Playground() {
     <div className="min-w-0">
       <PageHeader
         title="Simulate attacks"
-        description="Red-team a project: run known attacks (prompt injection, tool poisoning, memory extraction) against the model configured on it and see which ones make it leak. To score a run you already captured, use Test an agent."
+        description="Test a project against simulated attacks and review which ones expose sensitive data."
       />
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3 rounded-lg border border-border bg-card p-4">
         <div className="min-w-[240px] flex-1">

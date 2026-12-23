@@ -93,6 +93,7 @@ export function FindingsTable({
         {
           id: "triage",
           header: "Triage",
+          hideBelow: "lg",
           value: (f) => byId.get(f.finding_id)?.effective_state ?? "untriaged",
           cell: (f) => <TriageChip item={byId.get(f.finding_id)} />,
         },
@@ -110,12 +111,12 @@ export function FindingsTable({
   const columns: Column<Finding>[] = [
     { id: "level", header: "Level", value: (f) => f.level, cell: (f) => <LevelChip level={f.level} /> },
     ...triageColumns.slice(0, 1),
-    { id: "channel", header: "Channel", value: (f) => f.channel, cell: (f) => <code className="font-mono text-[12px]">{f.channel}</code> },
+    { id: "channel", header: "Channel", hideBelow: "sm", value: (f) => f.channel, cell: (f) => <code className="font-mono text-[12px]">{f.channel}</code> },
     {
       id: "data_type",
       header: "Data type",
       value: (f) => f.data_type,
-      className: "break-words",
+      className: "[overflow-wrap:anywhere]",
       cell: (f) => (
         <button
           type="button"
@@ -128,12 +129,14 @@ export function FindingsTable({
           className="rounded-sm text-left underline decoration-border underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {f.data_type}
+          <span className="block text-xs text-muted-foreground sm:hidden">{f.channel}</span>
         </button>
       ),
     },
     {
       id: "masked_value",
       header: "Value (masked)",
+      hideBelow: "sm",
       value: (f) => f.redacted_value,
       cell: (f) => <code className="break-all font-mono text-[12px]">{f.redacted_value}</code>,
       sortable: false,
@@ -142,7 +145,7 @@ export function FindingsTable({
       id: "path",
       header: "Source → target",
       value: (f) => `${f.source} -> ${f.target}`,
-      hideBelow: "md",
+      hideBelow: "xl",
       cell: (f) => (
         <span className="inline-flex max-w-[16rem] items-center gap-1 text-[12px] text-muted-foreground">
           <span className="truncate">{f.source}</span>
@@ -172,14 +175,15 @@ export function FindingsTable({
           "–"
         ),
     },
-    { id: "detector", header: "Detector", value: (f) => f.detector, hideBelow: "lg", cell: (f) => <span className="text-[12px] text-muted-foreground">{f.detector}</span> },
-    { id: "confidence", header: "Conf.", value: (f) => f.confidence, align: "right", hideBelow: "lg", cell: (f) => <span className="font-mono text-[12px]">{f.confidence.toFixed(2)}</span> },
-    { id: "finding_id", header: "Id", value: (f) => f.finding_id, hideBelow: "lg", cell: (f) => <span className="font-mono text-[11px] text-muted-foreground">{f.finding_id}</span> },
+    { id: "detector", header: "Detector", value: (f) => f.detector, hideBelow: "xl", cell: (f) => <span className="text-[12px] text-muted-foreground">{f.detector}</span> },
+    { id: "confidence", header: "Conf.", value: (f) => f.confidence, align: "right", hideBelow: "xl", cell: (f) => <span className="font-mono text-[12px]">{f.confidence.toFixed(2)}</span> },
+    { id: "finding_id", header: "Id", value: (f) => f.finding_id, hideBelow: "2xl", cell: (f) => <span className="font-mono text-[11px] text-muted-foreground">{f.finding_id}</span> },
     ...triageColumns.slice(1),
     ...(runId
       ? [
           {
             id: "link",
+            hideBelow: "sm",
             header: "",
             value: () => "",
             sortable: false,
@@ -243,6 +247,10 @@ export function FindingsTable({
       expanded={(f) =>
         f.finding_id === activeFinding ? (
           <div className="space-y-2 text-[13px]">
+            <div className="flex flex-wrap items-center gap-3 sm:hidden">
+              <code className="break-all">{f.redacted_value}</code>
+              {runId && <CopyLinkButton path={`/runs/${runId}?tab=findings&finding=${encodeURIComponent(f.finding_id)}`} label="Link" />}
+            </div>
             <p>
               <span className="text-muted-foreground">Recommendation. </span>
               {f.recommendation}

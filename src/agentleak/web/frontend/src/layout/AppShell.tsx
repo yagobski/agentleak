@@ -124,21 +124,12 @@ function AppSidebar({ extras }: { extras: Destination[] }) {
   return (
     <Sidebar collapsible="icon" variant="sidebar" className="platform-sidebar">
       <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip="AgentLeak">
-              <Link to="/">
-                <div className="platform-brand">
-                  <AgentLeakLogo className="agentleak-logo-platform" label="AgentLeak platform" />
-                </div>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        <Link to="/" className="platform-brand" onClick={() => setOpenMobile(false)}>
+          <AgentLeakLogo className="agentleak-logo-platform" label="AgentLeak home" />
+        </Link>
       </SidebarHeader>
-
       <SidebarContent>
-        <nav aria-label="Main" className="flex flex-1 flex-col">
+        <nav aria-label="Main" className="flex flex-1 flex-col gap-3 py-3">
           {groups.map((group) => (
             <SidebarGroup key={group.label || "home"}>
               {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
@@ -175,9 +166,9 @@ function SiteHeader({ extras }: { extras: Destination[] }) {
   const group = groupOf(pathname)
   const crumbs: Crumb[] = group && trail.length === 1 ? [{ label: group.label }, ...trail] : trail
   return (
-    <header className="platform-header sticky top-0 z-10 flex h-[52px] shrink-0 items-center gap-2 border-b border-border">
+    <header className="platform-header sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b border-border">
       <div className="flex w-full min-w-0 items-center gap-2 px-4 lg:px-6">
-        <SidebarTrigger className="-ml-1" />
+        <SidebarTrigger className="-ml-1 size-10" />
         <Separator orientation="vertical" className="mr-1 h-4" />
         <Breadcrumb className="min-w-0 flex-1">
           <BreadcrumbList className="flex-nowrap">
@@ -273,7 +264,7 @@ export function AppShell() {
         <AppSidebar extras={extras} />
         <SidebarInset className="platform-inset min-w-0">
           <SiteHeader extras={extras} />
-          <main id="main" className="platform-content flex min-w-0 flex-1 flex-col p-4 lg:p-7">
+          <main id="main" tabIndex={-1} className="platform-content flex min-w-0 flex-1 flex-col p-4 sm:p-6 lg:p-8">
             <ErrorBoundary key={pathname}>
               <Outlet />
             </ErrorBoundary>
@@ -299,10 +290,10 @@ export function PageHeader({
 }) {
   useCrumbs(crumbs ?? [{ label: title }])
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
-      <div className="min-w-0">
-        <h1 className="break-words text-[22px] font-medium leading-tight tracking-[-0.01em]">{title}</h1>
-        {description && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description}</p>}
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="min-w-0 flex-[1_1_22rem]">
+        <h1 className="break-words text-2xl font-semibold leading-tight tracking-tight sm:text-[28px]">{title}</h1>
+        {description && <p className="mt-1 max-w-3xl break-words text-[15px] leading-relaxed text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

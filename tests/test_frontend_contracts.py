@@ -32,9 +32,9 @@ def test_platform_mobile_sidebar_closes_after_navigation() -> None:
     assert "[pathname, setOpenMobile]" in shell
 
 
-def test_platform_logo_header_uses_the_shared_52px_alignment() -> None:
+def test_platform_logo_header_uses_the_shared_64px_alignment() -> None:
     css = _source("index.css")
 
-    assert '.platform-sidebar [data-sidebar="header"] { display: flex; height: 52px;' in css
+    assert '.platform-sidebar [data-sidebar="header"] { height: 64px;' in css
     assert "justify-content: center" in css
-    assert ".platform-sidebar .agentleak-logo-platform { top: -3px;" in css
+    assert "platform-header sticky top-0 z-10 flex h-16" in _source("layout/AppShell.tsx")

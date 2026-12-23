@@ -28,21 +28,9 @@ import { Login } from "./pages/Login"
 import { Settings } from "./pages/Settings"
 import { Welcome } from "./pages/Welcome"
 
-// Apply the saved theme before first paint. Dark is the default so the
-// product matches the marketing site; one-time migration flips accounts the
-// old "warm light" migration had pinned to light.
-// Guarded because this module is also imported by the build-time prerender.
-// Testing `window` rather than `localStorage`: Node defines a global
-// localStorage that throws on use, so a typeof check on it passes and then
-// blows up at the first getItem.
-if (typeof window !== "undefined") {
-  if (!localStorage.getItem("agentleak-dark-ui-v1")) {
-    localStorage.setItem("agentleak-theme", "dark")
-    localStorage.setItem("agentleak-dark-ui-v1", "1")
-  }
-  const savedTheme = localStorage.getItem("agentleak-theme")
-  document.documentElement.classList.toggle("dark", savedTheme ? savedTheme === "dark" : true)
-}
+import { applyTheme } from "./features/ThemeToggle"
+
+if (typeof window !== "undefined") applyTheme()
 
 function ScrollToRoute() {
   const { hash, pathname } = useLocation()
@@ -54,7 +42,7 @@ function ScrollToRoute() {
       const target = document.getElementById(hash.slice(1))
       if (!target) return false
       window.scrollTo({
-        top: target.getBoundingClientRect().top + window.scrollY,
+        top: target.getBoundingClientRect().top + window.scrollY - 80,
         left: 0,
         behavior: "auto",
       })
