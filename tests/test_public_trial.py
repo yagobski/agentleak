@@ -383,7 +383,8 @@ def test_meta_and_openapi_describe_it(tmp_path, monkeypatch):
         "detector_tiers": ["regex"],
         "formats": meta["public_trial"]["formats"],
         "limits": {"max_body_bytes": 262144, "max_events": 500, "max_findings": 500,
-                   "rate_per_minute": 6, "burst": 6, "max_concurrent": 2},
+                   "rate_per_minute": 6, "burst": 6, "max_concurrent": 2,
+                   "timeout_seconds": 5.0},
     }
     assert "openai_chat" in meta["public_trial"]["formats"]
     assert meta["public_index"] == {
