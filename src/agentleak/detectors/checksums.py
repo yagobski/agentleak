@@ -356,6 +356,22 @@ def _mod11_digit(digits: str, weights: tuple[int, ...]) -> int:
     return 0 if rest < 2 else 11 - rest
 
 
+def pt_nif(value: str) -> bool:
+    """Portuguese tax identification number (NIF).
+
+    Nine digits, the last a control digit (Autoridade Tributária e Aduaneira,
+    Portal das Finanças). The modulo-11 rule over weights 9..2 is as described
+    at https://atractor.pt/mat/alg_controlo/nif_texto-_en.html: a result of 10
+    or 11 is written as 0.
+    """
+    digits = _digits(value)
+    if len(digits) != 9 or digits[0] == "0":
+        return False
+    total = sum(int(d) * w for d, w in zip(digits[:8], range(9, 1, -1), strict=True))
+    check = 11 - total % 11
+    return int(digits[8]) == (0 if check > 9 else check)
+
+
 def br_cpf(value: str) -> bool:
     """Brazilian CPF (Receita Federal): 11 digits, two mod-11 check digits."""
     d = _digits(value)
@@ -435,7 +451,6 @@ __all__ = [
     "IBAN_LENGTHS", "au_tfn", "base62", "be_national_number", "br_cnpj", "br_cpf",
     "ca_sin", "card_network", "ch_ahv", "compact", "crc32_token", "de_steuer_id", "fr_nir",
     "iban", "in_aadhaar", "iso7064_mod97", "it_codice_fiscale", "luhn", "nl_bsn",
-    "no_fodselsnummer",
-    "payment_card", "pl_pesel", "se_personnummer", "uk_nhs",
+    "no_fodselsnummer", "payment_card", "pl_pesel", "pt_nif", "se_personnummer", "uk_nhs",
     "us_ssn", "verhoeff",
 ]

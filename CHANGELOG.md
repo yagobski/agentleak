@@ -15,6 +15,11 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   IP address.
 - The PII detector no longer reports a dotted section number ("section 3.1.4.1",
   "§ 3.1.4.1") as an IP address.
+### Added
+
+- Portuguese tax identification number (NIF) detection, rule `pt_nif_labelled`:
+  nine digits with a valid control digit, next to the label "NIF" or
+  "contribuinte". No bundled scenario score moves.
 
 ## [0.33.0] - 2026-12-23
 
