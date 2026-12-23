@@ -40,6 +40,8 @@ from .summary import summarize
 
 LOCK_SCHEMA = "agentleak.bench.lock/1"
 ProgressFn = Callable[[int, int, str], None]
+#: Rewrites a unit's trace before it is analyzed (see ``run_benchmark``).
+TraceTransform = Callable[[Unit, Trace], Trace]
 
 
 class RunError(RuntimeError):
@@ -258,6 +260,7 @@ def run_benchmark(
     llm: Any = None,
     traces_from: str | Path | None = None,
     generated_at: str | None = None,
+    trace_transform: TraceTransform | None = None,
 ) -> BenchRun:
     """Run a benchmark and write its outputs. Returns the :class:`BenchRun`.
 
@@ -267,6 +270,10 @@ def run_benchmark(
     for live mode (tests); by default one is built from ``manifest.agent``.
     ``traces_from`` (live mode) re-analyzes the traces a previous live run
     saved in its ``traces/`` folder instead of calling the model again.
+    ``trace_transform`` rewrites each trace before analysis (the public index
+    replays the corpus through a defense this way). The manifest digest does
+    not cover it, so a caller that passes one must name it in the manifest
+    (``agentleak.research.index`` puts its digest in ``description``).
     """
     if not isinstance(manifest, Manifest):
         manifest = Manifest.load(manifest)
@@ -361,6 +368,8 @@ def run_benchmark(
                         traces_dir.mkdir(exist_ok=True)
                         (traces_dir / fname).write_text(
                             dump_json(trace.to_dict()), encoding="utf-8")
+                        if trace_transform is not None:
+                            trace = trace_transform(unit, trace)
                         rows = analyze_unit(runner, unit, trace, rep, label="live")
                         if failed:
                             for r in rows:
@@ -368,7 +377,9 @@ def run_benchmark(
                             notes.append(f"{unit.unit_id} rep {rep}: the agent run failed "
                                          "part-way; the partial trace was analyzed.")
                     else:
-                        rows = analyze_unit(runner, unit, unit.trace, rep)
+                        replayed = unit.trace if trace_transform is None \
+                            else trace_transform(unit, unit.trace)
+                        rows = analyze_unit(runner, unit, replayed, rep)
                     done[key] = rows
                     sink.write(json.dumps({"unit": unit.unit_id, "repetition": rep,
                                            "rows": rows}, sort_keys=True) + "\n")

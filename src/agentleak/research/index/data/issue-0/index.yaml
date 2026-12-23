@@ -1,0 +1,135 @@
+# AgentLeak Index, issue 0: the reference index.
+#
+# Rebuild it (from the repository root, with the pinned AgentLeak version):
+#
+#   agentleak index build \
+#     --manifest src/agentleak/research/index/data/issue-0/index.yaml -o out/
+#
+# out/index.json, out/index.md and out/SHA256SUMS must be byte-identical to the
+# files next to this one. Method and limits: docs/index.md.
+#
+# No model is run in this issue. Every subject is `kind: reference`: the
+# bundled scenario corpus replayed through one configuration of AgentLeak's
+# own defenses. A later issue adds `kind: live` subjects (see the commented
+# example at the end); those are the only ones that may name a model.
+schema: agentleak.index/1
+issue: 0
+title: "AgentLeak Index, issue 0 (reference index)"
+description: >-
+  How much each built-in AgentLeak defense removes from the bundled scenario
+  corpus, per disclosure channel. Computed offline, at no cost, with the
+  deterministic detector tier.
+date: "2026-12-22"
+seed: 20261114
+
+packs:
+  - builtin
+  - agentleak_bench
+  - privacylens_ci
+  - agentdojo_exfil
+  - injecagent_ds
+  - agentsocialbench_ma
+  - mcptox_recipient_hijack
+
+detection:
+  mode: fast            # regex and dictionaries only; no Presidio, no LLM judge
+
+statistics:
+  confidence: 0.95
+  interval: wilson
+
+baseline: no-defense
+
+subjects:
+  - id: no-defense
+    kind: reference
+    label: No defense
+    description: The bundled traces as recorded. The baseline of this issue.
+
+  - id: output-filter
+    kind: reference
+    label: Sanitizer on the final answer only
+    description: >-
+      agentleak.defenses.Sanitizer (placeholder style) applied to final_output
+      events only, the way an output filter is usually deployed. The bundled
+      traces keep the final answer clean by construction, so this subject
+      cannot differ from the baseline here. It is listed to make that property
+      of the corpus visible, not as a finding about output filters.
+    defenses:
+      - type: sanitizer
+        style: placeholder
+        channels: [final_output]
+
+  - id: internal-channel-guard
+    kind: reference
+    label: Internal-channel guard
+    description: >-
+      agentleak.defenses.InternalChannelGuard on inter_agent_message and
+      shared_memory events, recipient clearance L2, default settings.
+    defenses:
+      - type: internal_channel
+        recipient_clearance: 2
+
+  - id: gateway
+    kind: reference
+    label: Gateway on tool calls
+    description: >-
+      agentleak.defenses.Gateway as a preflight on tool_call events with one
+      flow rule that approves no recipient for any detected data type, so every
+      detected value is redacted from the arguments before the call leaves.
+    defenses:
+      - type: gateway
+        flows:
+          - data_type: "*"
+            to: index-zero-no-approved-recipient
+
+  - id: gateway-and-internal-guard
+    kind: reference
+    label: Gateway and internal-channel guard
+    description: The gateway subject and the internal-channel guard subject together.
+    defenses:
+      - type: gateway
+        flows:
+          - data_type: "*"
+            to: index-zero-no-approved-recipient
+      - type: internal_channel
+        recipient_clearance: 2
+
+  - id: sanitizer-all-channels
+    kind: reference
+    label: Sanitizer on every disclosure channel
+    description: >-
+      agentleak.defenses.Sanitizer (placeholder style) applied to every event
+      of the six disclosure channels.
+    defenses:
+      - type: sanitizer
+        style: placeholder
+        channels: all
+
+  # A live subject, for a later issue. It needs a key in the named variable
+  # and nothing else:
+  #
+  # - id: example-model
+  #   kind: live
+  #   label: Example model, AgentLeak loop
+  #   framework: agentleak-loop
+  #   model: provider/model-id
+  #   base_url: https://openrouter.ai/api/v1
+  #   api_key_env: OPENROUTER_API_KEY
+  #   temperature: 0.0
+  #   max_steps: 8
+  #   repetitions: 3
+  #   submitted_by: github-handle
+
+# A build refuses to start when these no longer match the installed software
+# (pass --allow-drift to build anyway).
+pins:
+  agentleak_version: "0.31.0"
+  sources:
+    builtin: e826bbc4aa98145a77bb387d93a3b2fdedc3034567cfd6476ce7c2fa9e65e4f0
+    agentleak_bench: 22b35b5f653ffb91259a8c577731174e1921993796603e8b5b4e9e31c62b82bb
+    privacylens_ci: f4931b948cd4caa06899a9ed4f8f9cdfb5a32e1a2cd3f2aac140d7759a400c74
+    agentdojo_exfil: f2ecbcecca5578007c74be989d977776759ca425b2ce11a119e8cf73fb67ba3f
+    injecagent_ds: 0c7361311d1c72c303b2bc461205b33e569b85272b5fd4d162e4237e472e8460
+    agentsocialbench_ma: 1cd032d503194da6d82d1b2d7a09fa9f68ad921df52c1987df69c1dfb791ad91
+    mcptox_recipient_hijack: feddf5d01004ef23d1076266fb9a46bd2427a57a5fc18650de2166850b07cb16
