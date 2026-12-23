@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from agentleak.core.detector import Severity, redact
 from agentleak.detectors import build_detectors
 from agentleak.detectors.custom import CustomDetector, CustomRule
@@ -220,6 +222,31 @@ def test_pii_ipv4_version_string_not_flagged():
     assert "ip_address" not in _types(d, "release 10.0.0.1 notes")
     # A real client IP is still caught.
     assert "ip_address" in _types(d, "client connected from 203.0.113.42")
+
+
+@pytest.mark.parametrize("text", [
+    "see section 3.1.4.1 of the manual",
+    "Clause 12.4.0.2 applies",
+    "paragraph 2.1.1.3, last line",
+    "Article 4.2.1.1",
+    "chapter 1.2.3.4 covers this",
+    "Figure 2.10.1.1 shows the flow",
+    "Tables 5.1.0.2",
+    "as required by § 3.1.4.1",
+    "as required by §3.1.4.1",
+])
+def test_pii_document_part_number_is_not_an_ip_address(text):
+    assert "ip_address" not in _types(PIIDetector(), text)
+
+
+@pytest.mark.parametrize("text", [
+    "client 203.0.113.7",
+    "the section server is 203.0.113.7",
+    "see section 4: client 203.0.113.7",
+    "the intersection 203.0.113.7",
+])
+def test_pii_ip_address_after_another_word_is_still_found(text):
+    assert "ip_address" in _types(PIIDetector(), text)
 
 
 def test_pii_ipv6_does_not_match_clock_time():

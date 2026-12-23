@@ -6,6 +6,11 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The PII detector no longer reports a numbered part of a document
+  (`section 3.1.4.1`, `§ 3.1.4.1`) as an IP address.
+
 ## [0.33.0] - 2026-12-23
 
 ### Added
