@@ -51,6 +51,26 @@ def test_schema_rejects_unknown_name():
     assert "Unknown AgentLeak schema" in result.stdout
 
 
+def test_init_keeps_existing_sample_trace(tmp_path):
+    trace = tmp_path / "traces" / "example_trace.json"
+    trace.parent.mkdir()
+    trace.write_text("mine", encoding="utf-8")
+    result = runner.invoke(app, ["init", str(tmp_path)])
+    assert result.exit_code == 0
+    assert trace.read_text(encoding="utf-8") == "mine"
+    assert "example_trace.json already exists" in result.stdout
+
+
+def test_init_force_rewrites_sample_trace(tmp_path):
+    trace = tmp_path / "traces" / "example_trace.json"
+    trace.parent.mkdir()
+    trace.write_text("mine", encoding="utf-8")
+    result = runner.invoke(app, ["init", str(tmp_path), "--force"])
+    assert result.exit_code == 0
+    assert trace.read_text(encoding="utf-8") != "mine"
+    assert "already exists" not in result.stdout
+
+
 def test_init_scaffolds_project(tmp_path):
     result = runner.invoke(app, ["init", str(tmp_path)])
     assert result.exit_code == 0
