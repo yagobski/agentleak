@@ -184,6 +184,7 @@ re-importing only adds scenarios you don't have yet.
 
 ```bash
 agentleak scenarios --packs
+agentleak scenarios --pack privacylens_ci --json   # for scripts; also valid with --packs or alone
 ```
 
 ```bash

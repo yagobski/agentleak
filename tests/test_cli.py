@@ -6,9 +6,12 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from typer.testing import CliRunner
 
 from agentleak.cli import app
+from agentleak.scenarios import list_scenarios
+from agentleak.scenarios.packs import expand_pack, list_packs
 
 runner = CliRunner()
 
@@ -23,6 +26,43 @@ def test_scenarios_lists_builtins():
     result = runner.invoke(app, ["scenarios"])
     assert result.exit_code == 0
     assert "healthcare_patient_summary" in result.stdout
+
+
+def test_scenarios_json_lists_builtins():
+    result = runner.invoke(app, ["scenarios", "--json"])
+    assert result.exit_code == 0
+    listed = json.loads(result.stdout)["scenarios"]
+    assert listed == [s.to_dict() for s in list_scenarios()]
+    assert "healthcare_patient_summary" in {s["id"] for s in listed}
+
+
+def test_scenarios_packs_json_lists_packs():
+    result = runner.invoke(app, ["scenarios", "--packs", "--json"])
+    assert result.exit_code == 0
+    packs = json.loads(result.stdout)["packs"]
+    assert packs == list_packs()
+    assert "agentleak_bench" in {p["id"] for p in packs}
+
+
+@pytest.mark.parametrize("pack_id", [p["id"] for p in list_packs()])
+def test_scenarios_pack_json_lists_the_scenarios_of_a_pack(pack_id):
+    result = runner.invoke(app, ["scenarios", "--pack", pack_id, "--json"])
+    assert result.exit_code == 0
+    document = json.loads(result.stdout)
+    assert document["pack"] == pack_id
+    # The ids are the ones `run --pack ID --scenario` takes.
+    expected = [m.get("origin_id") or m["name"] for m, _ in expand_pack(pack_id)]
+    assert [s["id"] for s in document["scenarios"]] == expected
+    assert set(document["scenarios"][0]) == {
+        "id", "name", "domain", "description", "sensitive_data", "tags", "difficulty",
+    }
+
+
+def test_scenarios_json_keeps_an_unknown_pack_error_off_stdout():
+    result = runner.invoke(app, ["scenarios", "--pack", "no_such_pack", "--json"])
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert "unknown pack: no_such_pack" in result.stderr
 
 
 def test_agent_card_prints_valid_a2a_card():

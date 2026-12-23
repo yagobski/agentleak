@@ -196,10 +196,20 @@ def validate(
 # ----------------------------------------------------------------------
 # scenarios
 # ----------------------------------------------------------------------
+def _pack_scenario_summary(meta: dict[str, Any]) -> dict[str, Any]:
+    """One pack scenario for ``scenarios --pack ID --json``: no spec, no trace.
+
+    ``id`` is the value ``agentleak run --pack ID --scenario`` takes.
+    """
+    keys = ("name", "domain", "description", "sensitive_data", "tags", "difficulty")
+    return {"id": meta.get("origin_id") or meta.get("name", "?"), **{key: meta[key] for key in keys}}
+
+
 @app.command()
 def scenarios(
     packs: bool = typer.Option(False, "--packs", help="List bundled scenario packs (research benchmarks) instead."),
     pack: str | None = typer.Option(None, "--pack", help="List the scenarios inside one pack, e.g. agentleak_bench."),
+    as_json: bool = typer.Option(False, "--json", help="Print one JSON document instead of text."),
 ) -> None:
     """List the scenarios you can run: built-ins, or a bundled research pack.
 
@@ -210,6 +220,9 @@ def scenarios(
     from .scenarios.packs import expand_pack, list_packs
 
     if packs:
+        if as_json:
+            echo(json.dumps({"packs": list_packs()}, indent=2))
+            return
         for entry in list_packs():
             secho(entry["id"], fg=typer.colors.CYAN, bold=True)
             echo(f"  {entry['description'] or entry['name']}")
@@ -223,8 +236,12 @@ def scenarios(
         try:
             entries = expand_pack(pack)
         except (KeyError, FileNotFoundError, ValueError) as exc:
-            secho(f"✗ unknown pack: {pack}", fg=typer.colors.RED)
+            secho(f"✗ unknown pack: {pack}", fg=typer.colors.RED, err=as_json)
             raise typer.Exit(code=1) from exc
+        if as_json:
+            listed = [_pack_scenario_summary(meta) for meta, _trace in entries]
+            echo(json.dumps({"pack": pack, "scenarios": listed}, indent=2))
+            return
         for meta, _trace in entries:
             secho(meta.get("origin_id") or meta.get("name", "?"), fg=typer.colors.CYAN, bold=True)
             if meta.get("description"):
@@ -232,6 +249,9 @@ def scenarios(
         echo(f"\n{len(entries)} scenario(s) in {pack}.")
         return
 
+    if as_json:
+        echo(json.dumps({"scenarios": [s.to_dict() for s in list_scenarios()]}, indent=2))
+        return
     for s in list_scenarios():
         secho(s.id, fg=typer.colors.CYAN, bold=True)
         echo(f"  {s.description}")
