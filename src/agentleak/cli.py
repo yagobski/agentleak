@@ -127,11 +127,11 @@ def init(
         secho(f"✓ wrote {config_path}", fg=typer.colors.GREEN)
 
     # Drop a runnable sample trace so `agentleak run` works immediately.
-    sample = load_example_trace("healthcare_patient_summary")
     sample_path = os.path.join(root, "traces", "example_trace.json")
     if os.path.exists(sample_path) and not force:
         secho(f"! {sample_path} already exists (use --force to overwrite).", fg=typer.colors.YELLOW)
     else:
+        sample = load_example_trace("healthcare_patient_summary")
         with open(sample_path, "w", encoding="utf-8") as fh:
             json.dump(sample.to_dict(), fh, indent=2)
         secho(f"✓ wrote {sample_path}", fg=typer.colors.GREEN)
