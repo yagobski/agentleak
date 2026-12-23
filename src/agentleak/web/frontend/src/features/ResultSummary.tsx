@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react"
 import type { LevelLabel, Report, TraceDoc } from "@/lib/api"
 import { channelSplit, useMeta, type ChannelSplit } from "@/lib/meta"
 import { cn } from "@/lib/utils"
+import { channelWords } from "./Brief"
 import { LevelChip, VerdictLabel } from "./Chips"
 
 export interface ChannelRow {
@@ -102,11 +103,11 @@ export function ChannelVerdicts({
         </>
       )}
       <div className="overflow-x-auto rounded-md border border-border">
-        <table className="w-full text-sm">
+        <table className="channel-table w-full text-sm">
           <caption className="sr-only">Findings per emission channel</caption>
           <thead>
             <tr className="border-b border-border text-left text-[11px] text-muted-foreground">
-              <th scope="col" className="px-4 py-2 font-medium">Channel the agent writes to</th>
+              <th scope="col" className="px-4 py-2 font-medium">Channel</th>
               <th scope="col" className="px-3 py-2 font-medium">Result</th>
               <th scope="col" className="hidden px-3 py-2 text-right font-medium sm:table-cell">Events</th>
               <th scope="col" className="px-3 py-2 text-right font-medium">Findings</th>
@@ -127,13 +128,14 @@ export function ChannelVerdicts({
                     {onSelectChannel && !absent ? (
                       <button
                         type="button"
-                        className="rounded-sm font-mono text-[13px] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        title={r.channel}
+                        className="rounded-sm text-left text-[13px] font-medium text-primary underline-offset-2 first-letter:uppercase hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         onClick={() => onSelectChannel(r.channel)}
                       >
-                        {r.channel}
+                        {channelWords(r.channel)}
                       </button>
                     ) : (
-                      <span className={cn("font-mono text-[13px]", absent && "text-muted-foreground")}>{r.channel}</span>
+                      <span title={r.channel} className={cn("block text-[13px] first-letter:uppercase", absent && "text-muted-foreground")}>{channelWords(r.channel)}</span>
                     )}
                   </td>
                   <td className="px-3 py-2">
@@ -155,7 +157,7 @@ export function ChannelVerdicts({
                   <td className="px-4 py-2">
                     <div className="flex items-center justify-end gap-2">
                       <div className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-muted md:block" aria-hidden>
-                        <div className="h-full rounded-full bg-foreground/70" style={{ width: `${(r.ri / maxRi) * 100}%` }} />
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${(r.ri / maxRi) * 100}%` }} />
                       </div>
                       <span className="w-12 text-right font-mono tnum">{r.ri.toFixed(3)}</span>
                     </div>

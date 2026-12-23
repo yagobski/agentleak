@@ -62,7 +62,7 @@ export function Analyze() {
   const emissions = channelSplit(meta).emissions
   const urlScenario = params.get("scenario")
   const [scenarios, setScenarios] = useState<Scenario[]>([])
-  const [mode, setMode] = useState<Mode>("scenario")
+  const [mode, setMode] = useState<Mode>(params.get("input") === "file" ? "file" : "scenario")
   const [scenarioId, setScenarioId] = useState(urlScenario ?? "")
   const [pasted, setPasted] = useState("")
   const [file, setFile] = useState<{ name: string; reading: TraceReading } | null>(null)
@@ -78,7 +78,7 @@ export function Analyze() {
   const [resultLabel, setResultLabel] = useState(saved?.label ?? "")
   const [trace, setTrace] = useState<TraceDoc | null>(null)
   const [lastInput, setLastInput] = useState<AnalysisInput | null>(saved?.scenarioId ? { kind: "scenario", id: saved.scenarioId } : null)
-  const [editing, setEditing] = useState(!saved)
+  const [editing, setEditing] = useState(!saved || mode === "file")
   const [saveOpen, setSaveOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 

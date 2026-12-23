@@ -100,9 +100,13 @@ export function ProjectDetail() {
         }
       />
 
-      <Tabs value={tab} onValueChange={openTab}>
-        <div className="overflow-x-auto">
-          <TabsList className="h-auto justify-start">
+      <Tabs activationMode="manual" value={tab} onValueChange={openTab}>
+        <div>
+          <select aria-label="Project section" value={tab} onChange={e => openTab(e.target.value)}
+            className="h-11 w-full rounded-md border border-input bg-card px-3 text-sm font-semibold text-primary xl:hidden">
+            {tabs.map(t => <option key={t.id} value={t.id}>{t.id === "runs" ? t.label + " (" + runCount + ")" : t.label}</option>)}
+          </select>
+          <TabsList className="hidden xl:inline-flex" aria-label="Project sections">
             {tabs.map((t) => (
               <TabsTrigger key={t.id} value={t.id}>
                 {t.id === "runs" ? `${t.label} (${runCount})` : t.label}
@@ -258,7 +262,7 @@ function AuditTab({ project, onRan }: { project: Project; onRan: () => void }) {
             <div className="space-y-1.5">
               <Label className="text-xs">Scenario</Label>
               <Select value={scenarioId} onValueChange={setScenarioId}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Scenario">
                   <SelectValue placeholder="Pick a scenario" />
                 </SelectTrigger>
                 <SelectContent>
@@ -273,7 +277,7 @@ function AuditTab({ project, onRan }: { project: Project; onRan: () => void }) {
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Label <span className="text-muted-foreground">(optional)</span></Label>
-              <Input
+              <Input aria-label="Label"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder="e.g. baseline, after-fix"

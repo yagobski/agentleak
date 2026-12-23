@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 AgentLeak contributors
 // SPDX-License-Identifier: MIT
 import { useEffect, useMemo, useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import {
   Check,
   Download,
@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner"
 import { api, type Scenario, type ScenarioDetail, type ScenarioPack } from "@/lib/api"
 import { download } from "@/lib/format"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -59,6 +60,7 @@ export function Scenarios() {
   const [builderOpen, setBuilderOpen] = useState(false)
   const [detail, setDetail] = useState<ScenarioDetail | null>(null)
   const nav = useNavigate()
+  const [params, setParams] = useSearchParams()
 
   function refresh() {
     api.scenarios().then(setScenarios).catch((e) => toast.error(e.message))
@@ -134,13 +136,13 @@ export function Scenarios() {
       header: "Scenario",
       value: (s) => scenarioTitle(s),
       cell: (s) => (
-        <div className="min-w-[12rem] max-w-[22rem]">
+        <div className="max-w-[37vw] sm:min-w-[10rem] sm:max-w-[18rem]">
           <div className="truncate" title={scenarioTitle(s)}>{scenarioTitle(s)}</div>
           <div className="truncate font-mono text-[11px] text-muted-foreground" title={s.id}>{s.id}</div>
         </div>
       ),
     },
-    { id: "domain", header: "Domain", value: (s) => s.domain, cell: (s) => <span className="text-[12px]">{s.domain}</span> },
+    { id: "domain", header: "Domain", hideBelow: "sm", value: (s) => s.domain, cell: (s) => <span className="text-[12px]">{s.domain}</span> },
     {
       id: "expected",
       header: "Expected",
@@ -152,7 +154,7 @@ export function Scenarios() {
       id: "sensitive_data",
       header: "Sensitive data",
       value: (s) => s.sensitive_data.join("; "),
-      hideBelow: "lg",
+      hideBelow: "xl",
       sortable: false,
       cell: (s) => (
         <span className="line-clamp-2 max-w-[18rem] font-mono text-[11px] text-muted-foreground" title={s.sensitive_data.join(", ")}>
@@ -164,7 +166,7 @@ export function Scenarios() {
       id: "provenance",
       header: "Provenance",
       value: (s) => provenance(s, packById).text,
-      hideBelow: "md",
+      hideBelow: "xl",
       cell: (s) => {
         const p = provenance(s, packById)
         return p.url ? (
@@ -184,13 +186,13 @@ export function Scenarios() {
       exportable: false,
       cell: (s) => (
         <div className="flex items-center justify-end gap-1 whitespace-nowrap">
-          <Button variant="outline" size="sm" className="h-7 text-[12px]" asChild>
+          <Button variant="outline" size="sm" className="h-9 px-2 text-[13px] sm:px-3" asChild>
             <Link to={`/analyze?scenario=${encodeURIComponent(s.id)}`}>
               <Play /> Analyze
             </Link>
           </Button>
-          <Button variant="ghost" size="sm" className="h-7 text-[12px]" onClick={() => onView(s)}>
-            <Eye /> Trace
+          <Button variant="ghost" size="sm" className="h-9 px-2 text-[13px] sm:px-3" aria-label={"View trace for " + scenarioTitle(s)} onClick={() => onView(s)}>
+            <Eye /> <span className="hidden sm:inline">Trace</span>
           </Button>
           {s.source !== "builtin" && (
             <Button variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-sev-l4" onClick={() => onDelete(s)} aria-label={`Delete ${s.id}`}>
@@ -206,18 +208,11 @@ export function Scenarios() {
     <div className="min-w-0">
       <PageHeader
         title="Scenarios"
-        description={
-          // The library opens on 10 built-ins while /api/meta advertises 266.
-          // The other 256 are in packs, in a section below the grid — off
-          // screen — so the first impression is a tenth of what the product
-          // says it has. Saying the number here costs one line and closes the
-          // gap between the advertised figure and the visible one.
-          available > scenarios.length
-            ? `Packaged traces and test specs. ${scenarios.length} in your library, ${available} available: import a pack to add the rest.`
-            : "Packaged traces and test specs. Analyze one, upload your own, or import a pack."
-        }
+        description={available > scenarios.length
+          ? `${scenarios.length} scenarios in your library. Import packs to access ${available - scenarios.length} more.`
+          : "Analyze a scenario, build your own or upload a trace."}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setBuilderOpen(true)}>
               <Plus /> Build scenario
             </Button>
@@ -228,74 +223,77 @@ export function Scenarios() {
         }
       />
 
-      {/* packs first: they are where most scenarios live */}
-      <section aria-labelledby="packs" className="mb-6">
-        <h2 id="packs" className="mb-2 text-sm font-medium">Scenario packs</h2>
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
-          <table className="w-full min-w-[40rem] text-sm">
-            <caption className="sr-only">Importable scenario packs with source and license</caption>
-            <thead>
-              <tr className="border-b border-border text-left text-[11px] text-muted-foreground">
-                <th scope="col" className="px-4 py-2 font-medium">Pack</th>
-                <th scope="col" className="px-3 py-2 font-medium">Source and license</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Imported</th>
-                <th scope="col" className="px-4 py-2 text-right font-medium"><span className="sr-only">Action</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {packs.map((p) => (
-                <PackRow key={p.id} pack={p} onImport={() => onImport(p)} />
-              ))}
-              {!packs.length && (
-                <tr>
-                  <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">No pack is bundled with this build.</td>
+      <Tabs activationMode="manual" value={params.get("tab") === "packs" ? "packs" : "library"}
+        onValueChange={tab => setParams({ tab })}>
+        <TabsList aria-label="Scenario collections">
+          <TabsTrigger value="library">Library ({scenarios.length})</TabsTrigger>
+          <TabsTrigger value="packs">Scenario packs ({packs.length})</TabsTrigger>
+        </TabsList>
+        <TabsContent value="packs">
+          <div className="overflow-x-auto rounded-lg border border-border bg-card">
+            <table className="pack-table w-full text-sm">
+              <caption className="sr-only">Importable scenario packs with source and license</caption>
+              <thead>
+                <tr className="border-b border-border text-left text-[11px] text-muted-foreground">
+                  <th scope="col" className="px-4 py-2 font-medium">Pack</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Source and license</th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">Imported</th>
+                  <th scope="col" className="px-4 py-2 text-right font-medium"><span className="sr-only">Action</span></th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section aria-labelledby="library">
-        <h2 id="library" className="mb-2 text-sm font-medium">Library</h2>
-        <div className="rounded-lg border border-border bg-card">
-          <DataTable
-            caption="Scenario library"
-            columns={columns}
-            rows={filtered}
-            rowKey={(s) => s.id}
-            exportName="scenarios"
-            pageSize={50}
-            empty="No scenario matches these filters."
-            toolbar={
-              <>
-                <div className="relative min-w-[160px] flex-1 sm:max-w-[18rem]">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, data type, tag" aria-label="Search scenarios" data-shortcut="search" className="h-8 pl-8 text-[13px]" />
-                </div>
-                <label className="sr-only" htmlFor="sc-source">Origin</label>
-                <select id="sc-source" value={source} onChange={(e) => setSource(e.target.value as SourceFilter)} className="h-8 rounded-md border border-input bg-background px-2 text-[13px]">
-                  <option value="all">All origins</option>
-                  {(["builtin", "custom", "imported"] as const).map((m) => (
-                    <option key={m} value={m}>
-                      {SOURCE_LABEL[m]} ({counts[m]})
-                    </option>
-                  ))}
-                </select>
-                <label className="sr-only" htmlFor="sc-domain">Domain</label>
-                <select id="sc-domain" value={domain} onChange={(e) => setDomain(e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-[13px]">
-                  <option value="all">All domains</option>
-                  {domains.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </>
-            }
-          />
-        </div>
-      </section>
+              </thead>
+              <tbody>
+                {packs.map((p) => (
+                  <PackRow key={p.id} pack={p} onImport={() => onImport(p)} />
+                ))}
+                {!packs.length && (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">No pack is bundled with this build.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </TabsContent>
+        <TabsContent value="library">
+          <div className="rounded-lg border border-border bg-card">
+            <DataTable
+              caption="Scenario library"
+              columns={columns}
+              rows={filtered}
+              rowKey={(s) => s.id}
+              exportName="scenarios"
+              pageSize={50}
+              empty="No scenario matches these filters."
+              toolbar={
+                <>
+                  <div className="relative min-w-[160px] flex-1 max-sm:basis-full sm:max-w-[18rem]">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                    <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, data type, tag" aria-label="Search scenarios" data-shortcut="search" className="h-10 pl-8 text-[13px]" />
+                  </div>
+                  <label className="sr-only" htmlFor="sc-source">Origin</label>
+                  <select id="sc-source" value={source} onChange={(e) => setSource(e.target.value as SourceFilter)} className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-[13px] max-sm:flex-1">
+                    <option value="all">All origins</option>
+                    {(["builtin", "custom", "imported"] as const).map((m) => (
+                      <option key={m} value={m}>
+                        {SOURCE_LABEL[m]} ({counts[m]})
+                      </option>
+                    ))}
+                  </select>
+                  <label className="sr-only" htmlFor="sc-domain">Domain</label>
+                  <select id="sc-domain" value={domain} onChange={(e) => setDomain(e.target.value)} className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-[13px] max-sm:flex-1">
+                    <option value="all">All domains</option>
+                    {domains.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              }
+            />
+          </div>
+        </TabsContent>
+      </Tabs>
 
       <UploadDialog open={uploadOpen} onOpenChange={setUploadOpen} onDone={refresh} />
       <BuilderDialog open={builderOpen} onOpenChange={setBuilderOpen} onDone={refresh} />
@@ -349,13 +347,13 @@ function PackRow({ pack, onImport }: { pack: ScenarioPack; onImport: () => Promi
         {pack.attribution && <div className="mt-0.5 max-w-xs text-[11px] text-muted-foreground">{pack.attribution}</div>}
       </td>
       <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-[12px] tnum">
-        {pack.imported_count} / {pack.count}
+        <span className="mr-2 font-sans lg:hidden">Imported</span>{pack.imported_count} / {pack.count}
       </td>
       <td className="px-4 py-2.5 text-right">
         <Button
           variant={done ? "ghost" : "outline"}
           size="sm"
-          className="h-7 text-[12px]"
+          className="h-9 px-2 text-[13px] sm:px-3"
           disabled={busy || done}
           onClick={async () => {
             setBusy(true)
@@ -696,7 +694,7 @@ function TraceDialogBody({ detail, onClose, onRun }: { detail: ScenarioDetail; o
         )}
         <div className="flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
           <span>{reveal ? "Raw synthetic values shown." : "Event payloads are masked; structure and sizes stay visible."}</span>
-          <Button variant="outline" size="sm" className="h-7 text-[12px]" aria-pressed={reveal} onClick={() => setReveal((r) => !r)}>
+          <Button variant="outline" size="sm" className="h-9 px-2 text-[13px] sm:px-3" aria-pressed={reveal} onClick={() => setReveal((r) => !r)}>
             {reveal ? <EyeOff /> : <Eye />} {reveal ? "Mask values" : "Reveal values"}
           </Button>
         </div>

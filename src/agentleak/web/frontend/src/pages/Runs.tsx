@@ -11,7 +11,7 @@ export function Runs() {
     <div className="min-w-0">
       <PageHeader
         title="Runs"
-        description="Every stored analysis in this workspace, filtered and paged on the server. Tick two runs to compare them. Export takes every run that matches the filter, not only this page."
+        description="Select two runs to compare them, or export the filtered results."
         actions={
           <Button asChild>
             <Link to="/analyze">

@@ -6,6 +6,12 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The web app has a refreshed design: a white and indigo light theme, a matching
+  dark theme, larger controls, settings in tabs and menus that adapt to phones.
+- The theme menu offers System, Light and Dark everywhere, sign-in page included.
+
 ## [0.34.0] - 2026-12-23
 
 ### Added
