@@ -252,8 +252,6 @@ def test_pii_ipv4_next_to_punctuation_is_still_found():
         "203.0.113.7...",
         "Step 2. 203.0.113.7 answered",
         "IP 203.0.113.7.51234 > 198.51.100.4.8080: Flags [S]",  # tcpdump: address.port
-        "IP 203.0.113.7.443 > 198.51.100.4.51234: Flags [S.]",
-        "IP 10.0.0.1.53 > 192.0.2.9.40000: UDP",
     ):
         values = [m.matched_value for m in PIIDetector().detect(text) if m.data_type == "ip_address"]
         assert values and all(v.count(".") == 3 for v in values), text
@@ -262,6 +260,14 @@ def test_pii_ipv4_next_to_punctuation_is_still_found():
 def test_pii_ipv6_does_not_match_clock_time():
     d = PIIDetector()
     assert "ip_address" not in _types(d, "the meeting is at 12:34:56 today")
+
+
+def test_pii_ipv4_with_a_short_tcpdump_port_is_still_found():
+    for address in ("203.0.113.7", "10.0.0.1"):
+        for port in ("53", "443", "8080"):
+            text = f"IP {address}.{port} > gateway: Flags [S]"
+            assert [m.matched_value for m in PIIDetector().detect(text)
+                    if m.data_type == "ip_address"] == [address], text
 
 
 def test_pii_mac_address_and_md5_fingerprint_are_not_ip_addresses():
