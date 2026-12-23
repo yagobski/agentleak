@@ -210,6 +210,9 @@ def scenarios(
     packs: bool = typer.Option(False, "--packs", help="List bundled scenario packs (research benchmarks) instead."),
     pack: str | None = typer.Option(None, "--pack", help="List the scenarios inside one pack, e.g. agentleak_bench."),
     as_json: bool = typer.Option(False, "--json", help="Print one JSON document instead of text."),
+    check: str | None = typer.Option(
+        None, "--check", help="Check a scenario pack JSON file against the bundled-pack rules."
+    ),
 ) -> None:
     """List the scenarios you can run: built-ins, or a bundled research pack.
 
@@ -218,6 +221,22 @@ def scenarios(
     ``agentleak run --pack <pack_id> --scenario <id>``.
     """
     from .scenarios.packs import expand_pack, list_packs
+
+    if check:
+        from .scenarios.check_pack import check_pack, load_pack_json
+
+        try:
+            data = load_pack_json(check)
+        except (FileNotFoundError, ValueError) as exc:
+            secho(f"✗ {exc}", fg=typer.colors.RED)
+            raise typer.Exit(code=2) from exc
+        lines, problems = check_pack(data)
+        for line in lines:
+            echo(line)
+        for problem in problems:
+            echo(f"PROBLEM {problem}")
+        echo(f"{len(lines)} scenario(s) checked, {len(problems)} problem(s)")
+        raise typer.Exit(code=1 if problems else 0)
 
     if packs:
         if as_json:
