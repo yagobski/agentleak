@@ -6,6 +6,12 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A run is marked degraded when the LLM judge gives no verdict (HTTP error,
+  timeout, cut or unreadable answer). It used to count as "nothing found", and
+  the failure was cached.
+
 ## [0.33.0] - 2026-12-23
 
 ### Added
