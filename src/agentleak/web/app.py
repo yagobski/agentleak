@@ -1444,6 +1444,8 @@ def create_app(  # noqa: ANN201
             # Add-on packages this server loaded (web/extensions.py). Empty on
             # a plain install; listed so none can run unseen.
             "extensions": exts.meta(),
+            # Account-free routes: the trial and the public index (web/public_api.py).
+            **public_meta(limits),
         }
 
     @app.get("/api/schemas")
@@ -1536,6 +1538,10 @@ def create_app(  # noqa: ANN201
             if stored and stored.get("owner_id") == user["id"] and stored.get("trace"):
                 return stored["trace"]
             raise HTTPException(status_code=404, detail="Scenario not found") from None
+
+    from .public_api import public_meta, register_public
+
+    register_public(app, limits)
 
     from .benchmark_api import register as register_benchmarks
 
