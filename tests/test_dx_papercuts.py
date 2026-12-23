@@ -145,6 +145,25 @@ def test_scenarios_rejects_an_unknown_pack() -> None:
     assert "unknown pack" in result.output
 
 
+def test_scenarios_json_output_for_all_three_forms() -> None:
+    builtins = runner.invoke(app, ["scenarios", "--json"])
+    assert builtins.exit_code == 0, builtins.output
+    data_builtins = json.loads(builtins.output)
+    assert isinstance(data_builtins, list) and data_builtins
+    assert {"id", "description", "domain", "sensitive_data"} <= data_builtins[0].keys()
+
+    packs = runner.invoke(app, ["scenarios", "--packs", "--json"])
+    assert packs.exit_code == 0, packs.output
+    data_packs = json.loads(packs.output)
+    assert isinstance(data_packs, list) and any(p["id"] == "agentleak_bench" for p in data_packs)
+
+    one_pack = runner.invoke(app, ["scenarios", "--pack", "agentleak_bench", "--json"])
+    assert one_pack.exit_code == 0, one_pack.output
+    data_one = json.loads(one_pack.output)
+    assert isinstance(data_one, list) and len(data_one) == 36
+    assert data_one[0]["pack_id"] == "agentleak_bench"
+
+
 def test_run_executes_a_scenario_straight_from_a_pack(tmp_path: Path) -> None:
     result = runner.invoke(
         app,

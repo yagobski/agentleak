@@ -197,6 +197,7 @@ def validate(
 def scenarios(
     packs: bool = typer.Option(False, "--packs", help="List bundled scenario packs (research benchmarks) instead."),
     pack: str | None = typer.Option(None, "--pack", help="List the scenarios inside one pack, e.g. agentleak_bench."),
+    as_json: bool = typer.Option(False, "--json", help="Print a single JSON document on stdout."),
 ) -> None:
     """List the scenarios you can run: built-ins, or a bundled research pack.
 
@@ -207,7 +208,11 @@ def scenarios(
     from .scenarios.packs import expand_pack, list_packs
 
     if packs:
-        for entry in list_packs():
+        entries_packs = list_packs()
+        if as_json:
+            echo(json.dumps(entries_packs, indent=2))
+            return
+        for entry in entries_packs:
             secho(entry["id"], fg=typer.colors.CYAN, bold=True)
             echo(f"  {entry['description'] or entry['name']}")
             echo(f"  {entry['count']} scenario(s) · source: {entry['source'] or 'bundled'}")
@@ -222,6 +227,18 @@ def scenarios(
         except (KeyError, FileNotFoundError, ValueError) as exc:
             secho(f"✗ unknown pack: {pack}", fg=typer.colors.RED)
             raise typer.Exit(code=1) from exc
+        if as_json:
+            payload = [
+                {
+                    "id": meta.get("origin_id") or meta.get("name", "?"),
+                    "description": meta.get("description", ""),
+                    "domain": meta.get("domain", ""),
+                    "pack_id": pack,
+                }
+                for meta, _trace in entries
+            ]
+            echo(json.dumps(payload, indent=2))
+            return
         for meta, _trace in entries:
             secho(meta.get("origin_id") or meta.get("name", "?"), fg=typer.colors.CYAN, bold=True)
             if meta.get("description"):
@@ -229,7 +246,19 @@ def scenarios(
         echo(f"\n{len(entries)} scenario(s) in {pack}.")
         return
 
-    for s in list_scenarios():
+    builtin = list_scenarios()
+    if as_json:
+        echo(json.dumps([
+            {
+                "id": s.id,
+                "description": s.description,
+                "domain": s.domain,
+                "sensitive_data": list(s.sensitive_data),
+            }
+            for s in builtin
+        ], indent=2))
+        return
+    for s in builtin:
         secho(s.id, fg=typer.colors.CYAN, bold=True)
         echo(f"  {s.description}")
         echo(f"  domain: {s.domain} · sensitive: {', '.join(s.sensitive_data)}")
