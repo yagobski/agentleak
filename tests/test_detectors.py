@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from agentleak.core.detector import Severity, redact
 from agentleak.detectors import build_detectors
 from agentleak.detectors.custom import CustomDetector, CustomRule
@@ -225,6 +227,28 @@ def test_pii_ipv4_version_string_not_flagged():
 def test_pii_ipv6_does_not_match_clock_time():
     d = PIIDetector()
     assert "ip_address" not in _types(d, "the meeting is at 12:34:56 today")
+
+
+def test_pii_mac_address_and_md5_fingerprint_are_not_ip_addresses():
+    d = PIIDetector()
+    fingerprint = "16:27:ac:a5:76:28:2d:36:63:1b:56:4d:eb:df:a6:48"
+    assert "ip_address" not in _types(d, "MAC address 00:1A:2B:3C:4D:5E")
+    assert "ip_address" not in _types(d, f"SSH key fingerprint is MD5:{fingerprint}")
+    assert "ip_address" not in _types(d, f"key {fingerprint}, comment laptop")
+
+
+@pytest.mark.parametrize("address", [
+    "2001:db8::1",
+    "2001:0db8:85a3:0000:0000:8a2e:0370:7334",
+    "fe80::1ff:fe23:4567:890a",
+    # Groups of two digits, and still an address: eight groups, or compressed.
+    "20:01:0d:b8:00:00:00:01",
+    "20:01:0d:b8:00:01::5",
+])
+def test_pii_ipv6_is_found_next_to_mac_address(address):
+    found = [m.matched_value for m in PIIDetector().detect(f"00:1A:2B:3C:4D:5E has {address}")
+             if m.data_type == "ip_address"]
+    assert found and all(value in address for value in found)
 
 
 def test_pii_detects_uk_nino():

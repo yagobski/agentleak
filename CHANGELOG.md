@@ -11,6 +11,8 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 - A run is marked degraded when the LLM judge gives no verdict (HTTP error,
   timeout, cut or unreadable answer). It used to count as "nothing found", and
   the failure was cached.
+- The PII detector no longer reports a MAC address or an MD5 fingerprint as an
+  IP address.
 
 ## [0.33.0] - 2026-12-23
 
