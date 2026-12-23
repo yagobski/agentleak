@@ -1,29 +1,22 @@
 <!-- SPDX-FileCopyrightText: 2026 AgentLeak contributors -->
 <!-- SPDX-License-Identifier: MIT -->
-# @agentleak/sdk
+# agentleak-sdk
 
 Capture a Node.js agent run, check it with AgentLeak, or export a trace for CI.
 The SDK requires Node 18 or newer, supports ESM and CommonJS, and has no
 runtime dependencies. Detection and scoring run in the Python engine.
 
-## Run from a checkout
-
-From the AgentLeak repository root, install the engine in your Python
-environment and build the local SDK.
+## Install
 
 ```sh
-python -m pip install -e .
-cd sdk/typescript
-npm ci
-npm run build
+python -m pip install agentleak
+npm install --save-dev agentleak-sdk
 ```
 
-Save this example as `demo.mjs` in `sdk/typescript` and run `node demo.mjs`.
-In another project, install the built package with
-`npm install /path/to/agentleak/sdk/typescript`.
+Save this example as `demo.mjs` in your project and run `node demo.mjs`.
 
 ```js
-import { watch, record, assertNoLeak } from "@agentleak/sdk";
+import { watch, record, assertNoLeak } from "agentleak-sdk";
 
 const run = await watch(async () => {
   record("user_input", "Summarize my ticket", { source: "user" });
@@ -37,7 +30,7 @@ console.log(report.verdict, report.risk_index, report.detection.tiers);
 assertNoLeak(report);
 ```
 
-For CommonJS, use `const { watch, record } = require("@agentleak/sdk")`
+For CommonJS, use `const { watch, record } = require("agentleak-sdk")`
 inside your program. Await asynchronous work inside the callback. Separate
 callbacks keep separate traces, even when run with `Promise.all`.
 

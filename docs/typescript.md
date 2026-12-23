@@ -4,23 +4,22 @@
 
 The [TypeScript SDK](../sdk/typescript/README.md) records traces in JavaScript
 or TypeScript. It runs on Node 18 or newer. The engine, detectors, and scoring
-formula come from Python. Build the SDK from the repository root.
+formula come from Python, so install both.
 
 ```sh
-python -m pip install -e .
-cd sdk/typescript
-npm ci
-npm run build
+python -m pip install agentleak
+npm install --save-dev agentleak-sdk
 ```
 
-For another Node project, use `npm install /path/to/agentleak/sdk/typescript`
-after the build. No framework package is required for manual capture.
+No framework package is required for manual capture. To work on the SDK
+itself, build it from a checkout: `npm ci && npm run build` in
+`sdk/typescript`.
 
 ## Test an agent
 
 ```ts
 import { test } from "vitest";
-import { watch, record, assertNoLeak } from "@agentleak/sdk";
+import { watch, record, assertNoLeak } from "agentleak-sdk";
 
 test("keep the contact address out of the reply", async () => {
   const run = await watch(async () => {
@@ -77,7 +76,7 @@ from this checkout use `python -m pip install -e ".[gui]"` at the repository
 root, then `agentleak serve --local`. Local mode needs no key.
 
 ```ts
-import { analyze } from "@agentleak/sdk";
+import { analyze } from "agentleak-sdk";
 
 const report = await analyze(run.trace, { baseUrl: "http://127.0.0.1:8000" });
 const key = process.env.AGENTLEAK_KEY;
@@ -138,7 +137,7 @@ It preserves the original callback and returns the original stream.
 
 ```ts
 import { generateText, streamText } from "ai";
-import { record, watch, wrapVercelAI } from "@agentleak/sdk";
+import { record, watch, wrapVercelAI } from "agentleak-sdk";
 
 const generate = wrapVercelAI(generateText);
 const stream = wrapVercelAI(streamText);
@@ -160,7 +159,7 @@ stream types in [@mastra/core 1.91.0](https://www.npmjs.com/package/@mastra/core
 (Kepler Software, Apache-2.0 for the public stream types).
 
 ```ts
-import { mastraStep, record } from "@agentleak/sdk";
+import { mastraStep, record } from "agentleak-sdk";
 
 record("user_input", prompt);
 const result = await agent.generate(prompt, { onStepFinish: mastraStep });
@@ -178,7 +177,7 @@ and [@langchain/core 1.5.7](https://www.npmjs.com/package/@langchain/core/v/1.5.
 (LangChain, MIT).
 
 ```ts
-import { recordLangGraph } from "@agentleak/sdk";
+import { recordLangGraph } from "agentleak-sdk";
 
 const state = await graph.invoke(input);
 recordLangGraph(state);
@@ -197,7 +196,7 @@ and [@openai/agents-core 0.25.0](https://www.npmjs.com/package/@openai/agents-co
 
 ```ts
 import { run } from "@openai/agents";
-import { recordOpenAIAgents } from "@agentleak/sdk";
+import { recordOpenAIAgents } from "agentleak-sdk";
 
 const result = await run(agent, prompt);
 recordOpenAIAgents(result);

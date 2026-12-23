@@ -28,6 +28,12 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 The new detection rules may change scores on user traces.
 
+### Changed
+
+- The Node.js SDK is named `agentleak-sdk` on npm. Earlier entries and
+  documentation called it `@agentleak/sdk`, a name that was never published.
+- The Inspect AI scorer is on PyPI as `inspect-agentleak`.
+
 ### Fixed
 
 - The sign-in page and the app share one theme choice. "System" now follows the
