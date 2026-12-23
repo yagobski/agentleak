@@ -14,7 +14,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
   "agentleak>=0.31.0",
-  "inspect-ai==0.3.298",
+  "inspect-ai>=0.3.298",
 ]
 
 [tool.hatch.build.targets.wheel]
