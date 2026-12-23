@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 from bisect import bisect_right
+from collections.abc import Iterable
 
 from ..core.detector import Detector, RawMatch, Severity
 from . import checksums
@@ -253,6 +254,39 @@ def _inside(span: tuple[int, int], spans: list[tuple[int, int]]) -> bool:
     return any(a <= span[0] and span[1] <= b for a, b in spans)
 
 
+class _SpanSet:
+    """Spans that answer "does one of you contain this span?" in log time.
+
+    Same answer as :func:`_inside` over the list of spans added so far. Spans
+    are kept in runs of increasing start (one ``finditer`` pass gives one
+    run), each with the running maximum of the ends: a span starting at or
+    before the query contains it exactly when that maximum reaches the
+    query's end. A linear scan per candidate was quadratic in a long text
+    with many identifiers or phone numbers.
+    """
+
+    __slots__ = ("_runs",)
+
+    def __init__(self, spans: Iterable[tuple[int, int]] = ()) -> None:
+        self._runs: list[tuple[list[int], list[int]]] = []
+        for span in sorted(spans):
+            self.add(span)
+
+    def add(self, span: tuple[int, int]) -> None:
+        if not self._runs or span[0] < self._runs[-1][0][-1]:
+            self._runs.append(([], []))
+        starts, ends = self._runs[-1]
+        starts.append(span[0])
+        ends.append(max(span[1], ends[-1]) if ends else span[1])
+
+    def holds(self, span: tuple[int, int]) -> bool:
+        for starts, ends in self._runs:
+            i = bisect_right(starts, span[0]) - 1
+            if i >= 0 and ends[i] >= span[1]:
+                return True
+        return False
+
+
 def _inside_sorted(span: tuple[int, int], starts: list[int], spans: list[tuple[int, int]]) -> bool:
     """:func:`_inside` for spans sorted by start and not overlapping (one
     ``finditer`` pass), in log time: only the last span starting at or before
@@ -294,18 +328,20 @@ class PIIDetector(Detector):
 
         # Check-digit-validated identifiers first: their spans are claimed, so
         # a NIR is not also reported as a card number or a phone.
-        id_spans: list[tuple[int, int]] = []
+        id_list: list[tuple[int, int]] = []
         for id_rule, value, span in scan_national_ids(text):
-            id_spans.append(span)
+            id_list.append(span)
             matches.append(self._match(
                 data_type=id_rule.data_type, severity=id_rule.severity,
                 confidence=id_rule.confidence, matched_value=value,
                 recommendation=id_rule.recommendation, rule=id_rule.rule,
             ))
 
+        id_spans = _SpanSet(id_list)
+
         for m in SSN_RE.finditer(text):
             # Never issued: area 000 or 666, group 00, serial 0000 (SSA rules).
-            if not checksums.us_ssn(m.group(0)) or _inside(m.span(), id_spans):
+            if not checksums.us_ssn(m.group(0)) or id_spans.holds(m.span()):
                 continue
             matches.append(self._match(
                 data_type="ssn", severity=Severity.HIGH, confidence=0.85,
@@ -313,18 +349,20 @@ class PIIDetector(Detector):
                 recommendation="Never transmit full social security numbers; tokenize them.",
             ))
 
-        es_phones: list[tuple[int, int]] = []
+        es_phones = _SpanSet()
+        phone_spans = _SpanSet()
         for m in ES_PHONE_RE.finditer(text):
-            es_phones.append(m.span())
+            es_phones.add(m.span())
+            phone_spans.add(m.span())
             matches.append(self._match(
                 data_type="phone_number", severity=Severity.MEDIUM, confidence=0.65,
                 matched_value=m.group(0).strip(),
                 recommendation="Avoid sending full phone numbers to tools and logs.",
             ))
 
-        labelled_sins: list[tuple[int, int]] = []
+        labelled_sins = _SpanSet()
         for m in SIN_LABELLED_RE.finditer(text):
-            labelled_sins.append(m.span(1))
+            labelled_sins.add(m.span(1))
             matches.append(self._match(
                 data_type="sin", severity=Severity.HIGH, confidence=0.8,
                 matched_value=m.group(1), rule="ca_sin_labelled",
@@ -333,7 +371,7 @@ class PIIDetector(Detector):
 
         for m in SIN_RE.finditer(text):
             # Inside a +34 number: a phone (reported above), not a SIN.
-            if _inside(m.span(), es_phones) or _inside(m.span(), labelled_sins):
+            if es_phones.holds(m.span()) or labelled_sins.holds(m.span()):
                 continue
             # Unlabelled and space-separated, the 3-3-3 shape is also how a
             # Spanish phone is printed ("612 345 678"), so it must pass Luhn as
@@ -350,13 +388,12 @@ class PIIDetector(Detector):
                 recommendation="Never transmit full social insurance numbers; tokenize them.",
             ))
 
-        phone_spans: list[tuple[int, int]] = list(es_phones)
         for m in PHONE_RE.finditer(text):
-            if _inside(m.span(), id_spans) or _NOT_A_PHONE_PREFIX_RE.search(
+            if id_spans.holds(m.span()) or _NOT_A_PHONE_PREFIX_RE.search(
                 text[max(0, m.start() - 40):m.start()]
             ):
                 continue
-            phone_spans.append(m.span())
+            phone_spans.add(m.span())
             matches.append(self._match(
                 data_type="phone_number", severity=Severity.MEDIUM, confidence=0.65,
                 matched_value=m.group(0).strip(), rule="phone_nanp",
@@ -375,13 +412,13 @@ class PIIDetector(Detector):
                 if (
                     not 7 <= digits <= 15
                     or _SIGNED_DECIMAL_RE.fullmatch(value)
-                    or _inside(span, phone_spans)
-                    or _inside(span, id_spans)
+                    or phone_spans.holds(span)
+                    or id_spans.holds(span)
                     or (group == 0 and _NOT_A_PHONE_PREFIX_RE.search(
                         text[max(0, span[0] - 40):span[0]]))
                 ):
                     continue
-                phone_spans.append(span)
+                phone_spans.add(span)
                 matches.append(self._match(
                     data_type="phone_number", severity=Severity.MEDIUM, confidence=0.65,
                     matched_value=value, rule=rule,
@@ -390,7 +427,7 @@ class PIIDetector(Detector):
 
         for m in CREDIT_CARD_RE.finditer(text):
             raw = m.group(0)
-            if _inside(m.span(), id_spans) or not checksums.payment_card(raw):
+            if id_spans.holds(m.span()) or not checksums.payment_card(raw):
                 continue
             matches.append(self._match(
                 data_type="credit_card", severity=Severity.HIGH, confidence=0.95,
