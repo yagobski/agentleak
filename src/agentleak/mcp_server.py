@@ -42,7 +42,7 @@ from . import __version__
 from .core.codescan import scan_path
 from .core.memory import ProjectMemory, finding_id
 from .core.trace import Trace
-from .defenses import Sanitizer
+from .defenses import Gateway, Sanitizer
 
 
 def _parse_trace(payload: dict[str, Any]) -> Trace:
@@ -253,6 +253,55 @@ def check_trace(trace: dict[str, Any], benchmark: str | None = None) -> dict[str
     }
 
 
+def check_send(
+    content: str | dict[str, Any],
+    recipient: str,
+    purpose: str,
+    channel: str = "",
+    tool: str = "",
+    config_path: str | None = None,
+) -> dict[str, Any]:
+    """Check one proposed send without emitting it or writing an evidence log."""
+    from .core.config import Config
+    from .selftest.mcp_tools import _inside_root
+
+    if not (recipient.strip() and purpose.strip() and (channel.strip() or tool.strip())):
+        return {"error": "Provide a recipient, a purpose and a channel or tool name."}
+    try:
+        path = _inside_root("agentleak.yaml" if config_path is None else config_path)
+        if config_path is None and not path.exists():
+            config = Config()
+        elif path.is_file():
+            config = Config.load(str(path))
+        else:
+            return {"error": "Choose a configuration file inside the server root."}
+        policy = config.privacy_policy
+        gateway = Gateway(flows=policy.flows, groups=policy.groups)
+    except Exception:  # Parser errors can include raw lines and untrusted path names.
+        return {"error": "Check the configuration and its path inside the server root."}
+
+    decision = gateway.check(content, tool=tool or channel, recipient=recipient, purpose=purpose)
+    result: dict[str, Any] = {"action": decision.action, "data_types": list(decision.data_types)}
+    if decision.data_types and not gateway.rules:
+        result.update(
+            action="review",
+            reason="Sensitive data detected with no flow rules configured. Stop and request review.",
+        )
+    elif decision.blocked:
+        # The gateway's detailed reason includes caller input and rule descriptions.
+        result["reason"] = "A deny rule forbids this flow."
+    elif decision.modified:
+        # Gateway redacts only the refused types. Values the policy permits must
+        # stay out of the MCP response too.
+        result["redacted_content"] = gateway.sanitizer.sanitize_structure(content)
+        result["reason"] = "A flow lacks permission. The returned copy masks all detected values."
+    elif decision.data_types:
+        result["reason"] = "No configured flow rule refused this send."
+    else:
+        result["reason"] = decision.reason
+    return result
+
+
 def redact(text: str, style: str = "placeholder") -> dict[str, Any]:
     """Strip sensitive values out of text before it goes anywhere."""
     try:
@@ -298,6 +347,17 @@ TOOLS: list[dict[str, Any]] = [
             "files and the final answer. Use when you have captured a run and "
             "want to know whether data escaped on a channel nobody reads. "
             "For a raw benchmark run, set benchmark to pisas, pac-bench or agentmixer."
+        ),
+    },
+    {
+        "name": "privacy_check_send",
+        "read_only": True,
+        "fn": check_send,
+        "description": (
+            "Before sending text or a JSON object, check recipient and purpose against "
+            "local flow rules. Supply channel or tool and optionally config_path "
+            "(default agentleak.yaml under the server root). On redact use only "
+            "redacted_content. On block or review do not send. This tool sends nothing."
         ),
     },
     {
@@ -399,7 +459,7 @@ def _served(fn: Any) -> Any:
 
 
 def all_tools() -> list[dict[str, Any]]:
-    """The original four tools plus the self-test loop tools."""
+    """The preflight and self-test tools."""
     from .selftest.mcp_tools import SELFTEST_TOOLS
 
     return [

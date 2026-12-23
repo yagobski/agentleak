@@ -43,6 +43,8 @@ def register(app: typer.Typer) -> None:
         pack_dir: str | None = typer.Argument(None, metavar="[PACK_DIR]", help="With `verify`: the pack directory."),
         framework: list[str] = typer.Option([], "--framework", help="Framework id, e.g. gdpr, law25, eu_ai_act, hipaa, iso_42001 (repeatable)."),
         all_in_scope: bool = typer.Option(False, "--all-in-scope", help="Every framework the report assessed."),
+        lang: str = typer.Option("en", "--lang", help="Dossier and index language (fr or en)."),
+        export: list[str] = typer.Option([], "--export", help="Additional evidence files (csv | oscal, repeatable)."),
         output: str | None = typer.Option(None, "--output", "-o", help="New or empty directory to write the pack to."),
         sign_key: str | None = typer.Option(None, "--sign-key", envvar="AGENTLEAK_ATTEST_KEY",
                                             help="Ed25519 private key (PEM): signs the attestation and the manifest."),
@@ -91,7 +93,7 @@ def register(app: typer.Typer) -> None:
             manifest = build_pack(
                 target, output, frameworks=None if all_in_scope else framework, sign_key=sign_key,
                 trace=trace, commit=commit, files=subject, threshold=threshold, config=config,
-                check_reproduction=not no_reproduce,
+                check_reproduction=not no_reproduce, lang=lang, exports=export,
             )
         except (PackError, OSError, ValueError, RuntimeError) as exc:
             raise _fail(str(exc)) from exc

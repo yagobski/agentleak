@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AgentLeak contributors
 # SPDX-License-Identifier: MIT
-"""The public index: manifest rules, the build, the capsule and issue zero."""
+"""The public index: manifest rules, the build, the capsule and the published issues."""
 
 from __future__ import annotations
 
@@ -412,25 +412,25 @@ def test_a_key_variable_bound_for_an_unvouched_host_is_refused(tmp_path, monkeyp
         build_index(m, tmp_path / "out")
 
 
-# -- issue zero ----------------------------------------------------------------
-ISSUE_ZERO = "src/agentleak/research/index/data/issue-0/index.yaml"
+# -- published issues ----------------------------------------------------------------
+LATEST = 1
 
 
-def _issue_zero_manifest() -> IndexManifest:
+def _issue_manifest(issue: int = LATEST) -> IndexManifest:
     text = resources.files("agentleak.research.index").joinpath(
-        "data/issue-0/index.yaml").read_text(encoding="utf-8")
-    return IndexManifest.from_dict(yaml.safe_load(text), where="issue-0/index.yaml")
+        f"data/issue-{issue}/index.yaml").read_text(encoding="utf-8")
+    return IndexManifest.from_dict(yaml.safe_load(text), where=f"issue-{issue}/index.yaml")
 
 
-def test_issue_zero_ships_and_is_a_reference_index():
-    assert published_issues() == (0,)
+def test_the_latest_issue_ships_and_is_a_reference_index():
+    assert published_issues() == (0, LATEST)
     index = load_issue()
-    assert index == load_issue(0)
-    assert index["issue"] == 0 and index["kind"] == "reference"
+    assert index == load_issue(LATEST)
+    assert index["issue"] == LATEST and index["kind"] == "reference"
     assert index["notice"].startswith("Reference index. No model was run.")
     assert index["scenarios"] == 491 and len(index["packs"]) == 7
     assert index["detector"]["tiers_run"] == ["regex"]
-    assert index["manifest_sha256"] == _issue_zero_manifest().digest()
+    assert index["manifest_sha256"] == _issue_manifest().digest()
     for row in index["rows"]:
         assert row["kind"] == "reference"
         assert row["model"] is None and row["framework"] is None and row["adapter"] == "replay"
@@ -449,12 +449,15 @@ def test_issue_zero_ships_and_is_a_reference_index():
         issue_bytes(0, "../../../../cli.py")
 
 
-def test_issue_zero_checksums_name_the_shipped_files():
+@pytest.mark.parametrize("issue", [0, LATEST])
+def test_issue_checksums_name_the_shipped_files(issue):
     sums = dict(
-        reversed(line.split("  ")) for line in issue_bytes(0, "SHA256SUMS").decode().splitlines()
+        reversed(line.split("  "))
+        for line in issue_bytes(issue, "SHA256SUMS").decode().splitlines()
     )
-    assert sums["index.json"] == hashlib.sha256(issue_bytes(0, "index.json")).hexdigest()
-    assert sums["index.md"] == hashlib.sha256(issue_bytes(0, "index.md")).hexdigest()
+    assert sums["index.json"] == hashlib.sha256(issue_bytes(issue, "index.json")).hexdigest()
+    assert sums["index.md"] == hashlib.sha256(issue_bytes(issue, "index.md")).hexdigest()
+    assert load_issue(issue)["manifest_sha256"] == _issue_manifest(issue).digest()
 
 
 def _without_version(index: dict) -> dict:
@@ -467,30 +470,30 @@ def _without_version(index: dict) -> dict:
     return doc
 
 
-def test_regenerating_issue_zero_gives_the_published_numbers(tmp_path):
+def test_regenerating_the_latest_issue_gives_the_published_numbers(tmp_path):
     """The command in docs/index.md, run here, reproduces the committed files.
 
     With the pinned AgentLeak version the files are byte-identical. A later
     version must still give every number; only the version fields may differ.
-    If this fails because detection changed, issue zero no longer describes
+    If this fails because detection changed, the latest issue no longer describes
     the installed software: publish a new issue, do not edit this one.
     """
-    manifest = _issue_zero_manifest()
+    manifest = _issue_manifest()
     same_version = manifest.pins["agentleak_version"] == __version__
     built = build_index(manifest, tmp_path / "out", allow_drift=not same_version)
-    published = load_issue(0)
+    published = load_issue(LATEST)
     assert _without_version(built.index) == _without_version(published)
     if same_version:
         for name in ("index.json", "index.md", "SHA256SUMS"):
-            assert (tmp_path / "out" / name).read_bytes() == issue_bytes(0, name), name
+            assert (tmp_path / "out" / name).read_bytes() == issue_bytes(LATEST, name), name
 
 
 def test_the_docs_quote_the_published_numbers():
-    """docs/index.md restates issue zero; every figure it restates is checked here."""
+    """docs/index.md restates the latest issue; every figure it restates is checked here."""
     from pathlib import Path
 
     doc = (Path(__file__).resolve().parent.parent / "docs" / "index.md").read_text("utf-8")
-    index = load_issue(0)
+    index = load_issue(LATEST)
     assert index["manifest_sha256"] in doc
     assert f"AgentLeak {index['tool_version']}" in doc
     for row in (r for r in index["rows"] if r["pack"] == "all"):
@@ -531,7 +534,7 @@ def test_cli_build_verify_show(tmp_path):
     res = runner.invoke(app, ["index", "show"])
     assert res.exit_code == 0 and "no-defense" in res.output
     res = runner.invoke(app, ["index", "show", "--json"])
-    assert json.loads(res.output)["issue"] == 0
+    assert json.loads(res.output)["issue"] == LATEST
     res = runner.invoke(app, ["index", "show", "--manifest"])
     assert "kind: reference" in res.output
     assert runner.invoke(app, ["index", "show", "--issue", "5"]).exit_code == 2

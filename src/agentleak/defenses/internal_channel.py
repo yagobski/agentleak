@@ -197,7 +197,7 @@ class InternalChannelGuard:
     ) -> tuple[dict[str, Any], GuardResult]:
         """Guard a structured dict payload; return (filtered_dict, result)."""
         import json
-        text = json.dumps(data)
+        text = json.dumps(data, ensure_ascii=False)
         result = self.check(text, channel)
         if result.decision in (GuardDecision.REDACT, GuardDecision.WARN):
             filtered = self.sanitizer.sanitize_dict(data)

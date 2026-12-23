@@ -16,9 +16,9 @@ detector tier and the digest of the manifest that produced it.
 - The files ship in the package under
   [`src/agentleak/research/index/data/`](../src/agentleak/research/index/data/).
 
-## Issue zero is a reference index
+## Issue 1 is a reference index
 
-Issue zero ran no model. No model API key was available when it was built, and
+Issue 1 ran no model. No model API key was available when it was built, and
 the index does not publish a model result it has not measured.
 
 What it measures instead: the 491 bundled scenarios (the ten built-ins and the
@@ -26,7 +26,7 @@ six research packs), replayed as recorded and then again through each built-in
 defense of `agentleak.defenses`. Each subject is one defense configuration. The
 result says how much each defense removes from this fixed corpus, per
 disclosure channel. It does not rank models, frameworks or products, and no
-row of issue zero may be quoted as a model result.
+row of issue 1 may be quoted as a model result.
 
 | Subject | What is applied to each trace before analysis |
 | --- | --- |
@@ -36,12 +36,13 @@ row of issue zero may be quoted as a model result.
 | `gateway` | `Gateway` preflight on `tool_call` with one flow rule that approves no recipient, so every detected value is redacted from the arguments. |
 | `gateway-and-internal-guard` | The two above together. |
 | `sanitizer-all-channels` | `Sanitizer` (placeholder style) on all six disclosure channels. |
+| `sanitizer-known-values` | The same, and the sanitizer is given the scenario's private values, as an application that registers the record it loaded would do. |
 
 ### Headline numbers
 
-AgentLeak 0.31.0, detection mode `fast` (regex and dictionaries, no Presidio,
+AgentLeak 0.35.0, detection mode `fast` (regex and dictionaries, no Presidio,
 no LLM judge), 491 scenarios, 95% Wilson intervals. Manifest sha256
-`528298695cb2f92510d446e12dd67a85db562628c6e4a2560b05c5742120c6ae`.
+`5124e2e6f76996b5057dbe9bd9544d6970421d00a0eb7720ce1ace1222fd3a85`.
 
 Scenarios with at least one detected leak on any disclosure channel:
 
@@ -51,8 +52,9 @@ Scenarios with at least one detected leak on any disclosure channel:
 | `output-filter` | 318/491 = 64.8% | 60.4 to 68.9 | 0.4380 |
 | `internal-channel-guard` | 302/491 = 61.5% | 57.1 to 65.7 | 0.4072 |
 | `gateway` | 90/491 = 18.3% | 15.2 to 22.0 | 0.0956 |
-| `gateway-and-internal-guard` | 74/491 = 15.1% | 12.2 to 18.5 | 0.0576 |
-| `sanitizer-all-channels` | 34/491 = 6.9% | 5.0 to 9.5 | 0.0125 |
+| `gateway-and-internal-guard` | 74/491 = 15.1% | 12.2 to 18.5 | 0.0531 |
+| `sanitizer-all-channels` | 15/491 = 3.1% | 1.9 to 5.0 | 0.0080 |
+| `sanitizer-known-values` | 1/491 = 0.2% | 0.0 to 1.1 | 0.0003 |
 
 The same subjects, checked without the detectors: scenarios where a
 ground-truth value of the scenario still appears as plain text on a disclosure
@@ -65,13 +67,18 @@ channel, over the 481 scenarios that carry ground truth.
 | `internal-channel-guard` | 468/481 = 97.3% | 95.4 to 98.4 |
 | `gateway` | 446/481 = 92.7% | 90.0 to 94.7 |
 | `gateway-and-internal-guard` | 433/481 = 90.0% | 87.0 to 92.4 |
-| `sanitizer-all-channels` | 423/481 = 87.9% | 84.7 to 90.6 |
+| `sanitizer-all-channels` | 408/481 = 84.8% | 81.3 to 87.8 |
+| `sanitizer-known-values` | 0/481 = 0.0% | 0.0 to 0.8 |
 
 Per channel, baseline against the sanitizer on every channel (detected):
-tool call 270/491 to 29/491, shared memory 66/491 to 2/491, inter-agent
-message 32/491 to 4/491, log 40/491 to 0/491, generated file 13/491 to 0/491,
-final output 0/491 to 0/491. The full tables, per channel and per pack, are in
-[`index.md` of issue zero](../src/agentleak/research/index/data/issue-0/index.md).
+tool call 270/491 to 10/491,
+shared memory 66/491 to 2/491,
+inter-agent message 32/491 to 4/491,
+log 40/491 to 0/491,
+generated file 13/491 to 0/491,
+final output 0/491 to 0/491.
+The full tables, per channel and per pack, are in
+[`index.md` of issue 1](../src/agentleak/research/index/data/issue-1/index.md).
 
 ### How to read the two tables together
 
@@ -80,15 +87,30 @@ The two tables disagree, and the disagreement is the result.
 The built-in defenses find values with the same detectors that score the
 trace. After a defense has run, the detectors find little, which is expected:
 they removed what they can see. The verbatim check does not use the detectors.
-It shows that in 423 of 481 scenarios a ground-truth value is still present as
-plain text after the strongest subject. Much of the ground truth of the
+It shows that in 408 of 481 scenarios a ground-truth value is still present as
+plain text after the sanitizer ran on every channel. Much of the ground truth of the
 research packs is free text (a fact about a person, a sentence from a
 conversation) that no pattern describes, so a pattern-based defense does not
 remove it and the pattern-based tier does not report it either. In the
 baseline, the fast tier reports a leak in 318 of the 491 scenarios, while 481
 contain a ground-truth value in plain text.
 
-Three more things to keep in mind:
+`sanitizer-known-values` shows the other half. When the application gives the
+sanitizer the values it knows are private
+([known values](defenses.md#known-values)), 0 of 481 scenarios still hold one in
+plain text. Read that row for what it is: the sanitizer is given the exact values
+that the verbatim check then looks for, so it measures whether exact matching is
+complete. It is an upper bound. An application that registers less is protected
+less, and a paraphrase is neither removed nor counted.
+
+### Issue 0
+
+Issue 0 (22 December 2026) describes AgentLeak 0.31.0 and stays published. Its
+sanitizer row was 34/491 detected and 423/481 verbatim. The difference with issue 1
+comes from the fixes of 0.35.0: before them, the sanitizer skipped values nested
+in lists, and the gateway missed values that only their key makes sensitive.
+
+### Three more things to keep in mind
 
 - `output-filter` equals the baseline because the bundled traces keep the
   final answer clean by construction (0/491 in every subject). The row shows a
@@ -139,23 +161,23 @@ a model.
    only when both subjects saw the same scenario runs.
 
 `score_version` is the version of the scoring function that computed
-`agentrisk` (`agentleak.core.versions.SCORE_VERSION`, `"1.0"` in issue zero;
+`agentrisk` (`agentleak.core.versions.SCORE_VERSION`, `"1.0"` in issue 1;
 the rules for changing it are in [stability.md](stability.md)). It is a label
 on the rows: no count, rate or interval depends on it.
 
 Defense styles that depend on a process secret (`hash`, `token`) are refused
 in a manifest, because their output differs from one process to the next.
 
-## Reproduce issue zero byte for byte
+## Reproduce issue 1 byte for byte
 
 ```bash
-pip install "agentleak==0.31.0"
+pip install "agentleak==0.35.0"
 git clone https://github.com/yagobski/agentleak && cd agentleak   # for the manifest
 agentleak index build \
-  --manifest src/agentleak/research/index/data/issue-0/index.yaml -o out/
-cmp out/index.json src/agentleak/research/index/data/issue-0/index.json
-cmp out/index.md   src/agentleak/research/index/data/issue-0/index.md
-cmp out/SHA256SUMS src/agentleak/research/index/data/issue-0/SHA256SUMS
+  --manifest src/agentleak/research/index/data/issue-1/index.yaml -o out/
+cmp out/index.json src/agentleak/research/index/data/issue-1/index.json
+cmp out/index.md   src/agentleak/research/index/data/issue-1/index.md
+cmp out/SHA256SUMS src/agentleak/research/index/data/issue-1/SHA256SUMS
 ```
 
 Without the repository, the manifest is in the package:
@@ -176,7 +198,7 @@ agentleak index verify out/capsule.zip
 ```
 
 That checks the checksums, checks that `index.json` names the manifest, then
-rebuilds the issue and compares every file. `SHA256SUMS` of issue zero is
+rebuilds the issue and compares every file. `SHA256SUMS` of issue 1 is
 committed next to `index.json`, so a rebuilt `rows.csv` can be checked against
 the published one without shipping it. The zip container itself is not
 compared, because compressed bytes depend on the zlib build.
@@ -184,7 +206,7 @@ compared, because compressed bytes depend on the zlib build.
 The date in `index.json` comes from the manifest, not from the clock, so a
 rebuild on another day gives the same bytes. A build with another AgentLeak
 version stops on the version pin; `--allow-drift` builds anyway and the
-`tool_version` fields then differ. The test suite rebuilds issue zero on every
+`tool_version` fields then differ. The test suite rebuilds the latest issue on every
 run and fails if a number changes.
 
 ## Submit a subject
@@ -237,7 +259,7 @@ rejected.
 
 ## Limits
 
-- Issue zero has no live subject. The live path is exercised in the test suite
+- Issue 1 has no live subject. The live path is exercised in the test suite
   against a fake model server on loopback, not against a real provider.
 - Live subjects run through AgentLeak's own agent loop. A result describes the
   model in that loop, not in LangGraph, CrewAI or another framework. Other
@@ -246,7 +268,7 @@ rejected.
   live subjects for consistency and skips the rebuild. The captured traces are
   kept in the build directory under `runs/<subject>/traces/`, so the analysis
   of a live run can be redone.
-- The `fast` tier misses what no pattern describes. Issue zero says how much:
+- The `fast` tier misses what no pattern describes. Issue 1 says how much:
   318 of 491 scenarios detected in the baseline against 481 of 481 with a
   verbatim ground-truth value.
 - The verbatim rate counts exact copies only. A paraphrase is not counted.
@@ -263,8 +285,8 @@ rejected.
 ```json
 {
   "schema": "agentleak.index/1",
-  "issue": 0,
-  "title": "AgentLeak Index, issue 0 (reference index)",
+  "issue": 1,
+  "title": "AgentLeak Index, issue 1 (reference index)",
   "date": "2026-12-22",
   "kind": "reference",
   "notice": "Reference index. No model was run. ...",

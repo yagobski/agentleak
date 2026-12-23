@@ -73,6 +73,43 @@ clean = san.sanitize_dict(data)
 # → {"patient": "Jane", "ssn": "[REDACTED_SSN]", "notes": "allergic to penicillin"}
 ```
 
+Lists, tuples and mappings are walked at any depth, and a value is read with its
+key: `{"ssn": "412559087"}` is redacted although the digits alone are only a
+number. A number that has to go becomes the replacement text. A mapping key that
+holds a sensitive value is redacted too.
+
+### Known values
+
+A detector recognises a value by its shape. It cannot recognise "moved out after
+the separation" as a private fact about one customer. The application can,
+because it has just loaded that sentence from the customer's record. Give the
+defenses what the application loaded:
+
+```python
+from agentleak.defenses import Gateway, KnownValues, Sanitizer
+
+known = KnownValues.from_record(customer, fields=["name", "notes"])
+Sanitizer(known_values=known).sanitize("She moved out after the separation.")
+# → "She [REDACTED_NOTES]."
+Gateway(flows=rules, known_values=known)   # rules see the data type "notes"
+```
+
+`agentleak redact`, `agentleak proxy` and `agentleak llm-proxy` read them from a
+JSON file with `--known-values FILE` (`{"notes": ["..."]}`). That file holds
+private values: keep it out of the repository and readable by its owner only.
+
+- The match ignores case, accents, spacing and the separators inside an
+  identifier, and looks inside encoded tokens.
+- It does **not** find a paraphrase, a translation, a summary or a part of the
+  value. A reworded sentence goes through.
+- A value with fewer than 4 letters or digits (2 in a script written without
+  spaces) is refused, because it would blank ordinary text. `from_record` skips
+  it and names its field in `known.skipped`: check that list.
+- The values stay in memory and are not logged. `repr(known)` shows counts only.
+
+How much this changes on the bundled scenarios is measured in the
+[index](index.md).
+
 ### Custom patterns
 
 ```python

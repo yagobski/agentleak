@@ -4,6 +4,7 @@
 
 from .gateway import Action, Gateway, GatewayDecision
 from .internal_channel import AgentProfile, ClearanceLevel, InternalChannelGuard
+from .known_values import KnownValues
 from .sanitizer import RedactionStyle, Sanitizer, sanitize_text
 
 __all__ = [
@@ -13,6 +14,7 @@ __all__ = [
     "Sanitizer",
     "RedactionStyle",
     "sanitize_text",
+    "KnownValues",
     "InternalChannelGuard",
     "ClearanceLevel",
     "AgentProfile",

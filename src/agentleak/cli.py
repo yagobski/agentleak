@@ -536,6 +536,19 @@ def scan(
 # ----------------------------------------------------------------------
 # redact (runtime defense: sanitize before the data ever moves)
 # ----------------------------------------------------------------------
+def _known_values(path: str | None) -> Any:
+    """The ``--known-values`` file, or a clear exit: never run half protected."""
+    if path is None:
+        return None
+    from .defenses import KnownValues
+
+    try:
+        return KnownValues.from_file(path)
+    except (OSError, ValueError) as exc:
+        secho(f"✗ could not load known values: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from exc
+
+
 @app.command()
 def redact(
     path: str | None = typer.Argument(None, help="File to sanitize. Omit to read stdin."),
@@ -544,6 +557,10 @@ def redact(
         help="placeholder | asterisk | masked | hash | category | remove | token.",
     ),
     output: str | None = typer.Option(None, "--output", "-o", help="Write to a file instead of stdout."),
+    known_values: str | None = typer.Option(
+        None, "--known-values",
+        help="JSON file of private values no detector can recognise: {\"notes\": [\"...\"]}.",
+    ),
 ) -> None:
     """Redact sensitive values from text, so a leak never happens in the first place.
 
@@ -567,7 +584,7 @@ def redact(
         secho(f"✗ could not read {path or 'stdin'} as UTF-8 text: {exc}", fg=typer.colors.RED)
         raise typer.Exit(code=1) from exc
 
-    cleaned = sanitize_text(text, style=style)
+    cleaned = sanitize_text(text, style=style, known_values=_known_values(known_values))
     if output:
         Path(output).write_text(cleaned, encoding="utf-8")
         secho(f"✓ redacted → {output}", fg=typer.colors.GREEN)
@@ -683,6 +700,10 @@ def proxy(
         None, "--sign-key", envvar="AGENTLEAK_EVIDENCE_KEY",
         help="Ed25519 private key; signs every evidence entry (pip install 'agentleak\\[sign]').",
     ),
+    known_values: str | None = typer.Option(
+        None, "--known-values",
+        help="JSON file of private values no detector can recognise: {\"notes\": [\"...\"]}.",
+    ),
 ) -> None:
     """Guard an MCP server: judge every tool call before it is sent.
 
@@ -730,6 +751,8 @@ def proxy(
 
     from .mcp_proxy import run_proxy
 
+    known = _known_values(known_values)
+
     try:
         code = run_proxy(
             command,
@@ -746,6 +769,7 @@ def proxy(
             pins_path=pins or None,
             block_changed_tools=block_changed_tools,
             repin=repin,
+            known_values=known,
         )
     except FileNotFoundError as exc:
         secho(f"✗ could not start the server: {exc}", fg=typer.colors.RED)
@@ -770,6 +794,10 @@ def llm_proxy(
     sign_key: str | None = typer.Option(None, "--sign-key", envvar="AGENTLEAK_EVIDENCE_KEY",
                                         help="Ed25519 key that signs every evidence entry."),
     quiet: bool = typer.Option(False, "--quiet", "-q", help="Don't narrate decisions on stderr."),
+    known_values: str | None = typer.Option(
+        None, "--known-values",
+        help="JSON file of private values no detector can recognise: {\"notes\": [\"...\"]}.",
+    ),
 ) -> None:
     """Judge what an agent sends to its model: an OpenAI-compatible proxy.
 
@@ -805,6 +833,7 @@ def llm_proxy(
         upstream, flows=flows, groups=groups, evidence=evidence, host=host, port=port,
         recipient=recipient or "", agent=agent, block_on_violation=block,
         inspect_responses=inspect_responses, style=style, sign_key=sign_key, verbose=not quiet,
+        known_values=_known_values(known_values),
     ))
 
 

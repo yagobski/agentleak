@@ -46,15 +46,18 @@ Usage::
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import hmac
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from enum import Enum
 from typing import Any
 
+from ..core.trace import _humanize_key
 from ..core.transforms import CREDENTIAL_TYPES, decoded_views
+from .known_values import KnownValues
 from .tokenizer import Tokenizer, _key_from_env
 
 # The ``hash`` style was a bare SHA-256 of the value. An SSN has 10^9 possible
@@ -128,6 +131,10 @@ _CREDENTIAL_TYPES = frozenset(t.upper() for t in CREDENTIAL_TYPES)
 # "j.diabetes.clinic@…") used to win as the inner span, and the rest of the
 # address stayed in the output: ``dana.[REDACTED_ADDRESS]@example.com``.
 _WHOLE_TYPES = _CREDENTIAL_TYPES | {"EMAIL"}
+
+
+#: Digit groups joined by separators, without a space.
+_COMPOUND_NUMBER_RE = re.compile(r"\d+(?:[-./]\d+)*")
 
 
 def _default_detectors() -> list[Any]:
@@ -289,6 +296,9 @@ class Sanitizer:
         style: One of the :class:`RedactionStyle` values (default ``placeholder``).
         extra_patterns: Additional ``(data_type, regex_pattern)`` tuples — or a
             ``{data_type: regex_pattern}`` dict — on top of the built-in set.
+        known_values: Values the application knows are private and no detector
+            can recognise: a :class:`~agentleak.defenses.known_values.KnownValues`,
+            or the mapping or list it is built from.
     """
 
     def __init__(
@@ -297,6 +307,7 @@ class Sanitizer:
         extra_patterns: list[tuple[str, str]] | dict[str, str] | None = None,
         detectors: list[Any] | None = None,
         tokenizer: Tokenizer | None = None,
+        known_values: KnownValues | Mapping[str, Any] | Iterable[str] | None = None,
     ) -> None:
         self.style = RedactionStyle(style) if isinstance(style, str) else style
         # One tokenizer per sanitizer, so a value keeps its token across calls.
@@ -304,6 +315,10 @@ class Sanitizer:
         if self.tokenizer is None and self.style == RedactionStyle.TOKEN:
             self.tokenizer = Tokenizer()
         self._detectors = _default_detectors() if detectors is None else detectors
+        self.known_values = (
+            known_values if known_values is None or isinstance(known_values, KnownValues)
+            else KnownValues(known_values)
+        )
         self._patterns = list(_COMPILED_EXTRA)
         if isinstance(extra_patterns, dict):
             extra_patterns = list(extra_patterns.items())
@@ -377,6 +392,11 @@ class Sanitizer:
                 r for detector in self._detectors for r in detector.detect(view.text)
                 if r.data_type not in DETECT_ONLY
             ]
+            if not hits and self.known_values is not None:
+                inside = self.known_values.spans(view.text)
+                if inside:
+                    found.append((view.start, view.end, text[view.start:view.end], inside[0][3]))
+                    whole.add((view.start, view.end))
             if hits:
                 # Labelled by the worst thing inside: a blob holding an email
                 # and an API key is an API key leak.
@@ -384,6 +404,14 @@ class Sanitizer:
                 found.append((view.start, view.end, text[view.start:view.end],
                               worst.data_type.upper()))
                 whole.add((view.start, view.end))
+
+        # A known value is exact, so it is removed whole like a credential.
+        known: set[tuple[int, int]] = set()
+        if self.known_values is not None:
+            for span in self.known_values.spans(text):
+                found.append(span)
+                known.add((span[0], span[1]))
+            whole |= known
 
         # Identical spans add nothing (first one kept, so ties resolve as before).
         found = list(dict.fromkeys(found))
@@ -417,7 +445,42 @@ class Sanitizer:
             if span[0] >= cursor:
                 resolved.append(span)
                 cursor = span[1]
+            elif span[1] > cursor and (
+                (span[0], span[1]) in known or (resolved[-1][0], resolved[-1][1]) in known
+            ):
+                # Dropping one of the two would leave a piece of a known value.
+                start, _end, _value, dtype = resolved[-1]
+                resolved[-1] = (start, span[1], text[start:span[1]], dtype)
+                known.add((start, span[1]))
+                cursor = span[1]
         return resolved
+
+    def field_spans(self, text: str, key: str | None = None) -> list[tuple[int, int, str, str]]:
+        """:meth:`_spans` for a value held under ``key``.
+
+        ``412559087`` alone is a number; under ``ssn`` it is a social security
+        number. The value is read with its key in front, the way the analysis
+        reads it, and the offsets returned are those of the value.
+        """
+        plain = self._spans(text)
+        if not key or not text:
+            return plain
+        prefix = f"{_humanize_key(key)}: "
+        size = len(prefix)
+        keyed = [
+            (max(start, size) - size, end - size, text[max(start, size) - size:end - size], dtype)
+            for start, end, _value, dtype in self._spans(prefix + text) if end > size
+        ]
+        extra = [
+            span for span in plain
+            if not any(span[0] < end and start < span[1] for start, end, _v, _t in keyed)
+        ]
+        spans = sorted(keyed + extra)
+        if spans and _COMPOUND_NUMBER_RE.fullmatch(text):
+            # "999153498-16188301" under account_number is one identifier: the
+            # part a pattern recognises must not leave the other part behind.
+            return [(0, len(text), text, spans[0][3])]
+        return spans
 
     def redact_value(self, value: str, dtype: str) -> str:
         """Render one removed value in this sanitizer's style."""
@@ -436,21 +499,86 @@ class Sanitizer:
         out.append(text[cursor:])
         return "".join(out)
 
+    def structure_spans(self, data: Any, key: str | None = None) -> list[tuple[str, str]]:
+        """``(value, type)`` for everything :meth:`sanitize_structure` would remove."""
+        found: list[tuple[str, str]] = []
+
+        def collect(value: str, dtype: str) -> str:
+            found.append((value, dtype))
+            return ""
+
+        self._rewrite(data, key, collect)
+        return found
+
+    def sanitize_structure(
+        self, data: Any, *, data_types: set[str] | None = None, key: str | None = None,
+    ) -> Any:
+        """*data* with every sensitive value replaced, at any depth.
+
+        Mappings, lists and tuples keep their shape. A mapping key that holds a
+        sensitive value is redacted too. A number becomes the replacement text.
+        ``data_types`` (lower case) limits the redaction to those types.
+
+        A value recognised in one place is removed from all of them:
+        ``{"ssn": "412559087", "ref": "412559087"}`` loses both.
+        """
+        seen = KnownValues()
+        for value, dtype in self.structure_spans(data, key):
+            if data_types is None or dtype.lower() in data_types:
+                seen.add_if_long_enough(value, dtype)
+        worker = self
+        if len(seen):
+            worker = copy.copy(self)
+            worker.known_values = seen.merged(self.known_values)
+
+        def replace(value: str, dtype: str) -> str | None:
+            if data_types is not None and dtype.lower() not in data_types:
+                return None
+            return self.redact_value(value, dtype)
+
+        return worker._rewrite(data, key, replace)
+
+    def _rewrite(
+        self, data: Any, key: str | None, replace: Callable[[str, str], str | None],
+    ) -> Any:
+        """The one walk over a structure. Finding and removing both use it, so a
+        value reported as removed cannot still be there.
+
+        A value in a list is read under the key that holds the list."""
+        if isinstance(data, str):
+            out: list[str] = []
+            cursor = 0
+            for start, end, value, dtype in self.field_spans(data, key):
+                new = replace(value, dtype)
+                if new is not None:
+                    out += [data[cursor:start], new]
+                    cursor = end
+            return "".join(out) + data[cursor:] if out else data
+        if isinstance(data, Mapping):
+            result: dict[Any, Any] = {}
+            for name, value in data.items():
+                kept = self._rewrite(name, None, replace) if isinstance(name, str) else name
+                if kept != name:
+                    # Two redacted keys must not overwrite each other.
+                    base, n = kept, 2
+                    while kept in result or kept in data:
+                        kept, n = f"{base}_{n}", n + 1
+                result[kept] = self._rewrite(value, str(name), replace)
+            return result
+        if isinstance(data, (list, tuple)):
+            items = [self._rewrite(item, key, replace) for item in data]
+            return items if isinstance(data, list) else tuple(items)
+        if isinstance(data, (int, float)) and not isinstance(data, bool):
+            text = str(data)
+            for _start, _end, value, dtype in self.field_spans(text, key):
+                new = replace(value, dtype)
+                if new is not None:
+                    return new
+        return data
+
     def sanitize_dict(self, data: dict[str, Any]) -> dict[str, Any]:
-        """Recursively sanitize all string values in a dict."""
-        out: dict[str, Any] = {}
-        for k, v in data.items():
-            if isinstance(v, str):
-                out[k] = self.sanitize(v)
-            elif isinstance(v, dict):
-                out[k] = self.sanitize_dict(v)
-            elif isinstance(v, list):
-                out[k] = [
-                    self.sanitize(item) if isinstance(item, str) else item
-                    for item in v
-                ]
-            else:
-                out[k] = v
+        """Sanitize a mapping, nested values included."""
+        out: dict[str, Any] = self.sanitize_structure(data)
         return out
 
     def redaction_count(self, text: str) -> int:
@@ -466,8 +594,10 @@ def sanitize_text(
     style: str | RedactionStyle = RedactionStyle.PLACEHOLDER,
     extra_patterns: list[tuple[str, str]] | dict[str, str] | None = None,
     detectors: list[Any] | None = None,
+    known_values: KnownValues | Mapping[str, Any] | Iterable[str] | None = None,
 ) -> str:
     """One-shot convenience function for sanitizing a text string."""
     return Sanitizer(
-        style=style, extra_patterns=extra_patterns, detectors=detectors
+        style=style, extra_patterns=extra_patterns, detectors=detectors,
+        known_values=known_values,
     ).sanitize(text)

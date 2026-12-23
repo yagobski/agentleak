@@ -7,12 +7,12 @@
     "url": "https://github.com/yagobski/agentleak",
     "source": "github"
   },
-  "version": "0.34.1",
+  "version": "0.35.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "agentleak",
-      "version": "0.34.1",
+      "version": "0.35.0",
       "transport": {
         "type": "stdio"
       },

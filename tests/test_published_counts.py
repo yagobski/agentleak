@@ -100,7 +100,7 @@ def test_the_docs_pin_no_version_that_goes_stale() -> None:
     """A page that tells the reader to install a version says X.Y.Z.
 
     docs/ci-gate.md installed 0.9.1 until 0.32.0. The one real pin is the
-    release that built index issue zero, in docs/index.md.
+    release that built the latest index issue, in docs/index.md.
     """
     root = Path(__file__).resolve().parent.parent
     version = r"(\d+\.[\w.]+)"
@@ -110,4 +110,4 @@ def test_the_docs_pin_no_version_that_goes_stale() -> None:
         for page in [root / "README.md", *sorted((root / "docs").glob("*.md"))]
         for match in pin.finditer(page.read_text("utf-8"))
     ]
-    assert pins == [("docs/index.md", load_issue(0)["tool_version"])]
+    assert pins == [("docs/index.md", load_issue()["tool_version"])]
