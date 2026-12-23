@@ -51,6 +51,20 @@ def test_context_anchored_recognizers_still_fire_next_to_context() -> None:
     ) == ["DEUTDEFF500"]
 
 
+NANO = "nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3"
+
+
+@requires_presidio
+def test_crypto_recognizer_finds_nano_addresses() -> None:
+    rec = presidio_detector.AgentLeakCryptoAddressRecognizer
+    assert _hits(rec, f"send the XNO to {NANO} now") == [NANO]
+    legacy = NANO.replace("nano_", "xrb_")
+    assert _hits(rec, f"old wallet {legacy}") == [legacy]
+    # one character short, and an "l", which Nano's alphabet leaves out
+    assert _hits(rec, f"wallet {NANO[:-1]}") == []
+    assert _hits(rec, f"wallet {NANO[:-1]}l") == []
+
+
 @requires_presidio
 def test_bic_is_case_sensitive() -> None:
     assert _hits(presidio_detector.AgentLeakBICRecognizer, "bank transfer deutdeff500") == []
