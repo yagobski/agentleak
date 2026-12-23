@@ -6,12 +6,15 @@ from __future__ import annotations
 
 import gzip
 import json
+import logging
+import time
 
 import pytest
 
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
+from agentleak.core.budget import check  # noqa: E402
 from agentleak.core.store import Store  # noqa: E402
 from agentleak.web.app import create_app  # noqa: E402
 from agentleak.web.otlp_api import SpanBuffer  # noqa: E402
@@ -213,3 +216,125 @@ def test_over_quota_is_refused(tmp_path, login, monkeypatch):
     body = otlp(tool_span("t1", "s2", "s1", LEAK), root_span("t1", "s1"))
     assert client.post("/v1/traces", json=body, headers={"x-agentleak-key": key}).status_code == 200
     assert client.post("/v1/traces", json=body, headers={"x-agentleak-key": key}).status_code == 429
+
+
+def _install_failing_analyze(app, failures):
+    """Wrap the ingest analyzer so traces containing a marker raise."""
+    original = app.state.otlp.analyze
+
+    def analyze(payload, **kwargs):
+        text = json.dumps(payload.get("trace", {}))
+        for marker, exc_factory in failures.items():
+            if marker in text:
+                raise exc_factory()
+        return original(payload, **kwargs)
+
+    app.state.otlp.analyze = analyze
+
+
+def test_failing_analysis_records_skip_and_stores_other_traces(env, caplog):
+    client, app, pid, key = env
+    _install_failing_analyze(app, {
+        "trigger-boom": lambda: RuntimeError("secret 123-45-6789"),
+    })
+    body = otlp(
+        tool_span("ta", "s2", "s1", {"note": "trigger-boom"}), root_span("ta", "s1"),
+        tool_span("tb", "s2", "s1", LEAK), root_span("tb", "s1"),
+    )
+    with caplog.at_level(logging.WARNING):
+        r = client.post("/v1/traces", json=body, headers={"x-agentleak-key": key})
+    assert r.status_code == 200
+    partial = r.json()["partialSuccess"]
+    assert "1" in partial["errorMessage"]
+    assert "RuntimeError" in partial["errorMessage"]
+    assert "123-45-6789" not in partial["errorMessage"]
+    assert "123-45-6789" not in caplog.text
+    assert "RuntimeError" in caplog.text
+    runs = _runs(client, pid)
+    assert len(runs) == 1 and runs[0]["risk_index"] > 0
+    assert app.state.otlp.skipped_counts(pid) == {"RuntimeError": 1}
+    r2 = client.post(
+        "/v1/traces",
+        json=otlp(tool_span("tc", "s2", "s1", LEAK), root_span("tc", "s1")),
+        headers={"x-agentleak-key": key},
+    )
+    assert r2.status_code == 200 and r2.json() == {}
+
+
+def test_time_budget_skip_is_reported_in_partial_success(env):
+    client, app, pid, key = env
+    app.state.otlp.analysis_timeout = 0.05
+
+    def slow():
+        check()
+        time.sleep(0.1)
+        check()
+
+    _install_failing_analyze(app, {"trigger-budget": slow})
+    body = otlp(
+        tool_span("ta", "s2", "s1", {"note": "trigger-budget"}), root_span("ta", "s1"),
+        tool_span("tb", "s2", "s1", LEAK), root_span("tb", "s1"),
+    )
+    r = client.post("/v1/traces", json=body, headers={"x-agentleak-key": key})
+    assert r.status_code == 200
+    partial = r.json()["partialSuccess"]
+    assert "AnalysisBudgetExceeded" in partial["errorMessage"]
+    runs = _runs(client, pid)
+    assert len(runs) == 1 and runs[0]["risk_index"] > 0
+    assert app.state.otlp.skipped_counts(pid) == {"AnalysisBudgetExceeded": 1}
+
+
+def test_skipped_counts_are_isolated_per_project(env):
+    client, app, pid, key = env
+    pid2 = client.post("/api/projects", json={"name": "other"}).json()["id"]
+    key2 = client.post(f"/api/projects/{pid2}/api-key").json()["api_key"]
+    _install_failing_analyze(app, {
+        "fail-a": lambda: RuntimeError("a"),
+        "fail-b": lambda: ValueError("b"),
+    })
+    body_a = otlp(
+        tool_span("ta", "s2", "s1", {"note": "fail-a"}), root_span("ta", "s1"),
+    )
+    r_a = client.post("/v1/traces", json=body_a, headers={"x-agentleak-key": key})
+    assert r_a.status_code == 200
+    assert "RuntimeError" in r_a.json()["partialSuccess"]["errorMessage"]
+
+    r_b_ok = client.post(
+        "/v1/traces",
+        json=otlp(tool_span("tb", "s2", "s1", LEAK), root_span("tb", "s1")),
+        headers={"x-agentleak-key": key2},
+    )
+    assert r_b_ok.status_code == 200 and r_b_ok.json() == {}
+    assert len(_runs(client, pid2)) == 1
+
+    body_b = otlp(
+        tool_span("tc", "s2", "s1", {"note": "fail-b"}), root_span("tc", "s1"),
+    )
+    r_b = client.post("/v1/traces", json=body_b, headers={"x-agentleak-key": key2})
+    assert r_b.status_code == 200
+    msg_b = r_b.json()["partialSuccess"]["errorMessage"]
+    assert "ValueError" in msg_b and "RuntimeError" not in msg_b
+    assert app.state.otlp.skipped_counts(pid) == {"RuntimeError": 1}
+    assert app.state.otlp.skipped_counts(pid2) == {"ValueError": 1}
+
+
+def test_partial_success_combines_rejected_spans_and_skipped_traces(env):
+    client, app, pid, key = env
+    app.state.otlp.buffer = SpanBuffer(idle_seconds=30, max_spans_per_trace=2, max_total_spans=10)
+    _install_failing_analyze(app, {"fail-a": lambda: RuntimeError("boom")})
+    body = otlp(
+        tool_span("ta", "s2", "s1", {"note": "fail-a"}), root_span("ta", "s1"),
+        root_span("tb", "s1"),
+        tool_span("tb", "s2", "s1", LEAK),
+        tool_span("tb", "s3", "s1", {"note": "overflow"}),
+        tool_span("tb", "s4", "s1", {"note": "overflow"}),
+    )
+    r = client.post("/v1/traces", json=body, headers={"x-agentleak-key": key})
+    assert r.status_code == 200
+    partial = r.json()["partialSuccess"]
+    assert partial["rejectedSpans"] == 2
+    assert "span buffer full for this trace or this server" in partial["errorMessage"]
+    assert "1 trace(s) skipped: RuntimeError=1" in partial["errorMessage"]
+    assert "; " in partial["errorMessage"]
+    runs = _runs(client, pid)
+    assert len(runs) == 1 and runs[0]["risk_index"] > 0

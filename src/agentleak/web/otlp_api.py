@@ -28,6 +28,7 @@ from __future__ import annotations
 import gzip
 import io
 import json
+import logging
 import os
 import threading
 import time
@@ -45,6 +46,8 @@ from ..core.store import Store
 from ..core.trace import Trace
 from ..integrations.otel import trace_from_spans
 from .auth import RateLimiter
+
+log = logging.getLogger(__name__)
 
 PROTOBUF_TYPES = ("application/x-protobuf", "application/protobuf")
 
@@ -238,6 +241,8 @@ class OtlpIngest:
         self.buffer = buffer or SpanBuffer()
         self._timer: threading.Timer | None = None
         self._timer_lock = threading.Lock()
+        self._skipped_lock = threading.Lock()
+        self._skipped: dict[str, dict[str, int]] = {}
 
     def build_trace(self, entry: _Pending) -> Trace:
         return trace_from_spans(
@@ -246,19 +251,44 @@ class OtlpIngest:
             agent_name=entry.service or "otel_agent",
         )
 
-    def finalize(self, *, everything: bool = False) -> list[dict[str, Any]]:
+    def skipped_counts(self, project_id: str) -> dict[str, int]:
+        """Skipped trace counts for one project, by exception class name."""
+        with self._skipped_lock:
+            return dict(self._skipped.get(project_id, {}))
+
+    def _record_skip(
+        self,
+        project_id: str,
+        exc: BaseException,
+        batch_skipped: dict[str, dict[str, int]] | None,
+    ) -> None:
+        reason = type(exc).__name__
+        log.warning("OTLP trace skipped for project %s: %s", project_id, reason)
+        with self._skipped_lock:
+            counts = self._skipped.setdefault(project_id, {})
+            counts[reason] = counts.get(reason, 0) + 1
+        if batch_skipped is not None:
+            batch_counts = batch_skipped.setdefault(project_id, {})
+            batch_counts[reason] = batch_counts.get(reason, 0) + 1
+
+    def finalize(
+        self,
+        *,
+        everything: bool = False,
+        skipped: dict[str, dict[str, int]] | None = None,
+    ) -> list[dict[str, Any]]:
         """Analyse and store every trace that is ready; return the runs."""
         runs: list[dict[str, Any]] = []
         for entry in self.buffer.take_complete(everything=everything):
             project = self.db.get_project(entry.project_id)
             if not project:
                 continue  # the project was deleted while its spans were held
-            trace = self.build_trace(entry)
-            if not trace.events:
-                continue  # spans with nothing an agent emitted (HTTP, DB spans)
-            owner_id = str(project.get("owner_id") or "")
-            payload = {**(project.get("config") or {}), "trace": trace.to_dict()}
             try:
+                trace = self.build_trace(entry)
+                if not trace.events:
+                    continue  # spans with nothing an agent emitted (HTTP, DB spans)
+                owner_id = str(project.get("owner_id") or "")
+                payload = {**(project.get("config") or {}), "trace": trace.to_dict()}
                 # A budget per trace, not per request: the traces finalized by
                 # one request may belong to several projects, and one of them
                 # running long must not use up the time of the others.
@@ -266,7 +296,8 @@ class OtlpIngest:
                     result = self.analyze(
                         payload, project_name=project["name"], store=self.db, owner_id=owner_id
                     )
-            except Exception:  # noqa: BLE001 - one bad trace must not block the others
+            except Exception as exc:  # noqa: BLE001 - one bad trace must not block the others
+                self._record_skip(entry.project_id, exc, skipped)
                 continue
             self.db.record_api_usage(project["id"], "/v1/traces")
             self.db.meter_usage(owner_id, "/v1/traces")
@@ -353,7 +384,8 @@ def register_otlp_routes(
             rejected += ingest.buffer.add(project["id"], trace_id, spans, service)
         # The analysis is CPU work: off the event loop, so that other requests
         # are served while it runs.
-        await run_in_threadpool(ingest.finalize)
+        skipped: dict[str, dict[str, int]] = {}
+        await run_in_threadpool(ingest.finalize, skipped=skipped)
         ingest.arm_timer()
 
         if content_type.split(";")[0].strip().lower() in PROTOBUF_TYPES:
@@ -362,11 +394,19 @@ def register_otlp_routes(
             # message; refused spans are reported to JSON clients below.)
             return Response(content=b"", media_type="application/x-protobuf")
         body: dict[str, Any] = {}
+        reasons = skipped.get(project["id"], {})
+        n_skipped = sum(reasons.values())
+        messages: list[str] = []
+        partial: dict[str, Any] = {}
         if rejected:
-            body["partialSuccess"] = {
-                "rejectedSpans": rejected,
-                "errorMessage": "span buffer full for this trace or this server",
-            }
+            partial["rejectedSpans"] = rejected
+            messages.append("span buffer full for this trace or this server")
+        if n_skipped > 0:
+            detail = ", ".join(f"{name}={count}" for name, count in sorted(reasons.items()))
+            messages.append(f"{n_skipped} trace(s) skipped: {detail}")
+        if messages:
+            partial["errorMessage"] = "; ".join(messages)
+            body["partialSuccess"] = partial
         return JSONResponse(body)
 
     return ingest
