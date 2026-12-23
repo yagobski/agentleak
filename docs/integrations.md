@@ -134,6 +134,122 @@ trace = trace_from_messages(response.messages, run_id="run_001")
 result = AgentLeakRunner().analyze(trace)
 ```
 
+### Claude Agent SDK
+
+Pass the async iterator from `query()` or `receive_response()` to
+`await trace_from_stream(messages)`. For an existing loop, call
+`ClaudeRecorder.on_message(message)` and read `recorder.finish()` afterwards.
+The adapter reads completed blocks, skips partial updates, pairs tool results
+by ID and tracks [subagent calls](https://code.claude.com/docs/en/agent-sdk/subagents)
+(`Agent` or `Task`) and returns as `inter_agent_message`. A prompt absent from
+the stream cannot populate the vault. This offline replay uses the stream JSON
+shape read by [claude-agent-sdk 0.2.203](https://pypi.org/project/claude-agent-sdk/0.2.203/).
+
+```python
+from agentleak import AgentLeakRunner
+from agentleak.integrations.claude_agent_sdk import trace_from_messages
+call = {"type": "tool_use", "id": "a", "name": "Read", "input": {"path": "notes"}}
+reply = {"type": "tool_result", "tool_use_id": "a", "content": "a@example.org"}
+trace = trace_from_messages([
+    {"type": "assistant", "message": {"content": [call]}},
+    {"type": "user", "message": {"content": [reply]}},
+    {"type": "result", "result": "Done"},
+])
+print(AgentLeakRunner().analyze(trace).verdict)
+```
+
+### OpenAI Agents SDK tracing
+
+Install [openai-agents 0.29.0](https://pypi.org/project/openai-agents/0.29.0/).
+This standalone example replaces the process's trace processors to keep the
+synthetic spans local. To retain existing exporters, use
+`agents.tracing.add_trace_processor(tracing_processor())` once at startup.
+Run `Runner.run_sync(...)` inside `watch()` or `capture()` with SDK tracing enabled.
+Function inputs and outputs map to `tool_call` and `tool_response`. A handoff
+records the two agents on `inter_agent_message`. When available, the receiving
+agent's next model input supplies the forwarded context, excluding system and
+developer instructions. Names alone cannot show the payload. Disabling sensitive
+span data limits what can be checked.
+
+```python
+from agents.tracing import agent_span, function_span, handoff_span, trace
+from agents.tracing import set_trace_processors
+from agentleak import capture
+from agentleak.integrations.openai_agents import tracing_processor
+set_trace_processors([tracing_processor()])
+with capture() as run, trace("demo"), agent_span("support"):
+    with function_span("lookup", input='{"q":"a@example.org"}', output="found"):
+        pass
+    with handoff_span("support", "billing"): pass
+print(run.analyze().verdict)
+```
+
+### Strands Agents
+
+Pass `agent.messages` from [strands-agents 1.70.0](https://pypi.org/project/strands-agents/1.70.0/).
+This covers the retained history. For one run, use a fresh agent. The adapter
+matches parallel results by `toolUseId`, includes text and JSON results, and
+skips binary media. A user-role tool result is a `tool_response`.
+
+```python
+from agentleak import AgentLeakRunner
+from agentleak.integrations.strands import trace_from_messages
+call = {"toolUseId": "a", "name": "lookup", "input": {"q": "a@example.org"}}
+reply = {"toolUseId": "a", "status": "success", "content": [{"text": "ok"}]}
+trace = trace_from_messages([
+    {"role": "assistant", "content": [{"toolUse": call}]},
+    {"role": "user", "content": [{"toolResult": reply}]},
+    {"role": "assistant", "content": [{"text": "Done"}]},
+])
+print(AgentLeakRunner().analyze(trace).verdict)
+```
+
+### Agno
+
+Pass the non-streaming result of `agent.run(prompt)` from
+[agno 3.3.5](https://pypi.org/project/agno/3.3.5/), or its dictionary form.
+The adapter reads the original input, tool executions and final content.
+When tool executions are absent, it reads function calls and tool responses
+from the current run's messages.
+
+```python
+from agentleak import AgentLeakRunner
+from agentleak.integrations.agno import trace_from_run
+tool = {"tool_name": "lookup", "tool_args": {"q": "a@example.org"}, "result": "ok"}
+trace = trace_from_run({
+    "agent_name": "support",
+    "input": {"input_content": "Check the ticket"},
+    "tools": [tool],
+    "content": "Done",
+})
+print(AgentLeakRunner().analyze(trace).verdict)
+```
+
+### A2A (Agent2Agent)
+
+Pass peer messages, tasks, artifacts or stream responses from
+[a2a-sdk 1.4.1](https://pypi.org/project/a2a-sdk/1.4.1/) or their JSON forms.
+Both roles represent agents here. Task history and status messages become
+`inter_agent_message`, artifacts become `generated_file`. Explicit text appends join chunks for the
+same task and artifact. URLs are never opened.
+Pass `agent_card=card` to retain the signed card's declared name, version and
+provider organization plus any declared signing key IDs in
+`trace.metadata["signed_agent_card"]` and event
+metadata. The adapter does not authenticate the peer or verify the signature.
+
+```python
+from agentleak import AgentLeakRunner
+from agentleak.integrations.a2a import trace_from_events
+request = {"messageId": "m", "role": "ROLE_USER", "parts": [{"text": "Check"}]}
+artifact = {"artifactId": "a", "parts": [{"text": "a@example.org"}]}
+task = {"id": "t", "contextId": "c", "history": [request],
+        "status": {"state": "TASK_STATE_COMPLETED"}, "artifacts": [artifact]}
+trace = trace_from_events([task], agent_name="support", peer_name="billing")
+result = AgentLeakRunner().analyze(trace)
+assert result.leaked_findings()[0].channel == "generated_file"
+print(result.verdict)
+```
+
 ### LlamaIndex
 
 Ingests `response.sources` (tool calls/outputs) from a `FunctionAgent`,
@@ -415,6 +531,9 @@ instrumentors that are installed; `instrument(auto=False)` registers the
 processor only.
 
 ## OTLP receiver
+
+See [dual export](otlp-dual-export.md) for Collector and Python examples with
+Langfuse, Arize Phoenix, LangSmith and OpenLLMetry/Traceloop.
 
 `agentleak serve` accepts OTLP/HTTP spans at `POST /v1/traces` and stores one
 run per trace in the project the key belongs to:
