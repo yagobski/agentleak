@@ -66,6 +66,7 @@ BUILDERS: dict[str, tuple[str, Callable[[random.Random], str]]] = {
     "databricks_token": ("api_key", lambda r: "da" + "pi" + _s(r, _HEX, 32)),
     "heroku_api_key": ("api_key", lambda r: "HR" + "KU-" + _s(r, _URLSAFE, 60)),
     "supabase_access_token": ("api_key", lambda r: "sb" + "p_" + _s(r, _HEX, 40)),
+    "doppler_token": ("api_key", lambda r: "dp" + ".pt." + _s(r, _ALNUM, 43)),
     "vault_token": ("api_key", lambda r: "hv" + "s." + _s(r, _URLSAFE, 95)),
     "npm_token": ("api_key", lambda r: _crc_token(r, "np" + "m_")),
     "pypi_token": ("api_key", lambda r: "py" + "pi-AgEIcHlwaS5vcmc" + _s(r, _URLSAFE, 60)),

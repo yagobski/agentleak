@@ -71,6 +71,9 @@ def test_every_new_credential_is_level_4() -> None:
         "private_key: see the team vault",
         "client_key: production-default",
         "sha256 " + "ab" * 32,
+        # Doppler look-alikes: wrong type prefix, or token body too short.
+        "dp" + ".px." + "A" * 40,
+        "dp" + ".pt." + "A" * 39,
     ],
 )
 def test_placeholders_and_lookalikes_are_not_secrets(text) -> None:
