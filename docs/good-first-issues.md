@@ -1,6 +1,6 @@
 # Starter issues
 
-Twenty changes that are small, useful and well bounded. Each one names the
+Nineteen changes that are small, useful and well bounded. Each one names the
 files to read, what "done" means and how to test it. They are listed here so
 that a maintainer can open them as GitHub issues with the `good first issue`
 label; if you want one that is not opened yet, open it yourself and say you
@@ -250,15 +250,3 @@ that differ from the one CI runs (`ruff check .`).
 - Optional: a test that reads the coverage threshold from `ci.yml` and checks
   that `CONTRIBUTING.md` quotes the same number, in the style of
   `tests/test_published_counts.py`.
-
-### 20. Update the hand-written workflow in `docs/ci-gate.md` (S)
-
-The example under "To write the workflow by hand" installs
-`agentleak==0.9.1`, a version from long before the current one.
-
-- Replace the literal with a placeholder such as `agentleak==X.Y.Z` and one
-  sentence telling the reader to pin the version they tested with, or generate
-  the block from `agentleak.ci_scaffold.github_workflow()` in a test so that it
-  cannot go stale.
-- Done when: no documentation page quotes a version number that a test does
-  not check.
