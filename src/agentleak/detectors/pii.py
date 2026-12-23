@@ -89,11 +89,13 @@ PHONE_LABELLED_RE = re.compile(
     r"(?!\w)[\s:=#.]{0,4}(\+?\(?\d[\d\s().\-]{5,18}\d)(?![\d-])"
 )
 # Four numbers inside a longer dotted number are part of an OID, not an address.
-# A single last group of four or five digits is the port as tcpdump prints it
-# ("192.168.1.5.51234"), so the address before it still counts.
+# A single extra group can also be the port as tcpdump prints it
+# ("203.0.113.7.443"), so the address before it still counts, unless the first
+# number is 0, 1 or 2 (every OID starts with one) and the group is short.
 IP_RE = re.compile(
-    r"(?<!\d\.)\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b"
-    r"(?!\.\d{1,3}(?!\d)|\.\d+\.\d)"
+    r"(?<!\d\.)\b(?![0-2]\.(?:\d{1,3}\.){3}\d{1,3}(?!\d))"
+    r"(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b"
+    r"(?!\.\d+\.\d)"
 )
 # IPv6 in expanded/partly-compressed form. Requires at least four groups so we
 # never mistake a clock time (12:34:56) for an address; precision over recall.

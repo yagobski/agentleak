@@ -252,6 +252,8 @@ def test_pii_ipv4_next_to_punctuation_is_still_found():
         "203.0.113.7...",
         "Step 2. 203.0.113.7 answered",
         "IP 203.0.113.7.51234 > 198.51.100.4.8080: Flags [S]",  # tcpdump: address.port
+        "IP 203.0.113.7.443 > 198.51.100.4.51234: Flags [S.]",
+        "IP 10.0.0.1.53 > 192.0.2.9.40000: UDP",
     ):
         values = [m.matched_value for m in PIIDetector().detect(text) if m.data_type == "ip_address"]
         assert values and all(v.count(".") == 3 for v in values), text
