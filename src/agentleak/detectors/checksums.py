@@ -411,6 +411,19 @@ def au_tfn(value: str) -> bool:
     return sum(int(c) * w for c, w in zip(d, weights, strict=True)) % 11 == 0
 
 
+def za_id(value: str) -> bool:
+    """South African identity number (Department of Home Affairs; structure in
+    the OECD TIN sheet for South Africa): YYMMDD SSSS C A Z, thirteen digits.
+    C is 0 for a citizen, 1 for a permanent resident and 2 for a refugee; Z is
+    a Luhn check digit over the whole number."""
+    d = _digits(value)
+    if len(d) != 13:
+        return False
+    if not 1 <= int(d[2:4]) <= 12 or not 1 <= int(d[4:6]) <= 31:
+        return False
+    return d[10] in "012" and luhn(d)
+
+
 def ch_ahv(value: str) -> bool:
     """Swiss AHV/AVS number (AHV-13, Federal Social Insurance Office /
     Art. 50c AHVG, SR 831.10): 13 digits starting with country code ``756``

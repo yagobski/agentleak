@@ -34,6 +34,7 @@ VALID = [
     (cs.fr_nir, "1 85 05 78 006 084 91"),
     (cs.be_national_number, "85.07.30-033.28"),
     (cs.in_aadhaar, "234567890124"),
+    (cs.za_id, "900115 5000 085"),
     (cs.iban, "FR76 3000 6000 0112 3456 7890 189"),
     (cs.iban, "DE89370400440532013000"),
     (cs.iban, "GB82WEST12345698765432"),
@@ -75,6 +76,14 @@ def test_ssn_issuance_rules() -> None:
         assert not cs.us_ssn(never_issued)
 
 
+def test_za_id_checks_date_and_citizenship_as_well_as_luhn() -> None:
+    # Each value passes Luhn and breaks one other rule: month 13, day 00,
+    # citizenship digit 3.
+    for value in ("9013155000080", "9001005000087", "9001155000382"):
+        assert cs.luhn(value)
+        assert not cs.za_id(value)
+
+
 def test_github_token_checksum() -> None:
     body = "a" * 30
     good = "ghp_" + body + cs.base62(__import__("zlib").crc32(body.encode()), 6)
@@ -103,6 +112,9 @@ def test_github_token_checksum() -> None:
         ("Aadhaar 2345 6789 0124", "in_aadhaar"),
         ("TFN 123 456 782", "au_tfn"),
         ("SSN 123456789", "us_ssn_labelled"),
+        ("ID number: 9001155000085", "za_id"),
+        ("identity number 900115 5000 085", "za_id"),
+        ("ID no. 9001155000085", "za_id"),
     ],
 )
 def test_each_rule_fires_on_its_format(text, rule) -> None:
@@ -117,6 +129,7 @@ def test_each_rule_fires_on_its_format(text, rule) -> None:
         "Row count 44051401359.",              # valid PESEL digits, no label
         "Invoice 15068712375 is paid.",         # valid fødselsnummer digits, no label
         "Batch 2345 6789 0124 processed.",     # valid Aadhaar digits, no label
+        "Shipment 9001155000085 delivered.",   # valid South African ID digits, no label
         "NHS number 943 476 5918",             # label, wrong check digit
         "CPF 529.982.247-26",                  # shape, wrong check digit
         "RSSMRA85T10A562T is a code",          # shape, wrong control letter
