@@ -105,6 +105,39 @@ Edit `.env` and `docker compose up -d` to apply:
 | `AGENTLEAK_FORCE_BYOK` | never use a platform LLM key | 1 |
 | `AGENTLEAK_MAX_ANALYSIS_BYTES` | largest body an analysis endpoint accepts (0 = only the global 32 MiB limit) | 2097152 |
 | `AGENTLEAK_ANALYSIS_TIMEOUT` | seconds one request may spend in analysis (0 = no budget) | 30 |
+| `AGENTLEAK_CODE_SCAN_TIMEOUT` | seconds one source scan may run (0 = no budget) | 120 |
+| `AGENTLEAK_PUBLIC_TRIAL_TIMEOUT` | seconds one account-free trial analysis may run (ceiling 30) | 5 |
+| `AGENTLEAK_TRUSTED_PROXY_HOPS` | reverse proxies in front of the app whose `X-Forwarded-For` entry is trusted; see below | 1 |
+
+### Client addresses behind proxies (`AGENTLEAK_TRUSTED_PROXY_HOPS`)
+
+The per-address limits (sign-ups per hour, requests per minute, the public
+trial's rate limit) need the client's address. Behind a proxy the socket peer
+is the proxy, so the address is read from `X-Forwarded-For`. A client can put
+anything in that header; each proxy only appends the address it received the
+request from. AgentLeak therefore counts from the right: with `n` trusted
+hops it uses the entry `n` places from the right and ignores everything to
+its left. If the header has fewer than `n` entries, the socket peer is used.
+
+| Deployment | Value |
+| --- | --- |
+| Reached directly, no proxy (the default outside public mode) | `0`: the header is not read |
+| One reverse proxy (Caddy, nginx or Apache as in this directory; the default in public mode) | `1` |
+| Cloudflare (or another CDN) in front of your reverse proxy | `2` |
+
+With Cloudflare in front of nginx the header arrives as
+`<anything the client sent>, <client address>, <Cloudflare edge address>`:
+Cloudflare appended the client, nginx appended Cloudflare. `2` selects the
+client. Left at `1`, every visitor behind the same Cloudflare edge shares one
+bucket (limits too strict, never bypassed). Set too high, a client chooses
+its own address and the limits can be bypassed, so count only proxies you
+operate or contract, and make sure the app cannot be reached around them
+(the compose file binds it to loopback). The proxy must append to or
+overwrite the header, which the three configurations in this directory do.
+
+`AGENTLEAK_PUBLIC_TRIAL_TRUSTED_PROXIES` still works and overrides this value
+for the public trial only. Before this setting existed the server-wide limits
+read the left-most entry of the header, which the client controls.
 | `AGENTLEAK_EXTRAS` | `gui` (lean) or `full` (Presidio) | gui |
 
 ## 6. Account recovery

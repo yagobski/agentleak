@@ -67,7 +67,12 @@ def test_month_boundary_year_rollover():
     assert next_month_start(now) == datetime(2027, 1, 1, tzinfo=timezone.utc).timestamp()
 
 
-def test_client_ip_prefers_forwarded_for():
-    assert client_ip({"x-forwarded-for": "203.0.113.7, 10.0.0.1"}, "10.0.0.1") == "203.0.113.7"
+def test_client_ip_reads_forwarded_for_only_from_trusted_hops():
+    headers = {"x-forwarded-for": "203.0.113.7, 10.0.0.1"}
+    # No trusted proxy: the header is client-controlled and is not read.
+    assert client_ip(headers, "10.0.0.9", trusted_hops=0) == "10.0.0.9"
+    # One trusted proxy: the entry it appended, never the left-most one.
+    assert client_ip(headers, "10.0.0.9", trusted_hops=1) == "10.0.0.1"
+    assert client_ip(headers, "10.0.0.9", trusted_hops=2) == "203.0.113.7"
     assert client_ip({}, "198.51.100.2") == "198.51.100.2"
     assert client_ip({}, "") == "unknown"
