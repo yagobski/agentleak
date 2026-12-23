@@ -168,6 +168,54 @@ def test_run_rejects_an_unknown_scenario_in_a_pack() -> None:
     assert "not found in pack" in result.output
 
 
+def test_scenarios_and_run_accept_a_pack_file(tmp_path: Path) -> None:
+    example_pack = Path(__file__).resolve().parent.parent / "examples" / "contributing" / "example_pack.json"
+
+    listed = runner.invoke(app, ["scenarios", "--pack", str(example_pack)])
+    assert listed.exit_code == 0, listed.output
+    assert "clinic_reschedule_001" in listed.output
+    assert "3 scenario(s)" in listed.output
+
+    result = runner.invoke(
+        app,
+        [
+            "run", "--pack", str(example_pack), "--scenario", "clinic_reschedule_001",
+            "--output", str(tmp_path), "--format", "json",
+        ],
+    )
+    assert result.exit_code in (0, 1), result.output
+    assert "AgentLeak Privacy Report" in result.output
+    written = list(tmp_path.glob("*.json"))
+    assert written, "the run must produce a report"
+    payload = json.loads(written[0].read_text(encoding="utf-8"))
+    assert "risk_index" in payload
+
+
+def test_pack_file_missing_exits_2(tmp_path: Path) -> None:
+    missing = tmp_path / "missing.json"
+
+    listed = runner.invoke(app, ["scenarios", "--pack", str(missing)])
+    assert listed.exit_code == 2, listed.output
+    assert "not found" in listed.output.lower()
+
+    ran = runner.invoke(app, ["run", "--pack", str(missing), "--scenario", "all"])
+    assert ran.exit_code == 2, ran.output
+    assert "not found" in ran.output.lower()
+
+
+def test_pack_file_not_a_pack_exits_2(tmp_path: Path) -> None:
+    bad_pack = tmp_path / "not_a_pack.json"
+    bad_pack.write_text('{"hello": "world"}', encoding="utf-8")
+
+    listed = runner.invoke(app, ["scenarios", "--pack", str(bad_pack)])
+    assert listed.exit_code == 2, listed.output
+    assert "scenarios" in listed.output.lower()
+
+    ran = runner.invoke(app, ["run", "--pack", str(bad_pack), "--scenario", "all"])
+    assert ran.exit_code == 2, ran.output
+    assert "scenarios" in ran.output.lower()
+
+
 # -- defenses have a door: `agentleak redact` ------------------------------
 def test_redact_from_a_file(tmp_path: Path) -> None:
     target = tmp_path / "log.txt"

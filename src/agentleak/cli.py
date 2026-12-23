@@ -235,9 +235,12 @@ def scenarios(
     if pack:
         try:
             entries = expand_pack(pack)
-        except (KeyError, FileNotFoundError, ValueError) as exc:
+        except KeyError as exc:
             secho(f"✗ unknown pack: {pack}", fg=typer.colors.RED, err=as_json)
             raise typer.Exit(code=1) from exc
+        except (FileNotFoundError, ValueError) as exc:
+            secho(f"✗ {exc}", fg=typer.colors.RED, err=as_json)
+            raise typer.Exit(code=2) from exc
         if as_json:
             listed = [_pack_scenario_summary(meta) for meta, _trace in entries]
             echo(json.dumps({"pack": pack, "scenarios": listed}, indent=2))
@@ -1169,8 +1172,10 @@ def _resolve_traces(
 
         try:
             entries = expand_pack(pack)
-        except (KeyError, FileNotFoundError, ValueError) as exc:
+        except KeyError as exc:
             raise typer.BadParameter(f"unknown pack: {pack}") from exc
+        except (FileNotFoundError, ValueError) as exc:
+            raise typer.BadParameter(str(exc)) from exc
         if not scenario or scenario == "all":
             return [
                 (meta.get("origin_id") or meta.get("name", "?"), tr, _canaries_of(meta))
