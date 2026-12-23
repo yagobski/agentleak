@@ -176,3 +176,10 @@ def test_international_and_labelled_phones(text) -> None:
 )
 def test_multilingual_date_of_birth(text) -> None:
     assert "date_of_birth" in {m.data_type for m in PIIDetector().detect(text)}
+
+
+def test_ahv_label_does_not_duplicate_a_dotted_match() -> None:
+    from agentleak.detectors.checksums import ch_ahv
+
+    assert len(scan("AVS 756.1234.5678.97")) == 1
+    assert not ch_ahv("756.1234.ab5678.97")

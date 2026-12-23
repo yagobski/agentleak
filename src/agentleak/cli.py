@@ -98,7 +98,7 @@ _register_evidence_pack(app)
 @app.command()
 def init(
     path: str = typer.Argument(".", help="Directory to initialize."),
-    force: bool = typer.Option(False, "--force", help="Overwrite an existing config."),
+    force: bool = typer.Option(False, "--force", help="Overwrite existing config and sample trace."),
     ci: bool = typer.Option(
         False, "--ci",
         help="Also write a CI privacy gate: the workflow, a starter policy and a README badge.",
@@ -208,7 +208,7 @@ def _pack_scenario_summary(meta: dict[str, Any]) -> dict[str, Any]:
 @app.command()
 def scenarios(
     packs: bool = typer.Option(False, "--packs", help="List bundled scenario packs (research benchmarks) instead."),
-    pack: str | None = typer.Option(None, "--pack", help="List the scenarios inside one pack, e.g. agentleak_bench."),
+    pack: str | None = typer.Option(None, "--pack", help="List scenarios in a bundled pack or a local JSON file."),
     as_json: bool = typer.Option(False, "--json", help="Print one JSON document instead of text."),
     check: str | None = typer.Option(
         None, "--check", help="Check a scenario pack JSON file against the bundled-pack rules."
@@ -220,17 +220,22 @@ def scenarios(
     published benchmark suites; run any of their scenarios directly with
     ``agentleak run --pack <pack_id> --scenario <id>``.
     """
-    from .scenarios.packs import expand_pack, list_packs
+    from .scenarios.packs import expand_cli_pack, list_packs
 
-    if check:
+    if sum((packs, pack is not None, check is not None)) > 1:
+        raise typer.BadParameter("Choose only one of --packs, --pack or --check.")
+    if check is not None:
         from .scenarios.check_pack import check_pack, load_pack_json
 
         try:
             data = load_pack_json(check)
         except (FileNotFoundError, ValueError) as exc:
-            secho(f"✗ {exc}", fg=typer.colors.RED)
+            secho(f"✗ {exc}", fg=typer.colors.RED, err=True)
             raise typer.Exit(code=2) from exc
         lines, problems = check_pack(data)
+        if as_json:
+            echo(json.dumps({"scenarios": lines, "problems": problems}, indent=2))
+            raise typer.Exit(code=1 if problems else 0)
         for line in lines:
             echo(line)
         for problem in problems:
@@ -253,7 +258,7 @@ def scenarios(
 
     if pack:
         try:
-            entries = expand_pack(pack)
+            entries = expand_cli_pack(pack)
         except KeyError as exc:
             secho(f"✗ unknown pack: {pack}", fg=typer.colors.RED, err=as_json)
             raise typer.Exit(code=1) from exc
@@ -1008,7 +1013,7 @@ def serve(
 def run(
     config: str | None = typer.Option(None, "--config", "-c", help="Config file (honors detector/scoring settings)."),
     scenario: str | None = typer.Option(None, "--scenario", "-s", help="Run a built-in scenario (or 'all')."),
-    pack: str | None = typer.Option(None, "--pack", help="Take --scenario from a bundled pack (e.g. agentleak_bench), or run 'all' of it."),
+    pack: str | None = typer.Option(None, "--pack", help="Run one or all scenarios in a bundled pack or local JSON file."),
     trace: str | None = typer.Option(None, "--trace", "-t", help="Analyze a trace JSON file."),
     output: str | None = typer.Option(None, "--output", "-o", help="Report output directory."),
     fmt: str = typer.Option("json,html,markdown", "--format", "-f", help="Comma-separated formats: json, html, markdown, sarif."),
@@ -1187,10 +1192,10 @@ def _resolve_traces(
     if pack:
         # A bundled research pack: the whole suite, or one scenario from it.
         # This is what makes the published benchmark one command away.
-        from .scenarios.packs import expand_pack
+        from .scenarios.packs import expand_cli_pack
 
         try:
-            entries = expand_pack(pack)
+            entries = expand_cli_pack(pack)
         except KeyError as exc:
             raise typer.BadParameter(f"unknown pack: {pack}") from exc
         except (FileNotFoundError, ValueError) as exc:

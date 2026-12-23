@@ -379,8 +379,8 @@ def ch_ahv(value: str) -> bool:
     """Swiss AHV/AVS number (AHV-13, Federal Social Insurance Office /
     Art. 50c AHVG, SR 831.10): 13 digits starting with country code ``756``
     and verified by the EAN-13/GS1 modulo-10 check digit (weights 1, 3)."""
-    d = _digits(value)
-    if len(d) != 13 or not d.startswith("756"):
+    d = value.replace(".", "").replace(" ", "")
+    if len(d) != 13 or not d.startswith("756") or not d.isascii() or not d.isdecimal():
         return False
     total = sum(int(c) * (1 if i % 2 == 0 else 3) for i, c in enumerate(d[:12]))
     return (10 - (total % 10)) % 10 == int(d[12])

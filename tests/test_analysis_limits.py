@@ -83,6 +83,7 @@ def test_environment_overrides_and_bad_values_fall_back(monkeypatch):
 
 @pytest.mark.parametrize(("method", "path", "expected"), [
     ("POST", "/api/analyze", True),
+    ("POST", "/api/trace/read", True),
     ("POST", "/api/report/html", True),
     ("POST", "/api/selftest", True),
     ("POST", "/api/selftest-header", True),
@@ -108,6 +109,7 @@ def test_which_requests_are_analysis_requests(method, path, expected):
 # ---------------------------------------------------------------------------
 def test_analysis_body_over_the_cap_is_refused_with_a_message_naming_the_limit(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch, **{MAX_BYTES_ENV: "4096"})
+    assert client.post("/api/trace/read", json={"trace": _trace(20_000)}).status_code == 413
     r = client.post("/api/analyze", json={"trace": _trace(20_000)})
     assert r.status_code == 413
     detail = r.json()["detail"]

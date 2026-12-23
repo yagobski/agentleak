@@ -28,9 +28,9 @@ Nothing else is needed: the workflow authenticates over OIDC.
 ## Cutting a release
 
 ```bash
-# 1. Bump the version in exactly one place.
+# 1. Update the package, runtime, citation and registry versions.
 #    src/agentleak/__init__.py and pyproject.toml must agree (CI asserts it).
-$EDITOR pyproject.toml src/agentleak/__init__.py
+$EDITOR pyproject.toml src/agentleak/__init__.py CITATION.cff server.json .zenodo.json
 
 # 2. Write the changelog entry.
 $EDITOR CHANGELOG.md
@@ -44,10 +44,12 @@ python scripts/stability_snapshot.py
 pytest && ruff check . && mypy src/agentleak/
 python -m build && python -m twine check --strict dist/*
 
-# 4. Tag. The tag drives everything.
-git commit -am "chore: release v0.9.1"
-git tag v0.9.1
-git push origin main --tags
+# 4. Once the release PR has passed CI and merged, tag that commit on main.
+git switch main
+git pull --ff-only origin main
+tag="v$(python -c 'import agentleak; print(agentleak.__version__)')"
+git tag "$tag"
+git push origin "refs/tags/$tag"
 ```
 
 The tag push runs `.github/workflows/release.yml`, which:

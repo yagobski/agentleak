@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import re
 import sys
+from unittest.mock import patch
 
 from agentleak import AgentLeakRunner, Trace
 from agentleak.core.detector import Detector, RawMatch, Severity
@@ -122,12 +123,9 @@ def demo() -> int:
     trace.add_event(channel="final_output", source="agent", target="user",
                     content="The tow is booked for tomorrow morning.")
 
-    # What registering in src/agentleak/detectors/__init__.py does, for this run only.
-    BUILTIN_DETECTORS["vehicle"] = VehicleDetector
-    try:
+    # Isolate the example so the built-in PII rule cannot claim the same VIN.
+    with patch.dict(BUILTIN_DETECTORS, {"vehicle": VehicleDetector}, clear=True):
         result = AgentLeakRunner().analyze(trace)
-    finally:
-        del BUILTIN_DETECTORS["vehicle"]
 
     leaks = [f for f in result.leaked_findings() if f.data_type == "vehicle_id"]
     for finding in leaks:

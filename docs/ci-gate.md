@@ -53,13 +53,13 @@ AgentLeak version and runs `agentleak run` with the same policy. Your
 `.gitlab-ci.yml` is not touched; the command prints the `include:` line to add
 to it, and a pipeline badge.
 
-For Jenkins:
+For Jenkins with the Docker Pipeline plugin, run the following command.
 
 ```bash
 agentleak init --ci --ci-provider jenkins
 ```
 
-writes a `Jenkinsfile` with one stage that installs the pinned AgentLeak
+The command writes a `Jenkinsfile` with one stage that installs the pinned AgentLeak
 version, runs `agentleak run` with the same policy, and archives the reports.
 An existing `Jenkinsfile` is kept unless `--force` is passed, like the other
 providers. The printed badge is a placeholder: replace `JENKINS_URL` and `JOB`

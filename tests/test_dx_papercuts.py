@@ -368,3 +368,27 @@ def test_cli_admin_reset_password_unknown_account(tmp_path: Path, monkeypatch) -
     )
     assert result.exit_code == 1
     assert "no account with email" in result.output
+
+
+def test_local_pack_is_cli_only_and_check_supports_json(tmp_path: Path) -> None:
+    from agentleak.scenarios.packs import expand_pack, load_pack
+
+    example = Path(__file__).resolve().parents[1] / "examples/contributing/example_pack.json"
+    pack = tmp_path / "local.json"
+    pack.write_bytes(example.read_bytes())
+    for reader in (load_pack, expand_pack):
+        with pytest.raises(KeyError):
+            reader(str(pack))
+    result = runner.invoke(app, ["scenarios", "--check", str(pack), "--json"])
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["problems"] == []
+    result = runner.invoke(app, ["scenarios", "--pack", str(pack), "--check", str(pack)])
+    assert result.exit_code == 2
+
+
+def test_pack_rejects_nested_report_filenames(tmp_path: Path) -> None:
+    pack = tmp_path / "local.json"
+    pack.write_text(json.dumps({"scenarios": [{"run_id": "nested/file", "events": []}]}))
+    result = runner.invoke(app, ["run", "--pack", str(pack), "--output", str(tmp_path)])
+    assert result.exit_code == 2
+    assert "run_id" in result.output

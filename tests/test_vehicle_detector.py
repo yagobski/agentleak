@@ -45,3 +45,13 @@ def test_pii_detector_finds_valid_and_labelled_vins() -> None:
 )
 def test_pii_detector_ignores_vin_lookalikes(text: str) -> None:
     assert [m for m in PIIDetector().detect(text) if m.data_type == "vehicle_id"] == []
+
+
+def test_vin_is_redacted_in_default_reports() -> None:
+    from agentleak import AgentLeakRunner, Trace
+
+    trace = Trace(run_id="claim")
+    trace.add_event(channel="log", content=f"VIN: {VALID_VIN}")
+    report = AgentLeakRunner().analyze(trace).to_dict()
+    assert VALID_VIN not in str(report)
+    assert [(f["data_type"], f["level"]) for f in report["findings"]] == [("vehicle_id", 2)]

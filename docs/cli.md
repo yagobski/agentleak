@@ -7,9 +7,9 @@ version's complete help output.
 | --- | --- |
 | `version` | Print the package version. |
 | `selftest` | Test an agent for privacy leaks locally and get one versioned JSON document: engine check (no arguments), `--trace FILE\|DIR\|-`, `--cmd "AGENT"`, `--code PATH`, `--status`. See [selftest-agents.md](selftest-agents.md). |
-| `init [PATH]` | Scaffold configuration, folders and a sample trace. `--force` overwrites config. `--ci` writes a CI privacy gate instead (GitHub Actions workflow, starter policy, sample trace) and prints a README badge; `--ci-provider gitlab` writes a GitLab CI job. See [ci-gate.md](ci-gate.md). |
+| `init [PATH]` | Scaffold configuration, folders and a sample trace. `--force` overwrites the configuration and sample trace. `--ci` writes a CI privacy gate instead (GitHub Actions workflow, starter policy, sample trace) and prints a README badge; `--ci-provider gitlab` writes a GitLab CI job and `--ci-provider jenkins` writes a Jenkinsfile. See [ci-gate.md](ci-gate.md). |
 | `validate CONFIG` | Validate configuration; `--trace` also validates a trace. |
-| `scenarios` | List built-in scenarios and sensitive-data domains, the bundled packs with `--packs`, or the scenarios of one pack with `--pack ID`; `--json` prints the list as one JSON document. |
+| `scenarios` | List built-in scenarios and sensitive-data domains, the bundled packs with `--packs`, or one pack with `--pack ID` or `--pack FILE.json`. Validate a local pack with `--check FILE`. Add `--json` for machine-readable output. |
 | `agent-card` | Print AgentLeak's own A2A agent card offline — no server needed. |
 | `schema [NAME]` | Print the schema catalog or one named JSON Schema. |
 | `skill` | Register AgentLeak as a skill so coding agents discover it themselves. |

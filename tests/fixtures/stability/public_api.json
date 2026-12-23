@@ -469,6 +469,7 @@
       "scenarios": {
         "arguments": [],
         "options": [
+          "--check",
           "--json",
           "--pack",
           "--packs"

@@ -47,7 +47,7 @@ def check_pack(pack: dict[str, Any]) -> tuple[list[str], list[str]]:
             _meta, trace = normalize_upload(entry)
             _meta2, again = normalize_upload(entry)
         except Exception as exc:  # noqa: BLE001 - report any conversion failure by name
-            problems.append(f"{sid}: does not convert ({type(exc).__name__}: {exc})")
+            problems.append(f"{sid}: does not convert ({type(exc).__name__})")
             continue
         if _shape(trace) != _shape(again):
             problems.append(f"{sid}: conversion is not deterministic")
@@ -70,7 +70,7 @@ def load_pack_json(path_str: str) -> dict[str, Any]:
         raise FileNotFoundError(f"Pack file not found: {path_str}")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, RecursionError) as exc:
         raise ValueError(f"Invalid pack file '{path_str}': {exc}") from exc
     if not isinstance(data, dict):
         raise ValueError(f"Invalid pack file '{path_str}': expected a JSON object")

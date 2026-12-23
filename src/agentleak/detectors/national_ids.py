@@ -158,7 +158,7 @@ RULES: tuple[IdRule, ...] = (
     ),
     IdRule(
         "ch_ahv_labelled", "CH", "Swiss AHV/AVS number", "national_id",
-        _kw(r"ahv|avs|oasi|sozialversicherungsnummer|num[ée]ro avs", r"756[ .]?\d{4}[ .]?\d{4}[ .]?\d{2}"),
+        _kw(r"ahv|avs|oasi|sozialversicherungsnummer|num[ée]ro avs", r"756 ?\d{4} ?\d{4} ?\d{2}"),
         cs.ch_ahv, 0.9, keyword_gated=True,
         hints=("ahv", "avs", "oasi", "sozialversicherung"),
     ),

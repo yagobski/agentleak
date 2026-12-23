@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 from importlib import resources
-from pathlib import Path
 from typing import Any
 
 from ...core.trace import Trace
@@ -33,26 +32,8 @@ def _pack_files() -> list[str]:
     )
 
 
-def _load_pack_file(path_str: str) -> dict[str, Any]:
-    """Load and validate a user-supplied JSON pack file as plain data."""
-    path = Path(path_str)
-    if not path.is_file():
-        raise FileNotFoundError(f"Pack file not found: {path_str}")
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError(f"Invalid pack file '{path_str}': {exc}") from exc
-    if not isinstance(data, dict) or not isinstance(data.get("scenarios"), list):
-        raise ValueError(
-            f"Invalid pack file '{path_str}': expected a JSON object with a 'scenarios' list"
-        )
-    return data
-
-
 def load_pack(pack_id: str) -> dict[str, Any]:
-    """Load a pack's raw JSON by bundled id or path to a `.json` file."""
-    if pack_id.endswith(".json"):
-        return _load_pack_file(pack_id)
+    """Load a pack's raw JSON by id (filename without extension)."""
     fname = f"{pack_id}.json"
     if fname not in _pack_files():
         known = ", ".join(p[:-5] for p in _pack_files())
@@ -86,7 +67,27 @@ def list_packs() -> list[dict[str, Any]]:
 
 def expand_pack(pack_id: str) -> list[tuple[dict[str, Any], Trace]]:
     """Load a pack and convert every scenario into ``(metadata, trace)``."""
-    pack = load_pack(pack_id)
+    return _expand(load_pack(pack_id), pack_id)
+
+
+def expand_cli_pack(pack_id: str) -> list[tuple[dict[str, Any], Trace]]:
+    """Only an explicit CLI argument may name a file on this machine."""
+    if not pack_id.lower().endswith(".json"):
+        return expand_pack(pack_id)
+    from ..check_pack import load_pack_json
+
+    pack = load_pack_json(pack_id)
+    if not isinstance(pack.get("scenarios"), list) or not pack["scenarios"]:
+        raise ValueError("Expected a non-empty 'scenarios' list")
+    entries = _expand(pack, pack_id)
+    for _, trace in entries:
+        # run_id is used as the report filename on all platforms.
+        if not trace.run_id or any(c in trace.run_id for c in "/\\:\x00"):
+            raise ValueError("Expected a run_id without path separators")
+    return entries
+
+
+def _expand(pack: dict[str, Any], pack_id: str) -> list[tuple[dict[str, Any], Trace]]:
     results: list[tuple[dict[str, Any], Trace]] = []
     for entry in pack.get("scenarios", []):
         meta, trace = normalize_upload(entry)

@@ -337,3 +337,17 @@ def test_default_branch_accepts_slashed_branch_names(tmp_path):
     repo = _git_repo(tmp_path, "git@github.com:acme/agent.git")
     _write_origin_head(repo, "release/1.2_rc-1")
     assert default_branch(repo) == "release/1.2_rc-1"
+
+
+@pytest.mark.parametrize("branch", ["true", "null", "2026", "release/next"])
+def test_default_branch_keeps_its_string_type(branch):
+    workflow = yaml.safe_load(github_workflow(default_branch=branch))
+    assert workflow[True]["push"]["branches"] == [branch]
+
+
+def test_jenkins_uses_groovy_comments_and_literal_paths():
+    pipeline = jenkins_ci(working_directory="my project/api")
+    assert pipeline.startswith("//") and "\n#" not in pipeline
+    for path in ("bad\npath", "bad'path", "job$NAME", "other/*", "../outside"):
+        with pytest.raises(ValueError):
+            jenkins_ci(working_directory=path)

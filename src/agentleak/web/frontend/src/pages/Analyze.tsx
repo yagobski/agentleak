@@ -183,9 +183,15 @@ export function Analyze() {
   }
 
   async function takeFile(f?: File) {
-    if (!f) return
+    if (!f || loadingFile || busy) return
     setError("")
     setMode("file")
+    setFile(null)
+    const limit = meta?.analysis_limits?.max_analysis_bytes
+    if (limit && f.size > limit) {
+      setError("This file exceeds the server limit. Run agentleak selftest --trace FILE locally.")
+      return
+    }
     setLoadingFile(true)
     try {
       const read = await api.readTrace({ text: await f.text(), name: f.name })
@@ -217,7 +223,7 @@ export function Analyze() {
         title="Test an agent"
         description={
           "Check one recorded run of your agent for leaked personal data and secrets: what it sent to tools, memory, other agents, logs and files, as well as its final answer. " +
-          (hosted ? "Nothing is executed, and the result is kept only if you save it as a run." : "Nothing is executed and nothing leaves this machine; the result is kept only if you save it as a run.")
+          (meta?.local_mode ? "This workspace reads recordings locally." : "Selecting a file uploads it to this server for processing. Only upload data you can share here.")
         }
       />
 
@@ -233,7 +239,7 @@ export function Analyze() {
             onDrop={onDrop}
             className={cn("min-w-0 rounded-lg border border-border bg-card", dragging && "border-dashed border-foreground/60")}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && ready && !busy) void submit()
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && ready && !busy && !loadingFile) void submit()
             }}
           >
             <div className="border-b border-border p-4">

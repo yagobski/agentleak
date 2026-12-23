@@ -125,15 +125,14 @@ BUILTIN_DETECTORS: dict[str, type[Detector]] = {
 Add the same flag to `DetectorToggles` in `src/agentleak/core/config.py`
 (`vehicle: bool = True`), so that `agentleak.yaml` can switch it off.
 
-The example script does the registration for one run only, so that you can try
-a detector before touching the package:
+The built-in PII detector already recognises VINs. The example uses a temporary
+registry to show the teaching detector in isolation for one run.
 
 ```python
-BUILTIN_DETECTORS["vehicle"] = VehicleDetector
-try:
+from unittest.mock import patch
+
+with patch.dict(BUILTIN_DETECTORS, {"vehicle": VehicleDetector}, clear=True):
     result = AgentLeakRunner().analyze(trace)
-finally:
-    del BUILTIN_DETECTORS["vehicle"]
 ```
 
 ## Step 4. Test both directions

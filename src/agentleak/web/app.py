@@ -1414,6 +1414,7 @@ def create_app(  # noqa: ANN201
             "agent_types": registry.frameworks(),
             "agent_card_url": "/.well-known/agent-card.json",
             "analysis_limits": _analysis_limits.describe(),
+            "local_mode": limits.local_mode,
             "documentation": {
                 "humans": "/docs",
                 "developers": "/docs/developers",
@@ -1745,16 +1746,20 @@ def create_app(  # noqa: ANN201
         _meter(user, "/api/analyze")
         return JSONResponse(result.to_dict())
 
-    @app.post("/api/trace/read")
-    def read_trace(payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+    @app.post("/api/trace/read", response_class=JSONResponse)
+    def read_trace(
+        payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user),
+    ) -> JSONResponse:
         """Read a recording in any supported format and say what was found.
 
         Nothing is scored or stored. The answer names the detected format and
         returns the same run as a native trace, with the number of events per
         channel, so the caller can see what a later analysis will cover.
         """
+        from ..core.budget import check
         from ..selftest import formats
 
+        check()
         text = payload.get("text")
         data = payload.get("trace")
         label = str(payload.get("name") or "trace")[:200]
@@ -1772,18 +1777,19 @@ def create_app(  # noqa: ANN201
         counts: dict[str, int] = {}
         agents: set[str] = set()
         for event in loaded.trace.events:
+            check()
             counts[event.channel_value] = counts.get(event.channel_value, 0) + 1
             for party in (event.source, event.target):
                 if party and party != "unknown":
                     agents.add(str(party))
-        return {
+        return JSONResponse({
             "format": loaded.format,
             "notes": loaded.notes,
             "events": len(loaded.trace.events),
             "channels": counts,
             "parties": sorted(agents)[:50],
             "trace": loaded.trace.to_dict(),
-        }
+        }, headers={"Cache-Control": "no-store"})
 
     @app.post("/api/report/{fmt}")
     def report(fmt: str, payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):

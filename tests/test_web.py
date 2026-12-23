@@ -216,6 +216,7 @@ def test_read_trace_names_the_format_and_counts_channels(client: TestClient):
     r = client.post("/api/trace/read", json={"trace": chat, "name": "chat.json"})
     assert r.status_code == 200, r.text
     body = r.json()
+    assert "no-store" in r.headers["cache-control"]
     assert body["format"] == "openai_chat"
     assert body["events"] == len(body["trace"]["events"]) > 0
     assert sum(body["channels"].values()) == body["events"]

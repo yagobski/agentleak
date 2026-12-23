@@ -79,7 +79,7 @@ export const CAPTURE_WAYS: CaptureWay[] = [
   {
     id: "sdk",
     title: "Record it from Python",
-    lead: "Wrap the agent call. The block records every channel and scores the run when it ends.",
+    lead: "Attach a callback to your LangChain or LangGraph agent and save the captured events locally.",
     language: "python",
     code: `import json
 import agentleak
@@ -87,9 +87,6 @@ import agentleak
 with agentleak.watch("my-agent") as run:
     # LangChain or LangGraph:
     chain.invoke(inputs, config={"callbacks": [run.callback]})
-    # OpenAI SDKs:
-    run.ingest_messages(response.messages)
-    run.final_output(answer)
 
 # Then upload run.json on this page.
 with open("run.json", "w") as f:

@@ -128,7 +128,7 @@ UPLOAD_ARTIFACT_ACTION = (
 
 
 def _safe_branch(name: str | None) -> str:
-    if not name or not _SAFE_BRANCH_RE.match(name) or ".." in name:
+    if not name or not _SAFE_BRANCH_RE.fullmatch(name) or ".." in name:
         return ""
     if name.startswith("/") or name.endswith("/"):
         return ""
@@ -163,7 +163,7 @@ def github_workflow(
     )
     prefix = "" if working_directory in ("", ".") else working_directory.rstrip("/") + "/"
     branch = _safe_branch(default_branch)
-    branches = f"[{branch}]" if branch else "[main, master]"
+    branches = json.dumps([branch]) if branch else "[main, master]"
     return f"""\
 # Written by `agentleak init --ci` (AgentLeak {version}).
 # Guide: {DOCS_URL}
@@ -248,6 +248,10 @@ agentleak-privacy-gate:
 
 
 def jenkins_ci(*, working_directory: str = ".", version: str = __version__) -> str:
+    # The path is used in Groovy, a comment and an Ant archive pattern.
+    if (not re.fullmatch(r"[A-Za-z0-9_. /-]+", working_directory)
+            or working_directory.startswith("/") or ".." in working_directory.split("/")):
+        raise ValueError("Jenkins needs a relative directory with letters, digits, spaces, '.', '_' or '-'.")
     pin = f"agentleak=={version}" if _RELEASE_RE.match(version) else "agentleak"
     prefix = "" if working_directory in ("", ".") else working_directory.rstrip("/") + "/"
     in_subdir = working_directory not in ("", ".")
@@ -255,13 +259,13 @@ def jenkins_ci(*, working_directory: str = ".", version: str = __version__) -> s
     close_dir = "        }\n" if in_subdir else ""
     indent = "          " if in_subdir else "        "
     return f"""\
-# Written by `agentleak init --ci --ci-provider jenkins` (AgentLeak {version}).
-# Guide: {DOCS_URL}
-#
-# The gate analyzes {prefix}{TRACE_RELATIVE}. As written by `init --ci` that
-# file is a clean sample, so this pipeline passes without testing your agent.
-# Produce the trace from your agent's tests in an earlier stage, or commit one
-# captured from a test run.
+// Written by `agentleak init --ci --ci-provider jenkins` (AgentLeak {version}).
+// Guide: {DOCS_URL}
+//
+// The gate analyzes {prefix}{TRACE_RELATIVE}. As written by `init --ci` that
+// file is a clean sample, so this pipeline passes without testing your agent.
+// Produce the trace from your agent's tests in an earlier stage, or commit one
+// captured from a test run.
 pipeline {{
   agent {{ docker {{ image 'python:3.12-slim' }} }}
   stages {{
@@ -422,7 +426,11 @@ def run_init_ci(root: str, *, provider: str = "github", force: bool = False) -> 
         return 2
     for sub in ("reports", "traces"):
         os.makedirs(os.path.join(root, sub), exist_ok=True)
-    result = scaffold_ci(root, provider=provider, force=force)
+    try:
+        result = scaffold_ci(root, provider=provider, force=force)
+    except ValueError as exc:
+        secho(str(exc), fg=typer.colors.RED, err=True)
+        return 2
 
     for path in result.written:
         secho(f"✓ wrote {path}", fg=typer.colors.GREEN)

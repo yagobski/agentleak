@@ -43,7 +43,9 @@ $ agentleak selftest --trace run.json > result.json; echo "exit=$?"
 exit=1
 $ jq '{schema_version, passed, outcome, verdict, risk_index, privacy_score, tiers: .detection.tiers, leaking: [.channels[] | select(.status=="leak") | .channel]}' result.json
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
+  "score_version": "1.0",
+  "agentleak_version": "0.33.0",
   "passed": false,
   "outcome": "fail",
   "verdict": "High risk",

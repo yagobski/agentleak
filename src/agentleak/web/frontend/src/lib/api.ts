@@ -440,6 +440,12 @@ export interface AppLink {
 }
 
 export interface Meta {
+  local_mode?: boolean
+  analysis_limits?: {
+    max_analysis_bytes: number
+    analysis_timeout_seconds: number
+    code_scan_timeout_seconds: number
+  }
   /** Installed server extensions, as each describes itself. */
   extensions?: {
     name: string

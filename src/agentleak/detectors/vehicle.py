@@ -49,7 +49,9 @@ def scan(text: str) -> list[tuple[str, bool, tuple[int, int]]]:
             continue
         valid = vin_check_digit_ok(value)
         labelled = bool(VIN_LABEL_RE.search(text[max(0, m.start() - 40):m.start()]))
-        if valid or labelled:
+        # A check digit alone also accepts unrelated mixed tokens. For
+        # unlabelled candidates require the numeric serial suffix.
+        if labelled or (valid and value[-4:].isdigit()):
             out.append((value, valid, m.span(0)))
     return out
 
