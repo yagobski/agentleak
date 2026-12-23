@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from agentleak import AgentLeakRunner, Trace
 from agentleak.core import budget
+from agentleak.core import runner as runner_module
 from agentleak.core.budget import AnalysisBudgetExceeded, analysis_budget
 from agentleak.web.analysis_limits import (
     DEFAULT_MAX_BYTES,
@@ -220,6 +221,59 @@ def test_runner_stops_between_events_and_leaves_no_thread(monkeypatch):
     assert threading.active_count() == threads_before
     # The same runner, with no budget, finishes the trace.
     assert AgentLeakRunner().analyze(trace).event_count == 50
+
+
+def _trace_with_copies() -> Trace:
+    """A reversed copy and an unlabelled copy, so every later pass has work."""
+    secret = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+    trace = Trace(run_id="copies")
+    trace.add_event(channel="log", source="agent", content="contact jane.roe@example.com")
+    trace.add_event(channel="log", source="agent", content=f"AWS_SECRET_ACCESS_KEY={secret}")
+    trace.add_event(channel="log", source="agent", content="moc.elpmaxe@eor.enaj")
+    trace.add_event(channel="log", source="agent", content=f"body: {secret}")
+    return trace
+
+
+@pytest.mark.parametrize(
+    ("pass_name", "expires_after"),
+    [
+        ("_add_obscured_copies", None),
+        ("_add_obscured_copies", "find_obscured_copies"),
+        ("_add_verbatim_copies", None),
+        ("_add_verbatim_copies", "find_verbatim_copies"),
+        ("_annotate_provenance", None),
+    ],
+)
+def test_budget_that_expires_during_a_later_pass_stops_it(monkeypatch, pass_name, expires_after):
+    now = [0.0]
+    entered: list[str] = []
+    finished: list[str] = []
+    monkeypatch.setattr(budget.time, "monotonic", lambda: now[0])
+    original_pass = getattr(runner_module, pass_name)
+
+    def watched_pass(*args, **kwargs):
+        entered.append(pass_name)
+        if expires_after is None:
+            now[0] += 10.0
+        result = original_pass(*args, **kwargs)
+        finished.append(pass_name)
+        return result
+
+    monkeypatch.setattr(runner_module, pass_name, watched_pass)
+    if expires_after is not None:
+        original_search = getattr(runner_module, expires_after)
+
+        def slow_search(*args, **kwargs):
+            copies = original_search(*args, **kwargs)
+            assert copies, "the pass needs copies to loop over"
+            now[0] += 10.0
+            return copies
+
+        monkeypatch.setattr(runner_module, expires_after, slow_search)
+
+    with analysis_budget(3), pytest.raises(AnalysisBudgetExceeded):
+        AgentLeakRunner().analyze(_trace_with_copies())
+    assert entered and not finished, "stopped inside the pass, not after it"
 
 
 def test_cli_and_python_api_have_no_budget():
