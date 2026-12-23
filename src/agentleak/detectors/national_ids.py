@@ -124,6 +124,13 @@ RULES: tuple[IdRule, ...] = (
         hints=('personnummer', 'samordning', 'personal identity', 'pnr'),
     ),
     IdRule(
+        "no_fodselsnummer", "NO", "Norwegian national identity number", "national_id",
+        _kw(r"f(?:ø|o|oe)dselsnummer|personnummer|d-nummer|national identity number",
+            r"\d{6}[ ]?\d{5}"),
+        cs.no_fodselsnummer, 0.9, keyword_gated=True,
+        hints=('dselsnummer', 'personnummer', 'd-nummer', 'national identity'),
+    ),
+    IdRule(
         "br_cpf", "BR", "Brazilian CPF", "national_id",
         _bare(r"\d{3}\.\d{3}\.\d{3}-\d{2}"),
         cs.br_cpf, 0.92,
