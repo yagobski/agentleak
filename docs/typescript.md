@@ -58,11 +58,12 @@ Only put JSON data in events. Source and target labels can appear in reports.
 
 `await run.analyze()` uses the executable on PATH. Pass a trusted argument
 array for a launcher. These launchers may download packages on first use.
+Replace `X.Y.Z` with the version you tested with.
 
 ```ts
-const viaUv = await run.analyze({ cli: ["uvx", "agentleak@0.31.0"] });
+const viaUv = await run.analyze({ cli: ["uvx", "agentleak@X.Y.Z"] });
 const viaPipx = await run.analyze({
-  cli: ["pipx", "run", "--spec", "agentleak==0.31.0", "agentleak"],
+  cli: ["pipx", "run", "--spec", "agentleak==X.Y.Z", "agentleak"],
 });
 ```
 
@@ -105,14 +106,15 @@ in the capture step.
 
 In an AgentLeak checkout with a built SDK, a capture script at the repository
 root can import `./sdk/typescript/dist/index.js`. The following steps assume
-that script writes `run.json` in the workspace. See the [CI guide](ci-gate.md).
+that script writes `run.json` in the workspace. Replace `X.Y.Z` with the version
+you tested with. See the [CI guide](ci-gate.md).
 
 ```yaml
 - run: node capture.mjs
 - uses: ./
   with:
     trace: run.json
-    version: "0.31.0"
+    version: "X.Y.Z"
     fail-under: "100"
 - if: always()
   run: rm -f run.json

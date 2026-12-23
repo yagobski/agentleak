@@ -53,7 +53,8 @@ AgentLeak version and runs `agentleak run` with the same policy. Your
 `.gitlab-ci.yml` is not touched; the command prints the `include:` line to add
 to it, and a pipeline badge.
 
-To write the workflow by hand instead:
+To write the workflow by hand instead, replace `X.Y.Z` with the version you
+tested with, so that the gate is reproducible:
 
 ```yaml
 name: Agent privacy
@@ -68,7 +69,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install agentleak==0.9.1  # pin the version so the gate is reproducible
+      - run: pip install agentleak==X.Y.Z
       - run: agentleak run --trace traces/latest.json --fail-under 80 --format json,markdown
 ```
 
