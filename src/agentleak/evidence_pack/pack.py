@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +42,19 @@ __all__ = ["MANIFEST_SCHEMA", "MANIFEST_PAYLOAD_TYPE", "build_pack", "verify_pac
 
 MANIFEST_SCHEMA = "agentleak.evidence-pack/1"
 MANIFEST_PAYLOAD_TYPE = "application/vnd.agentleak.evidence-pack-manifest+json"
+
+
+#: A framework id becomes a file name (``frameworks/<id>.md``). The report is
+#: an input: an id is used as a name only if it is one of these characters.
+_FRAMEWORK_ID = re.compile(r"[a-z0-9_]+")
+
+
+def _inside(root: Path, relative: str) -> Path:
+    """``root / relative``, refused unless it resolves to a path under ``root``."""
+    target = root / relative
+    if not target.resolve().is_relative_to(root.resolve()):
+        raise PackError(f"refusing to write outside the pack directory: {relative!r}")
+    return target
 
 
 def _pretty(data: Any) -> bytes:
@@ -76,6 +90,12 @@ def build_pack(
     if unknown:
         raise PackError(
             f"not in the report's framework scope: {', '.join(unknown)} (in scope: {', '.join(in_scope)})"
+        )
+    unusable = [fw for fw in chosen if not _FRAMEWORK_ID.fullmatch(fw)]
+    if unusable:
+        raise PackError(
+            "framework id(s) that cannot name a file (a-z, 0-9 and '_' only): "
+            + ", ".join(repr(fw) for fw in unusable)
         )
     out = Path(out_dir)
     if out.exists() and any(out.iterdir()):
@@ -143,7 +163,7 @@ def build_pack(
     }).encode("utf-8")
 
     for relative, data in written.items():
-        target = out / relative
+        target = _inside(out, relative)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
     manifest = {

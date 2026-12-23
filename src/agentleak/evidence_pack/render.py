@@ -15,6 +15,7 @@ fill in, never prefilled.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from jinja2 import Template
@@ -24,13 +25,35 @@ __all__ = ["to_html", "to_markdown"]
 _BLANK = {"en": "TO BE COMPLETED BY THE ORGANISATION", "fr": "À COMPLÉTER PAR L'ORGANISATION"}
 
 
-def _cell(value: Any) -> str:
-    text = "" if value is None else str(value)
-    return text.replace("\\", "\\\\").replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+# Names and values in a document come from the report, i.e. from whoever
+# wrote the trace. In Markdown they are written as text: characters that
+# would start HTML, a link, an image, emphasis, code or a block are escaped.
+_MD_INLINE = re.compile(r"([`*\[\]~])")
+# "_" opens or closes emphasis only at the edge of a word: ids such as
+# tool_call and iso_27001 stay as they are.
+_MD_UNDERSCORE = re.compile(r"(?<![^\W_])_|_(?![^\W_])")
+_MD_BLOCK_START = re.compile(r"^(\s*)([#+\-=])")
+_MD_ORDERED_START = re.compile(r"^(\s*\d+)([.)])")
 
 
 def _line(value: Any) -> str:
-    return ("" if value is None else str(value)).replace("\r", " ").replace("\n", " ")
+    """``value`` as one line of Markdown text."""
+    text = ("" if value is None else str(value)).replace("\r", " ").replace("\n", " ")
+    text = text.replace("\\", "\\\\")
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    text = _MD_INLINE.sub(r"\\\1", text)
+    return _MD_UNDERSCORE.sub(r"\\_", text)
+
+
+def _block(value: Any) -> str:
+    """``value`` as text that starts a paragraph, a quote or a list item,
+    where a leading ``#``, ``-`` or ``1.`` would open a block of its own."""
+    text = _MD_BLOCK_START.sub(r"\1\\\2", _line(value))
+    return _MD_ORDERED_START.sub(r"\1\\\2", text)
+
+
+def _cell(value: Any) -> str:
+    return _line(value).replace("|", "\\|")
 
 
 def _separator(doc: dict[str, Any]) -> str:
@@ -52,11 +75,11 @@ def to_markdown(doc: dict[str, Any]) -> str:
         for block in section.get("blocks") or []:
             kind = block["type"]
             if kind == "p":
-                out += [_line(block["text"]), ""]
+                out += [_block(block["text"]), ""]
             elif kind == "note":
-                out += [f"> {_line(block['text'])}", ""]
+                out += [f"> {_block(block['text'])}", ""]
             elif kind == "list":
-                out += [f"- {_line(item)}" for item in block["items"]] + [""]
+                out += [f"- {_block(item)}" for item in block["items"]] + [""]
             elif kind == "table":
                 columns = block["columns"]
                 out.append("| " + " | ".join(_cell(c) for c in columns) + " |")
