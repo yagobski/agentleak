@@ -103,6 +103,8 @@ Edit `.env` and `docker compose up -d` to apply:
 | `AGENTLEAK_REGISTER_IP_LIMIT` | sign-ups / IP / hour | 10 |
 | `AGENTLEAK_IP_RATE_LIMIT` | requests / IP / minute | 240 |
 | `AGENTLEAK_FORCE_BYOK` | never use a platform LLM key | 1 |
+| `AGENTLEAK_MAX_ANALYSIS_BYTES` | largest body an analysis endpoint accepts (0 = only the global 32 MiB limit) | 2097152 |
+| `AGENTLEAK_ANALYSIS_TIMEOUT` | seconds one request may spend in analysis (0 = no budget) | 30 |
 | `AGENTLEAK_EXTRAS` | `gui` (lean) or `full` (Presidio) | gui |
 
 ## 6. Account recovery

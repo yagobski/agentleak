@@ -853,6 +853,11 @@ def create_app(  # noqa: ANN201
     # as they arrive. Registered first, so it is the innermost middleware and
     # FastAPI sees its 413 directly.
     app.add_middleware(_StreamBodyLimit, limit=_max_body)
+    # Analysis endpoints get a lower size cap and a time budget
+    # (web/analysis_limits.py); off in local mode unless configured.
+    from .analysis_limits import install_analysis_limits
+
+    _analysis_limits = install_analysis_limits(app, local_mode=limits.local_mode)
 
     @app.middleware("http")
     async def _security_headers(request, call_next):  # noqa: ANN001, ANN202
@@ -2763,7 +2768,7 @@ def create_app(  # noqa: ANN201
     from .otlp_api import register_otlp_routes
 
     app.state.otlp = register_otlp_routes(
-        app, db=db, analyze=_analyze, enforce_quota=_enforce_quota,
+        app, db=db, analyze=_analysis_limits.budgeted(_analyze), enforce_quota=_enforce_quota,
         record_fingerprints=record_fingerprints,
     )
 
