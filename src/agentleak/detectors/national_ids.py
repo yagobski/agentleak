@@ -187,6 +187,12 @@ RULES: tuple[IdRule, ...] = (
         cs.us_ssn, 0.85, keyword_gated=True,
         hints=('ssn', 'social'),
     ),
+    IdRule(
+        "sg_nric_fin", "SG", "Singapore NRIC/FIN", "national_id",
+        _kw(r"nric|fin|ic number|identity card|national id", r"[STFGM]\d{7}[A-Z]"),
+        cs.sg_nric_fin, 0.9, keyword_gated=True,
+        hints=('nric', 'fin', 'ic number', 'identity card', 'national id'),
+    ),
 )
 
 

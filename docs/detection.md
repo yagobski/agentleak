@@ -77,6 +77,7 @@ naming keyword a few characters before the value.
 | `br_cnpj` | Brazil, CNPJ (reported as `business_identifier`, level 1) | two mod-11 digits | no |
 | `in_aadhaar` | India, Aadhaar | Verhoeff | yes |
 | `au_tfn` | Australia, tax file number | weighted mod 11 | yes |
+| `sg_nric_fin` | Singapore, NRIC/FIN (S/T/F/G/M series) | mod 11, prefix offset, series letter table | yes |
 | `us_ssn_labelled` | US SSN written as nine bare digits | SSA issuance rules | yes |
 
 National identifiers are reported as `national_id`, AgentRisk level 4, like

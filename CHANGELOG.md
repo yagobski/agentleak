@@ -24,6 +24,10 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 - The PII detector recognises South African identity numbers when a label such
   as "ID number" is nearby (`national_id`). New matches may change scores on
+### Added
+
+- The PII detector recognises Singapore NRIC and FIN numbers (S/T/F/G/M
+  series) when the text names the identifier. New matches may change scores on
   user traces.
 
 ## [0.33.0] - 2026-12-23
