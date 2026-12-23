@@ -29,8 +29,8 @@ Nothing else is needed: the workflow authenticates over OIDC.
 
 ```bash
 # 1. Bump the version in exactly one place.
-#    agentleak/__init__.py and pyproject.toml must agree (CI asserts it).
-$EDITOR pyproject.toml agentleak/__init__.py
+#    src/agentleak/__init__.py and pyproject.toml must agree (CI asserts it).
+$EDITOR pyproject.toml src/agentleak/__init__.py
 
 # 2. Write the changelog entry.
 $EDITOR CHANGELOG.md
@@ -41,7 +41,7 @@ $EDITOR CHANGELOG.md
 python scripts/stability_snapshot.py
 
 # 3. Full local gate before tagging.
-pytest && ruff check agentleak/ tests/ scripts/ && mypy agentleak/
+pytest && ruff check . && mypy src/agentleak/
 python -m build && python -m twine check --strict dist/*
 
 # 4. Tag. The tag drives everything.
