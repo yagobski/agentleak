@@ -47,6 +47,18 @@ those of [compliance.md](compliance.md): `gdpr`, `law25`, `eu_ai_act`, `hipaa`,
 and `--threshold` have the same meaning as for
 [`agentleak attest`](attestation.md).
 
+### Language
+
+Use `--lang fr` for a French index and French Markdown and HTML dossiers.
+The headings, tables, result descriptions, notes and limits use French.
+Each dossier explains that the original catalogue text stays in English,
+including the control names, obligations, reasons for findings and suggested
+fixes. The JSON dossiers and the report keep their original keys and values.
+
+English is the default. The manifest records `lang` for French packs and
+packs with exports. A missing `lang` means `en`. This keeps English packs
+without exports byte-identical to earlier packs, including with `--lang en`.
+
 ### Layout
 
 ```text
@@ -54,6 +66,8 @@ evidence-pack/
   report.json                     the report, byte for byte
   attestation.intoto.dsse.json    in-toto Statement in a DSSE envelope (attestation.intoto.json when unsigned)
   evidence.cdx.json               CycloneDX 1.7 declarations for the chosen frameworks
+  controls.csv                    control inventory with --export csv
+  assessment-results.oscal.json   OSCAL assessment results with --export oscal
   frameworks/gdpr.json            the dossier as data (schema agentleak.evidence-dossier/1)
   frameworks/gdpr.md              the dossier as Markdown
   frameworks/gdpr.html            the dossier as one self-contained HTML file
@@ -105,6 +119,58 @@ fails the second, so share the public key through a channel the reader trusts.
 Exit code 0 when valid, 1 otherwise.
 
 The same report, options and key give the same pack, byte for byte.
+
+### OSCAL assessment results
+
+`--export oscal` writes `assessment-results.oscal.json`, in the format of the
+NIST Open Security Controls Assessment Language, release 1.2.3. It holds one
+result per framework. The output was validated against the JSON schema of that
+release for all 24 frameworks.
+
+- **A control at risk** has an observation and a finding. The finding targets
+  AgentLeak's own test objective (`<control>.agentleak-no-disclosure`), not the
+  provision, and its state is `not-satisfied`.
+- **A control without finding** has an observation and no finding. OSCAL offers
+  only `satisfied` and `not-satisfied`, and a test that found nothing does not
+  show that a provision is satisfied.
+- **A control not assessed** is listed under `exclude-controls`.
+- OSCAL requires a link to an assessment plan. The run has none, so the link
+  points to a note in the same file that says so.
+
+Control ids are those of AgentLeak's catalogue. They do not resolve in a NIST
+or other published OSCAL catalogue.
+
+### Putting evidence into a GRC tool
+
+Generate the pack and verify it before uploading any files.
+
+```bash
+agentleak evidence-pack reports/run_healthcare_001.json \
+  --framework law25 --framework gdpr --lang fr \
+  --export csv -o review
+agentleak evidence-pack verify review
+```
+
+You can upload these files as evidence of testing. No vendor was tested.
+AgentLeak does not connect to a GRC tool or send it any data.
+
+1. Import `controls.csv` as UTF-8 with comma separators. Each selected
+   framework contributes one row per control. Map `framework_id` and
+   `control_id` together to the corresponding record. Keep `citation` for review.
+2. Keep `status` and `finding_count` together. The count is the number of
+   findings the report links to that control. `at_risk` calls for review.
+   `ok` means the run found no matching disclosure. `info` is informational
+   and `not_assessed` means the run did not assess the control. A zero count
+   does not establish that the control is met.
+3. Attach the HTML dossier named by `evidence_file`, a path relative to the
+   pack directory. Retain `run_id`, `report_sha256`, `engine_version` and
+   `date` with the attachment. The date is the report's generation timestamp.
+   The engine version comes from the report and is blank if absent.
+4. Keep the original pack and its manifest together for verification. A
+   spreadsheet may rewrite the CSV when saving it. Work on a copy.
+
+The exporter prefixes text that could start a spreadsheet formula with an
+apostrophe. Import identifiers as text to preserve their spelling.
 
 ## Privacy impact assessment drafts
 
@@ -215,9 +281,9 @@ modification and disappearance of data to be assessed; those are blanks.
 - The mapping of a finding to a provision is AgentLeak's reading, made to help
   a reviewer. Whether a provision applies and is met is a judgement for the
   organisation and its advisers.
-- French wording of the obligations, of the action plan and of the duties a
-  trace cannot show exists for Law 25 and the GDPR. The dossiers themselves are
-  in English.
+- The French privacy impact assessment drafts include French wording for
+  obligations, the action plan and duties a trace cannot show for Law 25 and
+  the GDPR. Evidence dossiers retain the original catalogue text.
 
 ## Python API
 
