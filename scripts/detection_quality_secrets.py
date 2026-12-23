@@ -9,7 +9,7 @@ but "does the detector know this provider's format at all".
 
 Method
 ------
-``scripts/secret_samples.py`` generates three synthetic tokens per format (54
+``scripts/secret_samples.py`` generates three synthetic tokens per format (57
 formats: provider keys, JWTs, private keys, connection strings), seeded and
 assembled at run time so no token-shaped string is committed. Each token is
 placed in three carriers — a sentence, a bare log line and a JSON value under

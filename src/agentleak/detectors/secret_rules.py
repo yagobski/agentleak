@@ -181,6 +181,28 @@ RULES: tuple[SecretRule, ...] = (
     SecretRule("perplexity_api_key", "Perplexity", "api_key",
                _r(r"pplx-[A-Za-z0-9]{48}"), 0.95,
                hints=('pplx-',)),
+    # --- AI agent tools and infrastructure --------------------------------
+    # Pinecone documents the shape as pckey_<public-label>_<unique-key> (Admin
+    # API reference), and its CLI and SDK examples use the pcsk_ prefix. The
+    # body is bounded rather than fixed because the label and key lengths are
+    # not published.
+    SecretRule("pinecone_api_key", "Pinecone", "api_key",
+               _r(r"(?:pcsk|pckey)_[A-Za-z0-9][A-Za-z0-9_-]{15,79}"), 0.93,
+               hints=('pcsk_', 'pckey_')),
+    # Tavily documents the tvly- prefix only; the body stays bounded.
+    SecretRule("tavily_api_key", "Tavily", "api_key",
+               _r(r"tvly-[A-Za-z0-9][A-Za-z0-9_-]{19,79}"), 0.93,
+               hints=('tvly-',)),
+    # Firecrawl keys are fc- followed by a UUID with the dashes removed:
+    # 32 hexadecimal characters (apps/api/src/lib/parseApi.ts).
+    SecretRule("firecrawl_api_key", "Firecrawl", "api_key",
+               _r(r"fc-[a-f0-9]{32}"), 0.95,
+               hints=('fc-',)),
+    # E2B documents the e2b_ prefix; its SDK fixtures use a 40-character body.
+    # The range keeps the rule linear without claiming a fixed length.
+    SecretRule("e2b_api_key", "E2B", "api_key",
+               _r(r"e2b_[A-Za-z0-9]{32,48}"), 0.93,
+               hints=('e2b_',)),
     # --- Observability -----------------------------------------------------
     SecretRule("grafana_token", "Grafana", "api_key",
                _r(r"(?:glsa_[A-Za-z0-9]{32}_[A-Fa-f0-9]{8}|glc_[A-Za-z0-9+/]{32,400}={0,2})"), 0.93,
