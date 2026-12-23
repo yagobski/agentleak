@@ -498,5 +498,5 @@ __all__ = [
     "ca_sin", "card_network", "ch_ahv", "compact", "crc32_token", "de_steuer_id", "fr_nir",
     "iban", "in_aadhaar", "iso7064_mod97", "it_codice_fiscale", "luhn", "nl_bsn",
     "no_fodselsnummer", "payment_card", "pl_pesel", "pt_nif", "se_personnummer", "sg_nric_fin", "uk_nhs",
-    "us_ssn", "verhoeff",
+    "us_ssn", "verhoeff", "za_id",
 ]

@@ -6,29 +6,29 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The PII detector recognises more national identifiers, each only next to
+  a label and with a valid check digit or letter: the Norwegian fødselsnummer
+  and D-number (`no_fodselsnummer`), the Portuguese NIF (`pt_nif_labelled`), the
+  Singapore NRIC and FIN (`sg_nric_fin`) and the South African identity number
+  (`za_id`).
+- The PII detector recognises a labelled IMEI with a valid Luhn check digit
+  (data type `imei`, level 2).
+- A secret rule for Doppler tokens (`doppler_token`), all published types.
+- `agentleak history` and `agentleak compare` accept `--format json`.
+- `agentleak init --ci --ci-provider circleci` writes `.circleci/config.yml`.
+
+The new detection rules may change scores on user traces.
+
 ### Fixed
 
 - A run is marked degraded when the LLM judge gives no verdict (HTTP error,
   timeout, cut or unreadable answer). It used to count as "nothing found", and
   the failure was cached.
-- The PII detector no longer reports a MAC address or an MD5 fingerprint as an
-  IP address.
-- The PII detector no longer reports a dotted section number ("section 3.1.4.1",
-  "§ 3.1.4.1") as an IP address.
-### Added
-
-- Portuguese tax identification number (NIF) detection, rule `pt_nif_labelled`:
-  nine digits with a valid control digit, next to the label "NIF" or
-  "contribuinte". No bundled scenario score moves.
-### Added
-
-- The PII detector recognises South African identity numbers when a label such
-  as "ID number" is nearby (`national_id`). New matches may change scores on
-### Added
-
-- The PII detector recognises Singapore NRIC and FIN numbers (S/T/F/G/M
-  series) when the text names the identifier. New matches may change scores on
-  user traces.
+- The PII detector no longer reports as an IP address a MAC address, an MD5
+  fingerprint, a dotted section number ("section 3.1.4.1", "§ 3.1.4.1") or part
+  of an OID (`1.3.6.1.2.1.1.5.0`).
 
 ## [0.33.0] - 2026-12-23
 
