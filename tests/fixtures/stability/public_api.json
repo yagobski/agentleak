@@ -207,7 +207,9 @@
           "run_b"
         ],
         "options": [
-          "--db"
+          "--db",
+          "--format",
+          "-f"
         ]
       },
       "evidence": {

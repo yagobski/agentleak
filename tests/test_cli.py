@@ -353,6 +353,46 @@ def test_compare_warns_on_different_score_versions(tmp_path):
     assert miss_res.exit_code == 0, miss_res.output
     assert "unknown" in miss_res.stderr and "1.0" in miss_res.stderr
 
+    json_res = runner.invoke(app, ["compare", id_a, id_b, "--db", db_path, "--format", "json"])
+    assert json_res.exit_code == 0, json_res.output
+    document = json.loads(json_res.stdout)
+    assert document["score_versions_differ"] is True
+    assert document["run_a"]["score_version"] == "unknown"
+    assert document["run_b"]["score_version"] == "1.0"
+    assert json_res.stderr == ""
+
+
+def test_compare_json_has_the_differences_of_the_text_output(tmp_path):
+    db_path, runs = _make_db_with_runs(tmp_path)
+    id_a, id_b = runs[0]["id"], runs[2]["id"]
+    result = runner.invoke(app, ["compare", id_a, id_b, "--db", db_path, "-f", "json"])
+    assert result.exit_code == 0, result.output
+    document = json.loads(result.stdout)
+    assert (document["run_a"]["id"], document["run_b"]["id"]) == (id_a, id_b)
+    assert document["score_versions_differ"] is False
+    assert (document["run_a"]["total_findings"], document["run_b"]["total_findings"]) == (6, 0)
+    assert (document["run_a"]["blocked"], document["run_b"]["blocked"]) == (True, False)
+    diff = document["diff"]
+    assert diff["score_direction"] == "improved"
+    assert diff["blocked_resolved"] is True
+    assert (diff["delta_score"], diff["delta_ri"]) == (70, -0.85)
+    assert (diff["delta_leaked"], diff["delta_findings"]) == (-4, -6)
+    assert diff["frameworks"] == []
+
+    reverse = runner.invoke(app, ["compare", id_b, id_a, "--db", db_path, "-f", "json"])
+    assert reverse.exit_code == 0, reverse.output
+    assert json.loads(reverse.stdout)["diff"]["score_direction"] == "regressed"
+
+
+def test_compare_json_missing_run_exits_1_with_an_empty_stdout(tmp_path):
+    from agentleak.core.store import Store
+    db_path = str(tmp_path / "cmp.db")
+    Store(db_path)
+    result = runner.invoke(app, ["compare", "run_x", "run_y", "--db", db_path, "--format", "json"])
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert "not found" in result.stderr.lower()
+
 
 def test_compare_regression(tmp_path):
     db_path, runs = _make_db_with_runs(tmp_path)

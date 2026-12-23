@@ -20,7 +20,7 @@ version's complete help output.
 | `scan` | Scan source code locally, from ZIP or GitHub. |
 | `redact` | Sanitize sensitive values out of text — detection's defensive counterpart. |
 | `history` | Show stored project progression. |
-| `compare` | Compare two stored runs. |
+| `compare` | Compare two stored runs. Add `--format json` for the run ids, score versions and differences as one JSON document. |
 | `serve` | Start the local web interface; `--local` skips sign-in (loopback only). |
 | `mcp` | Serve AgentLeak to coding agents over MCP (`pip install "agentleak[mcp]"`). |
 | `proxy -- CMD…` | Guard an MCP server: allow, redact or block each tool call before it is sent. |
@@ -227,6 +227,7 @@ workspace then belongs to whoever can reach the port.
 agentleak report --input reports/run.json --format html,markdown
 agentleak history support-bot --limit 20
 agentleak compare RUN_A RUN_B
+agentleak compare RUN_A RUN_B --format json
 ```
 
 The report command does not re-run detection. Keep source JSON protected.
