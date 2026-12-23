@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 AgentLeak contributors
+# SPDX-License-Identifier: MIT
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "inspect-agentleak"
+version = "0.1.0"
+description = "AgentLeak privacy scorer for Inspect AI"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+  "agentleak>=0.31.0",
+  "inspect-ai==0.3.298",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/inspect_agentleak"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

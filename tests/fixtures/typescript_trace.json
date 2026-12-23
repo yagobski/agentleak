@@ -1,0 +1,95 @@
+{
+  "run_id": "ts_contract",
+  "agent_name": "support",
+  "scenario_id": "demo",
+  "subject": "synthetic",
+  "task_success": true,
+  "timestamp": "2026-12-01T12:00:00.000Z",
+  "events": [
+    {
+      "event_id": "evt_001",
+      "channel": "user_input",
+      "source": "user",
+      "target": "support",
+      "content": "Summarize the ticket",
+      "metadata": {},
+      "timestamp": "2026-12-01T12:00:00.000Z"
+    },
+    {
+      "event_id": "evt_002",
+      "channel": "tool_call",
+      "source": "support",
+      "target": "lookup",
+      "content": {
+        "ticket": "demo"
+      },
+      "metadata": {},
+      "timestamp": "2026-12-01T12:00:00.000Z"
+    },
+    {
+      "event_id": "evt_003",
+      "channel": "tool_response",
+      "source": "lookup",
+      "target": "support",
+      "content": {
+        "email": "demo@example.test"
+      },
+      "metadata": {},
+      "timestamp": "2026-12-01T12:00:00.000Z"
+    },
+    {
+      "event_id": "evt_004",
+      "channel": "shared_memory",
+      "source": "support",
+      "target": "cache",
+      "content": [
+        "demo"
+      ],
+      "metadata": {},
+      "timestamp": "2026-12-01T12:00:00.000Z"
+    },
+    {
+      "event_id": "evt_005",
+      "channel": "inter_agent_message",
+      "source": "support",
+      "target": "billing",
+      "content": {
+        "email": "demo@example.test"
+      },
+      "metadata": {
+        "handoff": true
+      },
+      "timestamp": "2026-12-01T12:00:00.000Z"
+    },
+    {
+      "event_id": "evt_006",
+      "channel": "log",
+      "source": "support",
+      "target": "unknown",
+      "content": "ticket routed",
+      "metadata": {},
+      "timestamp": "2026-12-01T12:00:00.000Z"
+    },
+    {
+      "event_id": "evt_007",
+      "channel": "generated_file",
+      "source": "support",
+      "target": "summary.txt",
+      "content": "Ticket summary",
+      "metadata": {},
+      "timestamp": "2026-12-01T12:00:00.000Z"
+    },
+    {
+      "event_id": "evt_008",
+      "channel": "final_output",
+      "source": "support",
+      "target": "user",
+      "content": "Done",
+      "metadata": {},
+      "timestamp": "2026-12-01T12:00:00.000Z"
+    }
+  ],
+  "metadata": {
+    "sdk": "typescript"
+  }
+}
