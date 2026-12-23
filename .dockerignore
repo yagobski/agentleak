@@ -15,6 +15,7 @@ examples
 # Frontend build artifacts are regenerated inside the image.
 src/agentleak/web/frontend/node_modules
 src/agentleak/web/frontend/dist
+src/agentleak/web/static
 # Never ship local state or secrets.
 .env
 .env.*

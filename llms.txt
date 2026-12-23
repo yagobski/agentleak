@@ -48,6 +48,7 @@ Equivalent: `pip install "agentleak[mcp]"`, then `agentleak mcp` (stdio).
 - `privacy_explain_finding` — why a finding fired, which rule, the fix.
 - `privacy_list_scenarios` / `privacy_get_scenario` — get a scenario with fresh canaries to run yourself, then submit its trace.
 - `privacy_preflight` — scan the project and report what is new since the last check.
+- `privacy_check_send` checks a proposed send against local flow rules. Stop on `review` or `block`.
 - `privacy_scan_code`, `privacy_check_trace`, `privacy_redact`.
 
 ## HTTP (local server)

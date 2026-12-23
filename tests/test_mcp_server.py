@@ -18,13 +18,15 @@ from agentleak.core.memory import ProjectMemory, finding_id
 from agentleak.mcp_server import (
     MCP_MISSING,
     TOOLS,
+    check_send,
     check_trace,
     preflight,
     redact,
     scan_code,
 )
 
-LEAKY = 'API_KEY = "sk-proj-abcd1234efgh5678ijkl9012mnop3456"\n'
+SYNTHETIC_KEY = "-".join(("sk", "proj", "abcd1234efgh5678ijkl9012mnop3456"))
+LEAKY = f'API_KEY = "{SYNTHETIC_KEY}"\n'
 
 
 @pytest.fixture()
@@ -82,7 +84,8 @@ def test_fixing_a_finding_shows_up_as_fixed(project: Path) -> None:
 
 def test_a_newly_introduced_secret_is_reported_as_new(project: Path) -> None:
     preflight(str(project))
-    (project / "other.py").write_text('TOKEN = "ghp_aaaabbbbccccddddeeeeffff0000111122"\n', encoding="utf-8")
+    token = "_".join(("ghp", "aaaabbbbccccddddeeeeffff0000111122"))
+    (project / "other.py").write_text(f'TOKEN = "{token}"\n', encoding="utf-8")
 
     after = preflight(str(project))
     new_files = {f["file"] for f in after["since_last"]["new"]}
@@ -92,7 +95,8 @@ def test_a_newly_introduced_secret_is_reported_as_new(project: Path) -> None:
 
 def test_next_steps_lead_with_the_new_critical_finding(project: Path) -> None:
     preflight(str(project))
-    (project / "worse.py").write_text('AWS = "AKIAIOSFODNN7EXAMPLE"\n', encoding="utf-8")
+    key = "".join(("AKIA", "IOSFODNN7EXAMPLE"))
+    (project / "worse.py").write_text(f'AWS = "{key}"\n', encoding="utf-8")
 
     steps = preflight(str(project))["next_steps"]
     assert steps and steps[0].startswith("New L")
@@ -107,7 +111,7 @@ def test_history_is_local_to_the_project(project: Path) -> None:
 def test_history_never_stores_a_raw_secret(project: Path) -> None:
     preflight(str(project))
     written = (project / ".agentleak" / "history.jsonl").read_text(encoding="utf-8")
-    assert "sk-proj-abcd1234efgh5678ijkl9012mnop3456" not in written
+    assert SYNTHETIC_KEY not in written
 
 
 def test_a_corrupt_history_does_not_stop_the_check(project: Path) -> None:
@@ -198,6 +202,7 @@ def test_the_tool_names_are_the_ones_the_docs_promise() -> None:
         "privacy_preflight",
         "privacy_scan_code",
         "privacy_check_trace",
+        "privacy_check_send",
         "privacy_redact",
     }
 
@@ -210,3 +215,83 @@ def test_results_survive_json_round_trip(project: Path) -> None:
     """Everything crossing MCP is serialized; a stray dataclass would break it."""
     for payload in (preflight(str(project)), scan_code(str(project)), redact("x")):
         json.loads(json.dumps(payload))
+
+
+@pytest.fixture
+def send_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv("AGENTLEAK_MCP_ROOT", str(tmp_path))
+    (tmp_path / "agentleak.yaml").write_text("""
+privacy_policy:
+  groups:
+    support: [helpdesk, crm]
+  flows:
+    - {data_type: email, to: "group:support", for: reply}
+    - {data_type: sin, to: "*", deny: true, description: hidden@example.org}
+    - {data_type: health_condition, to: clinic}
+""")
+    return tmp_path
+
+
+def test_send_uses_recipient_purpose_and_groups(send_root: Path) -> None:
+    address = "person@example.org"
+    for recipient, purpose, action in [
+        ("crm", "reply", "allow"), ("crm", "ads", "redact"), ("ads", "reply", "redact"),
+    ]:
+        result = check_send(f"Contact {address}", recipient, purpose, tool="notify")
+        assert result["action"] == action
+        assert result["data_types"] == ["email"]
+        assert result["reason"] and address not in json.dumps(result)
+        if action == "redact":
+            assert result["redacted_content"] == "Contact [REDACTED_EMAIL]"
+        else:
+            assert "redacted_content" not in result
+    assert not (send_root / ".agentleak").exists()
+
+
+def test_send_masks_even_allowed_and_key_dependent_matches(send_root: Path) -> None:
+    address, condition = "person@example.org", "unlistedxyza"
+    content = {"batch": [{"email": address, "diagnosis": condition, "id": 42}],
+               "copy": condition, address: "private key"}
+    result = check_send(content, "crm", "reply", channel="tool_call")
+    assert result["action"] == "redact"
+    assert result["data_types"] == ["email", "health_condition"]
+    assert result["redacted_content"]["batch"][0]["id"] == 42
+    assert all(secret not in json.dumps(result) for secret in (address, condition))
+    assert content["copy"] == condition
+
+
+def test_send_deny_never_echoes_metadata_or_rule_text(send_root: Path) -> None:
+    value = "123-456-789"
+    result = check_send({"sin": value}, value, value, channel=value)
+    assert result["action"] == "block" and "deny" in result["reason"]
+    assert "redacted_content" not in result
+    assert value not in json.dumps(result) and "hidden@example.org" not in json.dumps(result)
+
+
+@pytest.mark.parametrize("empty", [True, False])
+def test_send_no_policy_is_not_approval(send_root: Path, empty: bool) -> None:
+    path = send_root / "agentleak.yaml"
+    if empty:
+        path.write_text("privacy_policy: {flows: []}")
+    else:
+        path.unlink()
+    value = "person@example.org"
+    result = check_send(value, "crm", "reply", "log")
+    assert result["action"] == "review" and "no flow rules" in result["reason"]
+    assert result["data_types"] == ["email"] and value not in json.dumps(result)
+    assert "redacted_content" not in result
+    assert check_send("hello", "crm", "reply", "log")["action"] == "allow"
+
+
+def test_send_config_confined_even_for_default(send_root: Path) -> None:
+    value = "person@example.org"
+    default = send_root / "agentleak.yaml"
+    default.rename(send_root / "other.yml")
+    default.symlink_to(send_root.parent / "outside.yml")
+    (send_root / "bad.yml").write_text(f"privacy_policy: {value}")
+    for path in (None, "../outside.yml", str(send_root.parent / value), "bad.yml", "missing"):
+        result = check_send(value, "crm", "reply", "log", config_path=path)
+        assert "error" in result and value not in json.dumps(result)
+    result = check_send(value, "crm", "advertising", "log", config_path="other.yml")
+    assert result["action"] == "redact"
+    assert "error" in check_send(value, "crm", "reply")

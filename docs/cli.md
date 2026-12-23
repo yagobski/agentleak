@@ -150,7 +150,7 @@ pip install "agentleak[mcp]"
 agentleak mcp
 ```
 
-Serves `privacy_preflight`, `privacy_scan_code`, `privacy_check_trace` and
+Serves `privacy_preflight`, `privacy_scan_code`, `privacy_check_trace`, `privacy_check_send` and
 `privacy_redact` as MCP tools so a coding agent (Claude Code, Cursor, …) can
 check its own work locally, with no account or network call. See
 [docs/mcp.md](mcp.md).

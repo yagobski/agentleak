@@ -74,6 +74,11 @@ you to do; record what you did with its `instance_id` as the trace's `scenario_i
 `privacy_get_scenario`, plus `privacy_preflight` (code scan + what is new since the last
 check), `privacy_scan_code`, `privacy_check_trace`, `privacy_redact`.
 
+Before sending, call `privacy_check_send` with `content`, `recipient`, `purpose` and
+`channel` or `tool`. The optional `config_path` selects a file inside the server
+root. Use only `redacted_content` on `redact`. Stop on `block`, error or `review`.
+Sensitive content without flow rules requires review.
+
 ```json
 {"mcpServers": {"agentleak": {"command": "agentleak", "args": ["mcp"]}}}
 ```

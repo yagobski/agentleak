@@ -6,6 +6,15 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The local MCP tool `privacy_check_send` checks proposed sends against flow
+  rules. Sensitive content without rules returns `review`.
+- Starting with the next release, the official container image will ship on
+  GHCR for Linux on amd64 and arm64 with provenance and an SBOM.
+- Maintainers can run `scripts/adoption_metrics.py` for public usage numbers
+  in JSON and Markdown. The engine sends no telemetry.
+
 ## [0.34.0] - 2026-12-23
 
 ### Added

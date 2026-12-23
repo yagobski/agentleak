@@ -1,0 +1,87 @@
+# SPDX-FileCopyrightText: 2026 AgentLeak contributors
+# SPDX-License-Identifier: MIT
+name: Container image
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: [Dockerfile, .dockerignore, .github/workflows/image.yml]
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the release tag against the package
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build both platforms into one local OCI archive
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-user-static binfmt-support skopeo
+          sudo update-binfmts --enable qemu-aarch64
+          docker buildx create --driver docker-container --use --bootstrap
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --provenance=mode=max --sbom=true \
+            --label "org.opencontainers.image.source=https://github.com/yagobski/agentleak" \
+            --output type=oci,dest=image.tar .
+      - name: Smoke test both images as their default user
+        run: |
+          for arch in amd64 arm64; do
+            image="agentleak:smoke-$arch"
+            skopeo --override-arch "$arch" copy oci-archive:image.tar "docker-daemon:$image"
+            run_image() { docker run --rm --platform "linux/$arch" "$image" "$@"; }
+            test "$(run_image id -u)" -gt 0
+            test "$(run_image agentleak version)" = "agentleak $VERSION"
+            run_image agentleak run --scenario healthcare_clean_referral --format json
+          done
+      - name: Run the CLI from a mounted working directory
+        run: |
+          for arch in amd64 arm64; do
+            work="$RUNNER_TEMP/work-$arch"
+            mkdir "$work"
+            sudo install -d -o 10001 "$work/reports"
+            cp src/agentleak/examples/healthcare_clean_trace.json "$work/trace.json"
+            docker run --rm --platform "linux/$arch" -v "$work:/work" -w /work \
+              "agentleak:smoke-$arch" agentleak run --trace trace.json
+            test -s "$work/reports/run_healthcare_clean_001.json"
+          done
+      - name: Keep the tested archive for the release job
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: image
+          path: image.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      packages: write
+    steps:
+      - name: Publish the tested index with its provenance and SBOM
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y skopeo
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name image
+          echo "$GH_TOKEN" | skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for tag in "${GITHUB_REF_NAME#v}" latest; do
+            skopeo copy --all --preserve-digests oci-archive:image.tar "docker://ghcr.io/yagobski/agentleak:$tag"
+          done

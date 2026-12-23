@@ -332,7 +332,8 @@ meanings.
 
 ## MCP
 
-`agentleak mcp` serves nine tools; five are the self-test loop:
+`agentleak mcp` serves ten tools. Use [`privacy_check_send`](mcp.md#check-a-proposed-send)
+before emitting content. Five tools support the self-test loop.
 
 | Tool | Use it to |
 |---|---|
@@ -342,8 +343,9 @@ meanings.
 | `privacy_list_scenarios` / `privacy_get_scenario` | Get a scenario with fresh canaries to do, then submit its trace. |
 
 Paths must be inside the server root (`$AGENTLEAK_MCP_ROOT`, default: the directory the
-server started in). History is kept in `<root>/.agentleak/`. Real session
-(`python examples/selftest/mcp_session.py healthcare_trace.json healthcare_clean_trace.json`):
+server started in). History is kept in `<root>/.agentleak/`. The session below
+was recorded with 0.18.0, before `privacy_check_send`. To repeat it, run
+`python examples/selftest/mcp_session.py healthcare_trace.json healthcare_clean_trace.json`.
 
 ```
 server: {'name': 'agentleak', 'version': '0.18.0'}

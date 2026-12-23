@@ -325,9 +325,15 @@ pip install "agentleak[mcp]"
 }
 ```
 
-Claude Code, Cursor or any MCP client can then self-test a run, scan the code
-before saying the work is done, explain a finding and redact text before it goes
-into a log or a commit. Nothing reaches the network. See [MCP mode](docs/mcp.md)
+Claude Code, Cursor and other MCP clients can use ten local tools.
+
+- Test a run with `privacy_selftest`, `privacy_selftest_status` and `privacy_explain_finding`.
+- Get a test case with `privacy_list_scenarios` and `privacy_get_scenario`.
+- Inspect code and traces with `privacy_preflight`, `privacy_scan_code` and `privacy_check_trace`.
+- Before sending, call `privacy_check_send` with the content, recipient, purpose and
+  channel or tool. Stop on `block` or `review`. Use `privacy_redact` to mask text.
+
+Nothing reaches the network. See [MCP mode](docs/mcp.md)
 and [agent self-test](docs/selftest-agents.md).
 
 ### Local web platform
