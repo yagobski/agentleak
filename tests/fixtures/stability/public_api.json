@@ -251,7 +251,9 @@
         ],
         "options": [
           "--db",
+          "--format",
           "--limit",
+          "-f",
           "-n"
         ]
       },

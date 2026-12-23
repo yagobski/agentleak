@@ -1375,6 +1375,7 @@ def history(
     project: str = typer.Argument(..., help="Project name."),
     limit: int = typer.Option(50, "--limit", "-n", help="Max runs to show."),
     db_path: str | None = typer.Option(None, "--db", help="Path to agentleak.db (default: ~/.agentleak/)."),
+    fmt: str = typer.Option("text", "--format", "-f", help="text | json."),
 ) -> None:
     """Show the score progression history for a project."""
     import datetime
@@ -1384,10 +1385,13 @@ def history(
     store = Store(db_path) if db_path else Store()
     proj = store.get_project_by_name(project)
     if not proj:
-        secho(f"✗ Project '{project}' not found.", fg=typer.colors.RED)
+        secho(f"✗ Project '{project}' not found.", fg=typer.colors.RED, err=fmt == "json")
         raise typer.Exit(code=1)
 
     runs = store.run_history(proj["id"], limit=limit)
+    if fmt == "json":
+        echo(json.dumps({"project": proj["name"], "runs": runs}, indent=2))
+        return
     if not runs:
         secho(f"No runs found for project '{project}'.", fg=typer.colors.YELLOW)
         return
