@@ -152,6 +152,17 @@ RULES: tuple[IdRule, ...] = (
         hints=('tfn', 'tax'),
     ),
     IdRule(
+        "ch_ahv", "CH", "Swiss AHV/AVS number", "national_id",
+        _bare(r"756\.\d{4}\.\d{4}\.\d{2}"),
+        cs.ch_ahv, 0.92,
+    ),
+    IdRule(
+        "ch_ahv_labelled", "CH", "Swiss AHV/AVS number", "national_id",
+        _kw(r"ahv|avs|oasi|sozialversicherungsnummer|num[ée]ro avs", r"756[ .]?\d{4}[ .]?\d{4}[ .]?\d{2}"),
+        cs.ch_ahv, 0.9, keyword_gated=True,
+        hints=("ahv", "avs", "oasi", "sozialversicherung"),
+    ),
+    IdRule(
         "us_ssn_labelled", "US", "social security number", "ssn",
         _kw(r"ssn|social[ _]security(?:[ _](?:number|no))?", r"\d{9}"),
         cs.us_ssn, 0.85, keyword_gated=True,

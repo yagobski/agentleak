@@ -375,6 +375,17 @@ def au_tfn(value: str) -> bool:
     return sum(int(c) * w for c, w in zip(d, weights, strict=True)) % 11 == 0
 
 
+def ch_ahv(value: str) -> bool:
+    """Swiss AHV/AVS number (AHV-13, Federal Social Insurance Office /
+    Art. 50c AHVG, SR 831.10): 13 digits starting with country code ``756``
+    and verified by the EAN-13/GS1 modulo-10 check digit (weights 1, 3)."""
+    d = _digits(value)
+    if len(d) != 13 or not d.startswith("756"):
+        return False
+    total = sum(int(c) * (1 if i % 2 == 0 else 3) for i, c in enumerate(d[:12]))
+    return (10 - (total % 10)) % 10 == int(d[12])
+
+
 # ---------------------------------------------------------------------------
 # Token checksums
 # ---------------------------------------------------------------------------
@@ -402,7 +413,7 @@ def crc32_token(token: str) -> bool:
 
 __all__ = [
     "IBAN_LENGTHS", "au_tfn", "base62", "be_national_number", "br_cnpj", "br_cpf",
-    "ca_sin", "card_network", "compact", "crc32_token", "de_steuer_id", "fr_nir",
+    "ca_sin", "card_network", "ch_ahv", "compact", "crc32_token", "de_steuer_id", "fr_nir",
     "iban", "in_aadhaar", "iso7064_mod97", "it_codice_fiscale", "luhn", "nl_bsn",
     "payment_card", "pl_pesel", "se_personnummer", "uk_nhs",
     "us_ssn", "verhoeff",
