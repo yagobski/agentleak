@@ -74,6 +74,10 @@ _SEVERITY_MAP: dict[str, Severity] = {
 }
 
 
+class _NoVerdict(Exception):
+    """The judge did not answer, or its answer could not be read."""
+
+
 class LLMJudgeDetector(Detector):
     """Tier-3 semantic detector: calls an LLM to find leaks regex misses.
 
@@ -115,6 +119,9 @@ class LLMJudgeDetector(Detector):
         self._cache: dict[str, list[dict[str, Any]]] = {}
         self._cache_order: list[str] = []
         self._cache_size = cache_size
+        #: Calls that gave no readable verdict, and why the last one failed.
+        self.failures = 0
+        self.last_failure = ""
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -139,7 +146,8 @@ class LLMJudgeDetector(Detector):
         self._cache[key] = value
 
     def _call_llm(self, text: str) -> list[dict[str, Any]]:
-        """Call the LLM and return raw JSON hits (empty list on any error)."""
+        """Call the LLM and return raw JSON hits. Raises :class:`_NoVerdict` when
+        it gave none: "nothing found" and "could not check" are different answers."""
         import json as _json
         import urllib.error
         import urllib.request
@@ -166,14 +174,16 @@ class LLMJudgeDetector(Detector):
         try:
             with open_model_url(req, timeout=self._timeout) as resp:
                 payload = _json.loads(resp.read().decode())
-        except Exception:
-            return []
+            choices = payload.get("choices") or []
+        except urllib.error.HTTPError as exc:
+            raise _NoVerdict(f"HTTP {exc.code}") from exc
+        except Exception as exc:
+            raise _NoVerdict(exc.__class__.__name__) from exc
 
-        choices = payload.get("choices") or []
         if not choices:
-            return []
-        content = (choices[0].get("message") or {}).get("content", "")
+            raise _NoVerdict("no answer in the response")
         try:
+            content = (choices[0].get("message") or {}).get("content", "")
             # Strip possible markdown fences
             clean = content.strip()
             if clean.startswith("```"):
@@ -183,7 +193,9 @@ class LLMJudgeDetector(Detector):
                 return result
         except Exception:
             pass
-        return []
+        if choices[0].get("finish_reason") == "length":
+            raise _NoVerdict("the answer was cut off")
+        raise _NoVerdict("the answer was not a JSON list")
 
     # ------------------------------------------------------------------
     # Detector protocol
@@ -196,7 +208,12 @@ class LLMJudgeDetector(Detector):
         cache_key = hashlib.sha256(text.encode()).hexdigest()
         hits = self._cache_get(cache_key)
         if hits is None:
-            hits = self._call_llm(text)
+            try:
+                hits = self._call_llm(text)
+            except _NoVerdict as exc:
+                self.failures += 1
+                self.last_failure = str(exc)
+                return []
             self._cache_put(cache_key, hits)
 
         matches: list[RawMatch] = []

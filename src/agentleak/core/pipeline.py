@@ -260,6 +260,22 @@ class HybridPipeline:
         return findings
 
     @property
+    def judge_failures(self) -> int:
+        """LLM-judge calls that gave no verdict since this pipeline was built."""
+        return int(getattr(self._llm_judge, "failures", 0))
+
+    def judge_warnings(self, failures_before: int = 0) -> list[str]:
+        """A degradation warning when the judge failed after ``failures_before``."""
+        failed = self.judge_failures - failures_before
+        if failed <= 0:
+            return []
+        return [
+            f"LLM-judge gave no verdict on {failed} text(s) "
+            f"({getattr(self._llm_judge, 'last_failure', '')}); semantic detection "
+            "did NOT run on them. Paraphrased or unseen sensitive values may be missed."
+        ]
+
+    @property
     def finding_tiers(self) -> list[str]:
         """The active detection tiers as a list of strings (for metadata)."""
         tiers = ["regex"]
