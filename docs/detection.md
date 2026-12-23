@@ -56,8 +56,8 @@ measurement, with a development and a held-out half, is in
 
 A shape says a string looks like an identifier; a check digit says it was built
 by the issuer's algorithm. `agentleak/detectors/checksums.py` implements the
-algorithms from their public specifications, and `national_ids.py` holds 15
-rules (13 formats, 12 countries). Where the shape alone is not distinctive —
+algorithms from their public specifications, and `national_ids.py` holds 18
+rules (15 formats, 14 countries). Where the shape alone is not distinctive —
 nine or eleven bare digits are also order numbers — the rule also needs the
 naming keyword a few characters before the value.
 
@@ -75,6 +75,7 @@ naming keyword a few characters before the value.
 | `br_cnpj` | Brazil, CNPJ (reported as `business_identifier`, level 1) | two mod-11 digits | no |
 | `in_aadhaar` | India, Aadhaar | Verhoeff | yes |
 | `au_tfn` | Australia, tax file number | weighted mod 11 | yes |
+| `sg_nric_fin` | Singapore, NRIC/FIN (S/T/F/G/M series) | mod 11, prefix offset, series letter table | yes |
 | `us_ssn_labelled` | US SSN written as nine bare digits | SSA issuance rules | yes |
 
 National identifiers are reported as `national_id`, AgentRisk level 4, like

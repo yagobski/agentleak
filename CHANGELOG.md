@@ -6,6 +6,12 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The PII detector recognises Singapore NRIC and FIN numbers (S/T/F/G/M
+  series) when the text names the identifier. New matches may change scores on
+  user traces.
+
 ## [0.33.0] - 2026-12-23
 
 ### Added

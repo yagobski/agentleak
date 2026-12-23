@@ -331,6 +331,39 @@ def se_personnummer(value: str) -> bool:
     return luhn(d)
 
 
+_SG_WEIGHTS = (2, 7, 6, 5, 4, 3, 2)
+# Check-letter tables by series. The M series indexes its table from the end
+# (10 - remainder), so the table is written in the direction the M series reads.
+_SG_ST = "JZIHGFEDCBA"
+_SG_FG = "XWUTRQPNMLK"
+_SG_M = "KLJNPQRTUWX"
+
+
+def sg_nric_fin(value: str) -> bool:
+    """Singapore NRIC/FIN check letter (ICA for the format and prefixes;
+    Ngiam Shih Tung, "Fun with numbers" (2003), for the check-letter method,
+    which ICA has not published): a prefix S/T (citizens and permanent
+    residents) or F/G/M (foreigners), seven digits weighted 2,7,6,5,4,3,2,
+    4 added for T and G (3 for M), and the remainder mod 11 indexing the
+    series' letter table."""
+    raw = compact(value).upper()
+    if len(raw) != 9 or raw[0] not in "STFGM" or not _is_digits(raw[1:8]) or not raw[8].isalpha():
+        return False
+    total = sum(int(c) * w for c, w in zip(raw[1:8], _SG_WEIGHTS, strict=True))
+    if raw[0] in "TG":
+        total += 4
+    elif raw[0] == "M":
+        total += 3
+    index = total % 11
+    if raw[0] in "ST":
+        expected = _SG_ST[index]
+    elif raw[0] in "FG":
+        expected = _SG_FG[index]
+    else:
+        expected = _SG_M[10 - index]
+    return raw[8] == expected
+
+
 def _mod11_digit(digits: str, weights: tuple[int, ...]) -> int:
     rest = sum(int(c) * w for c, w in zip(digits, weights, strict=True)) % 11
     return 0 if rest < 2 else 11 - rest
@@ -415,6 +448,6 @@ __all__ = [
     "IBAN_LENGTHS", "au_tfn", "base62", "be_national_number", "br_cnpj", "br_cpf",
     "ca_sin", "card_network", "ch_ahv", "compact", "crc32_token", "de_steuer_id", "fr_nir",
     "iban", "in_aadhaar", "iso7064_mod97", "it_codice_fiscale", "luhn", "nl_bsn",
-    "payment_card", "pl_pesel", "se_personnummer", "uk_nhs",
+    "payment_card", "pl_pesel", "se_personnummer", "sg_nric_fin", "uk_nhs",
     "us_ssn", "verhoeff",
 ]

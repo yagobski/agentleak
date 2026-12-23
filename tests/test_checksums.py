@@ -27,6 +27,7 @@ VALID = [
     (cs.au_tfn, "123 456 782"),
     (cs.se_personnummer, "811228-9874"),
     (cs.de_steuer_id, "86095742719"),
+    (cs.sg_nric_fin, "S1234567D"),
     (cs.ca_sin, "046 454 286"),
     (cs.fr_nir, "1 85 05 78 006 084 91"),
     (cs.be_national_number, "85.07.30-033.28"),
@@ -96,6 +97,7 @@ def test_github_token_checksum() -> None:
         ("Aadhaar 2345 6789 0124", "in_aadhaar"),
         ("TFN 123 456 782", "au_tfn"),
         ("SSN 123456789", "us_ssn_labelled"),
+        ("NRIC S1234567D", "sg_nric_fin"),
     ],
 )
 def test_each_rule_fires_on_its_format(text, rule) -> None:
@@ -112,6 +114,8 @@ def test_each_rule_fires_on_its_format(text, rule) -> None:
         "NHS number 943 476 5918",             # label, wrong check digit
         "CPF 529.982.247-26",                  # shape, wrong check digit
         "RSSMRA85T10A562T is a code",          # shape, wrong control letter
+        "NRIC S1234567E",                     # label, wrong check letter
+        "S1234567D",                          # valid check letter, no label
     ],
 )
 def test_no_rule_fires_without_label_or_check_digit(text) -> None:
@@ -123,6 +127,16 @@ def test_rule_ids_are_unique_and_documented() -> None:
     assert len(ids) == len(set(ids))
     for r in RULES:
         assert r.validator.__doc__, r.rule
+
+
+@pytest.mark.parametrize("value", ["S1234567D", "T1234567J", "F1234567N", "G1234567X", "M0000008J"])
+def test_sg_nric_fin_valid_per_series(value) -> None:
+    assert cs.sg_nric_fin(value), value
+
+
+def test_sg_nric_fin_m_series_reads_its_table_from_the_end() -> None:
+    assert not cs.sg_nric_fin("M0000008U")  # the M table indexed without the rotation
+    assert not cs.sg_nric_fin("M0000008M")  # the F/G table
 
 
 def test_ch_ahv_validator_and_rules() -> None:
