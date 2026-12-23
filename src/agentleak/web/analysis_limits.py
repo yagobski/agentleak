@@ -14,6 +14,19 @@ Both answer HTTP 413 with a message that names the limit and points to the
 CLI, which has neither. Local mode (``agentleak serve --local``) turns both
 off unless the variables are set. ``0`` turns a limit off.
 
+Three groups of routes are bounded here (``docs/platform.md`` lists them):
+
+* :data:`ANALYSIS_PATHS`: size cap and one time budget for the request;
+* :data:`CAPPED_PATHS`: size cap only. Their body is a small instruction, and
+  the analyses they start each get their own budget (:meth:`AnalysisLimits.budgeted`);
+* :data:`SCAN_PATHS`: source scans. They keep the global size limit (an
+  archive is larger than a trace) and get a time budget of their own,
+  ``AGENTLEAK_CODE_SCAN_TIMEOUT`` (default 120).
+
+A request stopped by a budget is answered 413 whatever the endpoint catches,
+and a body nested too deeply to read is answered 400, by the two exception
+handlers :func:`install_analysis_limits` registers.
+
 The time budget is cooperative (:mod:`agentleak.core.budget`): the analysis
 stops itself between two units of work, in its own thread, so nothing keeps
 running after the response. It can overrun by the unit in progress, which the
@@ -29,13 +42,21 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from ..core.budget import analysis_budget, close_budget, current_budget, open_budget
+from ..core.budget import (
+    AnalysisBudgetExceeded,
+    analysis_budget,
+    close_budget,
+    current_budget,
+    open_budget,
+)
 
 MAX_BYTES_ENV = "AGENTLEAK_MAX_ANALYSIS_BYTES"
 TIMEOUT_ENV = "AGENTLEAK_ANALYSIS_TIMEOUT"
+SCAN_TIMEOUT_ENV = "AGENTLEAK_CODE_SCAN_TIMEOUT"
 
 DEFAULT_MAX_BYTES = 2 * 1024 * 1024
 DEFAULT_TIMEOUT_SECONDS = 30.0
+DEFAULT_SCAN_TIMEOUT_SECONDS = 120.0
 
 _LOCAL_HINT = (
     "To analyze it without this limit, run AgentLeak on your own machine: "
@@ -57,11 +78,38 @@ ANALYSIS_PATHS = re.compile(
     r"|/v1/traces"
     r")/?$"
 )
+#: Endpoints that start work from a short instruction (which scenario, which
+#: decision). The size cap applies; the analyses they run are budgeted one by
+#: one, because a model call between two of them may take minutes.
+CAPPED_PATHS = re.compile(
+    r"^(?:"
+    r"/api/projects/[^/]+/(?:redteam|execute)"
+    r"|/api/benchmarks/live/.+"
+    r"|/api/scenario-packs/[^/]+/import"
+    r"|/api/runs/[^/]+/triage"
+    r")/?$"
+)
+#: Source scans: global size limit, their own time budget.
+SCAN_PATHS = re.compile(r"^(?:/api/projects/[^/]+/code-scan|/api/agent/code)/?$")
 _BODY_METHODS = frozenset({"POST", "PUT", "PATCH"})
 
 
 def is_analysis_request(method: str, path: str) -> bool:
     return method.upper() in _BODY_METHODS and bool(ANALYSIS_PATHS.match(path))
+
+
+def request_bounds(method: str, path: str) -> str | None:
+    """Which group a request belongs to: ``"analysis"``, ``"capped"``,
+    ``"scan"`` or ``None`` (not bounded here)."""
+    if method.upper() not in _BODY_METHODS:
+        return None
+    if ANALYSIS_PATHS.match(path):
+        return "analysis"
+    if CAPPED_PATHS.match(path):
+        return "capped"
+    if SCAN_PATHS.match(path):
+        return "scan"
+    return None
 
 
 def _env_number(name: str, default: float) -> float:
@@ -81,6 +129,7 @@ class AnalysisLimits:
 
     max_bytes: int = DEFAULT_MAX_BYTES
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
+    scan_timeout_seconds: float = DEFAULT_SCAN_TIMEOUT_SECONDS
 
     @classmethod
     def from_env(cls, *, local_mode: bool = False) -> AnalysisLimits:
@@ -89,11 +138,14 @@ class AnalysisLimits:
         return cls(
             max_bytes=int(_env_number(MAX_BYTES_ENV, 0 if local_mode else DEFAULT_MAX_BYTES)),
             timeout_seconds=_env_number(TIMEOUT_ENV, 0.0 if local_mode else DEFAULT_TIMEOUT_SECONDS),
+            scan_timeout_seconds=_env_number(
+                SCAN_TIMEOUT_ENV, 0.0 if local_mode else DEFAULT_SCAN_TIMEOUT_SECONDS
+            ),
         )
 
     @property
     def enabled(self) -> bool:
-        return self.max_bytes > 0 or self.timeout_seconds > 0
+        return self.max_bytes > 0 or self.timeout_seconds > 0 or self.scan_timeout_seconds > 0
 
     def too_large_detail(self) -> str:
         return (
@@ -101,10 +153,11 @@ class AnalysisLimits:
             f"({MAX_BYTES_ENV}). {_LOCAL_HINT}"
         )
 
-    def too_slow_detail(self) -> str:
+    def too_slow_detail(self, seconds: float | None = None, env: str = TIMEOUT_ENV) -> str:
+        seconds = self.timeout_seconds if seconds is None else seconds
         return (
-            f"Analysis stopped after the {self.timeout_seconds:g}-second time budget "
-            f"for one request ({TIMEOUT_ENV}). {_LOCAL_HINT}"
+            f"Analysis stopped after the {seconds:g}-second time budget "
+            f"for one request ({env}). {_LOCAL_HINT}"
         )
 
     def describe(self) -> dict[str, Any]:
@@ -112,12 +165,14 @@ class AnalysisLimits:
         return {
             "max_analysis_bytes": self.max_bytes,
             "analysis_timeout_seconds": self.timeout_seconds,
+            "code_scan_timeout_seconds": self.scan_timeout_seconds,
         }
 
     def budgeted(self, analyze: Callable[..., Any]) -> Callable[..., Any]:
-        """Wrap an analysis callable used outside a request (the OTLP receiver
-        analyzes when a trace completes) so that it runs under the time budget
-        too. Inside a request the budget the middleware opened is kept."""
+        """Wrap an analysis callable so that each call runs under the time
+        budget: for an endpoint that runs several analyses with model calls
+        in between, or for work done outside a request. Inside a request whose
+        budget the middleware opened, that budget is kept."""
         if self.timeout_seconds <= 0:
             return analyze
 
@@ -151,14 +206,23 @@ class AnalysisLimitMiddleware:
         self.limits = limits
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
-        if scope.get("type") != "http" or not is_analysis_request(
-            str(scope.get("method", "")), str(scope.get("path", ""))
-        ):
+        group = (
+            request_bounds(str(scope.get("method", "")), str(scope.get("path", "")))
+            if scope.get("type") == "http" else None
+        )
+        if group is None:
             await self.app(scope, receive, send)
             return
 
         limits = self.limits
-        max_bytes = limits.max_bytes
+        # A source archive is larger than a trace: scans keep the global limit.
+        max_bytes = 0 if group == "scan" else limits.max_bytes
+        if group == "analysis":
+            seconds, env = limits.timeout_seconds, TIMEOUT_ENV
+        elif group == "scan":
+            seconds, env = limits.scan_timeout_seconds, SCAN_TIMEOUT_ENV
+        else:
+            seconds, env = 0.0, TIMEOUT_ENV
 
         if max_bytes > 0:
             for name, value in scope.get("headers") or []:
@@ -184,19 +248,22 @@ class AnalysisLimitMiddleware:
 
         # The budget object is shared with the worker thread that runs a sync
         # endpoint (its context is a copy that holds the same object).
-        budget = open_budget(limits.timeout_seconds)
+        budget = open_budget(seconds)
+        started = False
         replaced = False
 
         async def checked_send(message: Any) -> None:
-            nonlocal replaced
+            nonlocal started, replaced
             if budget is None or not budget.exceeded:
+                if message.get("type") == "http.response.start":
+                    started = True
                 await send(message)
                 return
             # The analysis was cut short. Whatever the endpoint made of the
             # error (most turn any failure into a 400), say what happened.
             if message.get("type") == "http.response.start" and not replaced:
-                replaced = True
-                start, body = _json_413(limits.too_slow_detail())
+                replaced = started = True
+                start, body = _json_413(limits.too_slow_detail(seconds, env))
                 await send(start)
                 await send(body)
             elif not replaced:
@@ -204,6 +271,14 @@ class AnalysisLimitMiddleware:
 
         try:
             await self.app(scope, limited_receive, checked_send)
+        except AnalysisBudgetExceeded:
+            # Not expected (the exception handler answers first); kept so an
+            # expired budget can never surface as a 500.
+            if started:
+                raise
+            start, body = _json_413(limits.too_slow_detail(seconds, env))
+            await send(start)
+            await send(body)
         finally:
             close_budget()
 
@@ -214,17 +289,37 @@ def install_analysis_limits(app: Any, *, local_mode: bool = False) -> AnalysisLi
     limits = AnalysisLimits.from_env(local_mode=local_mode)
     if limits.enabled:
         app.add_middleware(AnalysisLimitMiddleware, limits=limits)
+
+    from fastapi.responses import JSONResponse
+
+    # One place for the two failures every analysis route can meet, so that no
+    # route needs its own clause (and none can forget it and answer 500).
+    async def _budget_exceeded(request: Any, exc: AnalysisBudgetExceeded) -> Any:
+        return JSONResponse({"detail": limits.too_slow_detail(exc.seconds)}, status_code=413)
+
+    async def _too_deep(request: Any, exc: RecursionError) -> Any:
+        return JSONResponse(
+            {"detail": "The request is nested too deeply to be read."}, status_code=400
+        )
+
+    app.add_exception_handler(AnalysisBudgetExceeded, _budget_exceeded)
+    app.add_exception_handler(RecursionError, _too_deep)
     return limits
 
 
 __all__ = [
     "ANALYSIS_PATHS",
+    "CAPPED_PATHS",
     "DEFAULT_MAX_BYTES",
+    "DEFAULT_SCAN_TIMEOUT_SECONDS",
     "DEFAULT_TIMEOUT_SECONDS",
     "MAX_BYTES_ENV",
+    "SCAN_PATHS",
+    "SCAN_TIMEOUT_ENV",
     "TIMEOUT_ENV",
     "AnalysisLimitMiddleware",
     "AnalysisLimits",
     "install_analysis_limits",
     "is_analysis_request",
+    "request_bounds",
 ]

@@ -58,18 +58,37 @@ The platform is multi-account with an admin console:
   with `AGENTLEAK_COOKIE_SECURE=1`, timing-safe API-key and password checks.
   Request bodies over 32 MiB get HTTP 413 (`AGENTLEAK_MAX_BODY_BYTES` to change
   it, `0` to disable), with or without a `Content-Length` header.
-  The endpoints that analyze a trace sent by a client (`/api/analyze`,
-  `/api/report/{fmt}`, `/api/selftest`, `/api/agent/selftest`,
-  `/api/agent/improve`, `POST /api/projects/{id}/runs`, `POST /api/scenarios`,
-  `/api/benchmarks/{pack}/evaluate`, `/v1/traces`) have two lower limits,
+  The endpoints that analyze content sent by a client have lower limits,
   because analysis time grows with the size of the text: a body cap of 2 MiB
-  (`AGENTLEAK_MAX_ANALYSIS_BYTES`) and a time budget of 30 seconds for the
-  analysis of one request (`AGENTLEAK_ANALYSIS_TIMEOUT`). Both answer HTTP 413
-  with a message that names the limit; `0` turns a limit off. The time budget
-  is checked between detectors and between events, in the thread that runs the
-  analysis, so nothing keeps running after the response; it can overrun by the
-  detector pass in progress. `agentleak serve --local` applies neither limit
-  unless the variable is set, and the CLI (`agentleak run`) never does.
+  (`AGENTLEAK_MAX_ANALYSIS_BYTES`) and a time budget of 30 seconds for one
+  analysis (`AGENTLEAK_ANALYSIS_TIMEOUT`). Both answer HTTP 413 with a message
+  that names the limit; `0` turns a limit off. A request refused by either
+  limit is not counted against the monthly quota. The time budget is checked
+  between events, between detectors and between the passes of the two slowest
+  detectors, in the thread that runs the analysis, so nothing keeps running
+  after the response; it can overrun by the pass in progress.
+  `agentleak serve --local` applies neither limit unless the variable is set,
+  and the CLI (`agentleak run`) never does. A body nested too deeply to read
+  is answered 400. Which route gets which limit:
+
+  | Routes | Size cap | Time budget |
+  | --- | --- | --- |
+  | `/api/analyze`, `/api/report/{fmt}`, `/api/selftest`, `/api/selftest-header`, `/api/agent/selftest`, `/api/agent/improve`, `POST /api/projects/{id}/runs`, `POST /api/scenarios`, `/api/benchmarks/{pack}/evaluate` | 2 MiB | 30 s for the request |
+  | `/v1/traces` | 2 MiB, measured after decompression (a gzip body is inflated up to the cap and no further) | 30 s for each completed trace, off the event loop |
+  | `POST /api/projects/{id}/redteam`, `POST /api/projects/{id}/execute` | 2 MiB | 30 s for each analysis the request runs (a model call between two analyses is not counted) |
+  | `POST /api/projects/{id}/code-scan`, `/api/agent/code` | global 32 MiB (a source archive is larger than a trace; the scanner also caps files at 512 KiB, 2000 files, 100 MiB unpacked) | 120 s for the scan (`AGENTLEAK_CODE_SCAN_TIMEOUT`) |
+  | `/api/public/analyze` | 256 KiB, 500 events, 500 detections ([public-trial.md](public-trial.md)) | 5 s (`AGENTLEAK_PUBLIC_TRIAL_TIMEOUT`) |
+  | `/api/benchmarks/live/*`, `POST /api/scenario-packs/{id}/import`, `POST /api/runs/{id}/triage` | 2 MiB | none, see below |
+  | `/api/render/{fmt}` | global 32 MiB | none, see below |
+
+  Deliberately without a time budget: the live benchmarks run no detector
+  (their cost is model calls, bounded by the request's call limit, one job
+  per account and four jobs per server); a pack import reads a pack shipped
+  with AgentLeak and takes nothing from the client; triage records a decision
+  on a stored run and has its own 256 KiB body limit. `/api/render/{fmt}`
+  keeps the global size limit and has no budget: it formats a report the
+  client already holds, in time linear in its size, runs no detector, and a
+  report is routinely larger than the 2 MiB a trace may be.
   `/llms.txt`, `/agents.md` and the agent card build absolute links from
   `AGENTLEAK_PUBLIC_URL` (for example `https://agents.example.org`) when it is
   set. In public mode the request's `Host` header is never used for them;

@@ -782,7 +782,7 @@ def create_app(  # noqa: ANN201
         valid_email,
     )
     from .extensions import ExtensionContext, Extensions, discover
-    from .limits import Limits, client_ip, month_start, next_month_start
+    from .limits import Limits, client_ip, month_start, next_month_start, trusted_proxy_hops
     from .triage_api import record_fingerprints, register_triage_routes
 
     # Resolve runtime limits (quotas, per-IP throttles, BYOK) from the
@@ -897,9 +897,13 @@ def create_app(  # noqa: ANN201
             )
         return await call_next(request)
 
+    _proxy_hops = trusted_proxy_hops(public_mode=limits.public_mode)
+
     @app.middleware("http")
     async def _ip_rate_limit(request, call_next):  # noqa: ANN001, ANN202
-        ip = client_ip(dict(request.headers), getattr(request.client, "host", ""))
+        ip = client_ip(
+            dict(request.headers), getattr(request.client, "host", ""), trusted_hops=_proxy_hops
+        )
         path = request.url.path
         if limits.register_per_ip_hour and request.method == "POST" \
                 and path in ("/api/auth/register", "/api/agent/onboard"):
@@ -1715,11 +1719,17 @@ def create_app(  # noqa: ANN201
         token: str = Cookie(default="", alias=COOKIE_NAME),
         x_agentleak_key: str | None = Header(default=None, alias="X-AgentLeak-Key"),
     ) -> JSONResponse:
-        if x_agentleak_key is None:
+        # An empty or blank header is no key: a browser client that always
+        # sends the header falls back to its session.
+        api_key = (x_agentleak_key or "").strip()
+        project: dict[str, Any] | None = None
+        if not api_key:
             user = require_user(token)
         else:
-            project = _project_from_key(x_agentleak_key.strip())
-            user = {"id": project.get("owner_id") or ""}
+            project = _project_from_key(api_key)
+            owner = db.get_user(str(project.get("owner_id") or "")) or {}
+            # The key acts for its owner: same quota, same admin exemption.
+            user = {"id": project.get("owner_id") or "", "is_admin": bool(owner.get("is_admin"))}
             # A project key can score supplied traces only, never load owner scenarios.
             if "scenario_id" in payload or "trace" not in payload:
                 raise HTTPException(status_code=400, detail="A project key requires a trace.")
@@ -1729,7 +1739,7 @@ def create_app(  # noqa: ANN201
             result = _analyze(payload, store=db, owner_id=user["id"])
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        if x_agentleak_key is not None:
+        if project is not None:
             db.record_api_usage(project["id"], "/api/analyze")
         _meter(user, "/api/analyze")
         return JSONResponse(result.to_dict())
@@ -1908,8 +1918,6 @@ def create_app(  # noqa: ANN201
         if not project:
             raise HTTPException(status_code=401, detail="Invalid API key.")
         _enforce_quota(project.get("owner_id", ""))
-        db.record_api_usage(project["id"], "/api/selftest")
-        db.meter_usage(project.get("owner_id", ""), "/api/selftest")
 
         try:
             result = _analyze(
@@ -1918,6 +1926,10 @@ def create_app(  # noqa: ANN201
             )
         except (ValueError, KeyError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        # Counted once the analysis has run: a refused request (bad trace,
+        # size cap, time budget) uses none of the quota.
+        db.record_api_usage(project["id"], "/api/selftest")
+        db.meter_usage(project.get("owner_id", ""), "/api/selftest")
 
         report_data = result.to_dict()
 
@@ -2195,9 +2207,10 @@ def create_app(  # noqa: ANN201
         """
         project = _project_from_key(str(payload.get("api_key") or "") or x_agentleak_key)
         _enforce_quota(project.get("owner_id", ""))
+        scan = _run_code_scan(project, payload)
         db.record_api_usage(project["id"], "/api/agent/code")
         db.meter_usage(project.get("owner_id", ""), "/api/agent/code")
-        return _run_code_scan(project, payload)
+        return scan
 
     @app.get("/api/agent/status")
     def agent_status(
@@ -2294,20 +2307,21 @@ def create_app(  # noqa: ANN201
 
         project = _project_from_key(str(payload.get("api_key") or "") or x_agentleak_key)
         _enforce_quota(project.get("owner_id", ""))
-        db.record_api_usage(project["id"], "/api/agent/selftest")
-        db.meter_usage(project.get("owner_id", ""), "/api/agent/selftest")
         # Stored scenarios resolve for the project's owner only. Without the
         # owner, an ownerless (legacy) scenario resolved for every key, and the
         # owner's own scenarios did not resolve at all.
         owner = str(project.get("owner_id") or "")
         try:
-            return selftest_http(
+            document = selftest_http(
                 payload, project=project, store=db,
                 analyze=lambda p, **kw: _analyze(p, owner_id=owner, **kw),
                 resolve_trace=lambda p, st: _trace_from_payload(p, st, owner_id=owner),
             )
         except (ValueError, KeyError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        db.record_api_usage(project["id"], "/api/agent/selftest")
+        db.meter_usage(project.get("owner_id", ""), "/api/agent/selftest")
+        return document
 
     # -- red-team (adversarial batch testing) --------------------------
     @app.get("/api/redteam/catalog")
@@ -2580,7 +2594,8 @@ def create_app(  # noqa: ANN201
                     trace = run_scenario(ctx, llm=llm)
                 else:
                     trace = scenario.trace
-                result = runner.analyze(trace, canary_set=scenario.vault.canary_set)
+                result = _analysis_limits.budgeted(runner.analyze)(
+                    trace, canary_set=scenario.vault.canary_set)
                 report_data = result.to_dict()
                 run = db.create_run(project["id"], report_data, source=source)
                 record_fingerprints(db, run, result.findings)
@@ -2789,8 +2804,11 @@ def create_app(  # noqa: ANN201
     from .otlp_api import register_otlp_routes
 
     app.state.otlp = register_otlp_routes(
-        app, db=db, analyze=_analysis_limits.budgeted(_analyze), enforce_quota=_enforce_quota,
+        app, db=db, analyze=_analyze, enforce_quota=_enforce_quota,
         record_fingerprints=record_fingerprints,
+        max_decoded_bytes=_analysis_limits.max_bytes,
+        too_large_detail=_analysis_limits.too_large_detail(),
+        analysis_timeout=_analysis_limits.timeout_seconds,
     )
 
     # -- runs ----------------------------------------------------------
@@ -2927,7 +2945,7 @@ def create_app(  # noqa: ANN201
             data = _config_data(project["config"])
             data["project"] = {"name": project["name"]}
             cfg = Config.from_dict(data) if data else None
-            result = AgentLeakRunner(cfg).analyze(trace)
+            result = _analysis_limits.budgeted(AgentLeakRunner(cfg).analyze)(trace)
             source = f"pipeline:{len(agents)} agents" + (" (live)" if live else " (scripted)")
             _meter(user, "/api/projects/execute")
             run = db.create_run(pid, result.to_dict(), source=source, label=label)
@@ -2958,7 +2976,7 @@ def create_app(  # noqa: ANN201
         data = _config_data(project["config"])
         data["project"] = {"name": project["name"]}
         cfg = Config.from_dict(data) if data else None
-        result = AgentLeakRunner(cfg).analyze(trace)
+        result = _analysis_limits.budgeted(AgentLeakRunner(cfg).analyze)(trace)
         source = f"agent:{llm.model}" if llm else "agent:scripted"
         _meter(user, "/api/projects/execute")
         run = db.create_run(pid, result.to_dict(), source=source, label=label)

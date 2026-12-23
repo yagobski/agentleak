@@ -18,6 +18,7 @@ from agentleak.web.analysis_limits import (
     DEFAULT_MAX_BYTES,
     DEFAULT_TIMEOUT_SECONDS,
     MAX_BYTES_ENV,
+    SCAN_TIMEOUT_ENV,
     TIMEOUT_ENV,
     AnalysisLimits,
     is_analysis_request,
@@ -25,7 +26,7 @@ from agentleak.web.analysis_limits import (
 from agentleak.web.app import create_app
 from tests.conftest import authenticate
 
-_ENV = (MAX_BYTES_ENV, TIMEOUT_ENV, "AGENTLEAK_MAX_BODY_BYTES", "AGENTLEAK_LOCAL_MODE",
+_ENV = (MAX_BYTES_ENV, TIMEOUT_ENV, SCAN_TIMEOUT_ENV, "AGENTLEAK_MAX_BODY_BYTES", "AGENTLEAK_LOCAL_MODE",
         "AGENTLEAK_PUBLIC_MODE")
 
 
@@ -68,12 +69,14 @@ def test_environment_overrides_and_bad_values_fall_back(monkeypatch):
     monkeypatch.setenv(MAX_BYTES_ENV, "4096")
     monkeypatch.setenv(TIMEOUT_ENV, "2.5")
     assert AnalysisLimits.from_env() == AnalysisLimits(4096, 2.5)
-    assert AnalysisLimits.from_env(local_mode=True) == AnalysisLimits(4096, 2.5)
+    assert AnalysisLimits.from_env(local_mode=True) == AnalysisLimits(4096, 2.5, 0.0)
     monkeypatch.setenv(MAX_BYTES_ENV, "lots")
     monkeypatch.setenv(TIMEOUT_ENV, "-1")
     assert AnalysisLimits.from_env() == AnalysisLimits()
     monkeypatch.setenv(MAX_BYTES_ENV, "0")
     monkeypatch.setenv(TIMEOUT_ENV, "0")
+    assert AnalysisLimits.from_env().enabled is True  # the code-scan budget is still on
+    monkeypatch.setenv(SCAN_TIMEOUT_ENV, "0")
     assert AnalysisLimits.from_env().enabled is False
 
 

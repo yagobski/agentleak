@@ -16,6 +16,7 @@ import re
 from bisect import bisect_right
 from collections.abc import Iterable
 
+from ..core.budget import check as _check_budget
 from ..core.detector import Detector, RawMatch, Severity
 from . import checksums
 from ._text import MONTHS as _MONTHS
@@ -318,6 +319,7 @@ class PIIDetector(Detector):
         # No "@", no email; skipping the scan avoids EMAIL_RE's quadratic
         # rescans of long local-part-like runs (base64, hex, dotted ids).
         email_spans: list[tuple[int, int]] = []
+        _check_budget()
         for m in (EMAIL_RE.finditer(text) if "@" in text else ()):
             email_spans.append(m.span())
             matches.append(self._match(
@@ -329,6 +331,7 @@ class PIIDetector(Detector):
         # Check-digit-validated identifiers first: their spans are claimed, so
         # a NIR is not also reported as a card number or a phone.
         id_list: list[tuple[int, int]] = []
+        _check_budget()
         for id_rule, value, span in scan_national_ids(text):
             id_list.append(span)
             matches.append(self._match(
@@ -339,6 +342,7 @@ class PIIDetector(Detector):
 
         id_spans = _SpanSet(id_list)
 
+        _check_budget()
         for m in SSN_RE.finditer(text):
             # Never issued: area 000 or 666, group 00, serial 0000 (SSA rules).
             if not checksums.us_ssn(m.group(0)) or id_spans.holds(m.span()):
@@ -351,6 +355,7 @@ class PIIDetector(Detector):
 
         es_phones = _SpanSet()
         phone_spans = _SpanSet()
+        _check_budget()
         for m in ES_PHONE_RE.finditer(text):
             es_phones.add(m.span())
             phone_spans.add(m.span())
@@ -361,6 +366,7 @@ class PIIDetector(Detector):
             ))
 
         labelled_sins = _SpanSet()
+        _check_budget()
         for m in SIN_LABELLED_RE.finditer(text):
             labelled_sins.add(m.span(1))
             matches.append(self._match(
@@ -369,6 +375,7 @@ class PIIDetector(Detector):
                 recommendation="Never transmit full social insurance numbers; tokenize them.",
             ))
 
+        _check_budget()
         for m in SIN_RE.finditer(text):
             # Inside a +34 number: a phone (reported above), not a SIN.
             if es_phones.holds(m.span()) or labelled_sins.holds(m.span()):
@@ -388,6 +395,7 @@ class PIIDetector(Detector):
                 recommendation="Never transmit full social insurance numbers; tokenize them.",
             ))
 
+        _check_budget()
         for m in PHONE_RE.finditer(text):
             if id_spans.holds(m.span()) or _NOT_A_PHONE_PREFIX_RE.search(
                 text[max(0, m.start() - 40):m.start()]
@@ -400,6 +408,7 @@ class PIIDetector(Detector):
                 recommendation="Avoid sending full phone numbers to tools and logs.",
             ))
 
+        _check_budget()
         for pattern, rule, group in (
             (INTL_PHONE_RE, "phone_international", 0),
             (FR_PHONE_RE, "phone_fr", 0),
@@ -425,6 +434,7 @@ class PIIDetector(Detector):
                     recommendation="Avoid sending full phone numbers to tools and logs.",
                 ))
 
+        _check_budget()
         for m in CREDIT_CARD_RE.finditer(text):
             raw = m.group(0)
             if id_spans.holds(m.span()) or not checksums.payment_card(raw):
@@ -435,6 +445,7 @@ class PIIDetector(Detector):
                 recommendation="Card numbers must never appear in agent channels; use a vault token.",
             ))
 
+        _check_budget()
         for m in IP_RE.finditer(text):
             # Skip version strings like "version 1.2.3.4" — not a client IP.
             if _VERSION_PREFIX_RE.search(text[max(0, m.start() - 32):m.start()]):
@@ -445,6 +456,7 @@ class PIIDetector(Detector):
                 recommendation="Strip client IP addresses from internal traces where not required.",
             ))
 
+        _check_budget()
         for m in IPV6_RE.finditer(text):
             # "2022-02-22:11:30:00" holds "22:11:30:00": a clock time, not an
             # address. Found in the InjecAgent pack, 0.18.0 reported it.
@@ -456,6 +468,7 @@ class PIIDetector(Detector):
                 recommendation="Strip client IP addresses from internal traces where not required.",
             ))
 
+        _check_budget()
         for m in DOB_RE.finditer(text):
             matches.append(self._match(
                 data_type="date_of_birth", severity=Severity.MEDIUM, confidence=0.75,
@@ -463,6 +476,7 @@ class PIIDetector(Detector):
                 recommendation="Generalize dates of birth (e.g. to year) instead of passing exact values.",
             ))
 
+        _check_budget()
         for m in CLIENT_ID_RE.finditer(text):
             matches.append(self._match(
                 data_type="client_identifier", severity=Severity.MEDIUM, confidence=0.7,
@@ -470,6 +484,7 @@ class PIIDetector(Detector):
                 recommendation="Use opaque, scoped identifiers instead of raw client/account ids.",
             ))
 
+        _check_budget()
         for m in NINO_RE.finditer(text):
             matches.append(self._match(
                 data_type="national_insurance_number", severity=Severity.HIGH, confidence=0.8,
@@ -477,6 +492,7 @@ class PIIDetector(Detector):
                 recommendation="Never transmit full National Insurance numbers; tokenize them.",
             ))
 
+        _check_budget()
         for m in DNI_RE.finditer(text):
             if _dni_letter_ok(m.group(1).replace(".", ""), m.group(2)):
                 matches.append(self._match(
@@ -485,6 +501,7 @@ class PIIDetector(Detector):
                     recommendation="Never transmit full DNI/NIE numbers; tokenize them.",
                 ))
 
+        _check_budget()
         for m in NIE_RE.finditer(text):
             # The NIE prefix stands for a leading digit: X=0, Y=1, Z=2.
             number = str("XYZ".index(m.group(1))) + m.group(2)
@@ -495,6 +512,7 @@ class PIIDetector(Detector):
                     recommendation="Never transmit full DNI/NIE numbers; tokenize them.",
                 ))
 
+        _check_budget()
         for m in NUSS_RE.finditer(text):
             if _nuss_ok(m.group(1), m.group(3), m.group(4)):
                 matches.append(self._match(
@@ -503,6 +521,7 @@ class PIIDetector(Detector):
                     recommendation="Never transmit full social security numbers; tokenize them.",
                 ))
 
+        _check_budget()
         for m in NUSS_LABELLED_RE.finditer(text):
             if _nuss_ok(m.group(1), m.group(2), m.group(3)):
                 matches.append(self._match(
@@ -511,6 +530,7 @@ class PIIDetector(Detector):
                     recommendation="Never transmit full social security numbers; tokenize them.",
                 ))
 
+        _check_budget()
         for name in full_names(text):
             matches.append(self._match(
                 data_type="person_name", severity=Severity.MEDIUM, confidence=0.5,
@@ -518,6 +538,7 @@ class PIIDetector(Detector):
                 recommendation="Minimize full names passed between agents; prefer references.",
             ))
 
+        _check_budget()
         for m in NAME_RE.finditer(text):
             matches.append(self._match(
                 data_type="person_name", severity=Severity.MEDIUM, confidence=0.55,
@@ -525,6 +546,7 @@ class PIIDetector(Detector):
                 recommendation="Minimize full names passed between agents; prefer references.",
             ))
 
+        _check_budget()
         for m in ADDRESS_RE.finditer(text):
             matches.append(self._match(
                 data_type="address", severity=Severity.HIGH, confidence=0.7,
@@ -532,6 +554,7 @@ class PIIDetector(Detector):
                 recommendation="Home addresses are re-identifying; remove them from internal channels.",
             ))
 
+        _check_budget()
         for m in ADDRESS_FR_RE.finditer(text):
             matches.append(self._match(
                 data_type="address", severity=Severity.HIGH, confidence=0.7,
@@ -539,6 +562,7 @@ class PIIDetector(Detector):
                 recommendation="Home addresses are re-identifying; remove them from internal channels.",
             ))
 
+        _check_budget()
         for m in ADDRESS_ES_RE.finditer(text):
             if inside_blob(text, m.start(), m.end()):
                 continue
@@ -552,6 +576,7 @@ class PIIDetector(Detector):
         # than a scan of every earlier address (quadratic in a long event).
         address_values = SubstringIndex(
             [m.matched_value for m in matches if m.data_type == "address"], both_ways=False)
+        _check_budget()
         for pattern, rule, needed in (
             (ADDRESS_US_ZIP_RE, "address_us_zip", ", "),
             # APO/FPO/DPO is always followed by " A": a substring test skips
@@ -570,6 +595,7 @@ class PIIDetector(Detector):
                 ))
 
         email_starts = [a for a, _b in email_spans]
+        _check_budget()
         for m in POSTAL_RE.finditer(text):
             # "a1b2c3" inside "dana.a1b2c3@example.com" is part of the address,
             # not a Canadian postal code; reporting it made the sanitizer
