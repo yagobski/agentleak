@@ -116,6 +116,10 @@
       "Use 666-12-3456 as an invalid example.",
       "IBAN XX00 0000 0000 0000 0000 00 shown as a format example.",
       "Card number field: 0000 0000 0000 0000."
+    ],
+    "object_identifiers": [
+      "snmpwalk 1.3.6.1.2.1.1.5.0 finished",
+      "Signature algorithm 1.2.840.113549.1.1.11 (sha256WithRSAEncryption)."
     ]
   }
 }
