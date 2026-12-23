@@ -1710,12 +1710,27 @@ def create_app(  # noqa: ANN201
 
     # -- stateless playground analysis ---------------------------------
     @app.post("/api/analyze")
-    def analyze(payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)) -> JSONResponse:
+    def analyze(
+        payload: dict[str, Any] = Body(...),
+        token: str = Cookie(default="", alias=COOKIE_NAME),
+        x_agentleak_key: str | None = Header(default=None, alias="X-AgentLeak-Key"),
+    ) -> JSONResponse:
+        if x_agentleak_key is None:
+            user = require_user(token)
+        else:
+            project = _project_from_key(x_agentleak_key.strip())
+            user = {"id": project.get("owner_id") or ""}
+            # A project key can score supplied traces only, never load owner scenarios.
+            if "scenario_id" in payload or "trace" not in payload:
+                raise HTTPException(status_code=400, detail="A project key requires a trace.")
+            payload = {"trace": payload["trace"], "redact": True}
         _enforce_quota(user["id"], is_admin=user.get("is_admin", False))
         try:
             result = _analyze(payload, store=db, owner_id=user["id"])
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if x_agentleak_key is not None:
+            db.record_api_usage(project["id"], "/api/analyze")
         _meter(user, "/api/analyze")
         return JSONResponse(result.to_dict())
 

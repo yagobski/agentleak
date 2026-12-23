@@ -111,7 +111,7 @@ agentleak = "pytest_agentleak"
 
 [tool.hatch.build]
 # Never ship the frontend toolchain or its deps.
-exclude = ["**/node_modules", "src/agentleak/web/frontend/**"]
+exclude = ["**/node_modules", "src/agentleak/web/frontend/**", "sdk/typescript/**"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/agentleak"]
