@@ -124,6 +124,12 @@ RULES: tuple[IdRule, ...] = (
         hints=('personnummer', 'samordning', 'personal identity', 'pnr'),
     ),
     IdRule(
+        "pt_nif_labelled", "PT", "Portuguese tax identification number (NIF)", "national_id",
+        _kw(r"nif|(?:n[úu]mero de )?contribuinte", r"\d{3}[ ]?\d{3}[ ]?\d{3}"),
+        cs.pt_nif, 0.88, keyword_gated=True,
+        hints=('nif', 'contribuinte'),
+    ),
+    IdRule(
         "br_cpf", "BR", "Brazilian CPF", "national_id",
         _bare(r"\d{3}\.\d{3}\.\d{3}-\d{2}"),
         cs.br_cpf, 0.92,

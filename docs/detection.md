@@ -71,6 +71,7 @@ naming keyword a few characters before the value.
 | `be_national_number`, `…_labelled` | Belgium, national register number | 97 − (n mod 97), 2000+ variant | formatted: no; bare: yes |
 | `pl_pesel` | Poland, PESEL | weights 1-3-7-9, month carries century | yes |
 | `se_personnummer` | Sweden, personnummer | Luhn on 10 digits, coordination days 61–91 | yes |
+| `pt_nif_labelled` | Portugal, NIF | mod 11, weights 9..2 | yes |
 | `br_cpf`, `br_cpf_labelled` | Brazil, CPF | two mod-11 digits | formatted: no; bare: yes |
 | `br_cnpj` | Brazil, CNPJ (reported as `business_identifier`, level 1) | two mod-11 digits | no |
 | `in_aadhaar` | India, Aadhaar | Verhoeff | yes |

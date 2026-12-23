@@ -336,6 +336,22 @@ def _mod11_digit(digits: str, weights: tuple[int, ...]) -> int:
     return 0 if rest < 2 else 11 - rest
 
 
+def pt_nif(value: str) -> bool:
+    """Portuguese tax identification number (NIF).
+
+    Nine digits, the last a control digit (Autoridade Tributária e Aduaneira,
+    Portal das Finanças). The modulo-11 rule over weights 9..2 is as described
+    at https://atractor.pt/mat/alg_controlo/nif_texto-_en.html: a result of 10
+    or 11 is written as 0.
+    """
+    digits = _digits(value)
+    if len(digits) != 9 or digits[0] == "0":
+        return False
+    total = sum(int(d) * w for d, w in zip(digits[:8], range(9, 1, -1), strict=True))
+    check = 11 - total % 11
+    return int(digits[8]) == (0 if check > 9 else check)
+
+
 def br_cpf(value: str) -> bool:
     """Brazilian CPF (Receita Federal): 11 digits, two mod-11 check digits."""
     d = _digits(value)

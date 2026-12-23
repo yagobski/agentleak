@@ -6,6 +6,12 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Portuguese tax identification number (NIF) detection, rule `pt_nif_labelled`:
+  nine digits with a valid control digit, next to the label "NIF" or
+  "contribuinte". No bundled scenario score moves.
+
 ## [0.33.0] - 2026-12-23
 
 ### Added
