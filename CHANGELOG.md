@@ -6,6 +6,8 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-23
+
 ### Added
 
 - The PII detector recognises more national identifiers, each only next to
@@ -18,11 +20,18 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 - A secret rule for Doppler tokens (`doppler_token`), all published types.
 - `agentleak history` and `agentleak compare` accept `--format json`.
 - `agentleak init --ci --ci-provider circleci` writes `.circleci/config.yml`.
+- Server extensions can add pages inside the app (`app_pages`, built with
+  `agentleak.web.extensions.app_page`). They share its menu, header and light
+  or dark theme. See docs/extensions.md.
+- A link into the app opened while signed out leads back to that page after
+  sign-in.
 
 The new detection rules may change scores on user traces.
 
 ### Fixed
 
+- The sign-in page and the app share one theme choice. "System" now follows the
+  device in the app, which used to show it as light.
 - A run is marked degraded when the LLM judge gives no verdict (HTTP error,
   timeout, cut or unreadable answer). It used to count as "nothing found", and
   the failure was cached.

@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: 2026 AgentLeak contributors
 // SPDX-License-Identifier: MIT
 import {
+  BadgeCheck,
   BookOpen,
   Building2,
   ChartNoAxesColumn,
   FolderKanban,
   LayoutDashboard,
   Library,
+  Puzzle,
   Rows3,
   ScanSearch,
   Settings,
@@ -14,7 +16,7 @@ import {
   UserCog,
   type LucideIcon,
 } from "lucide-react"
-import type { AppLink } from "@/lib/api"
+import type { AppLink, AppPage } from "@/lib/api"
 
 /** One place a reader can go: a page of the app, or a page served beside it. */
 export interface Destination {
@@ -62,6 +64,31 @@ export const groups: NavGroup[] = [
   },
 ]
 
+/** Icons an extension page may name; any other name gets the neutral one. */
+const PAGE_ICONS: Record<string, LucideIcon> = {
+  "badge-check": BadgeCheck,
+  building: Building2,
+  chart: ChartNoAxesColumn,
+  library: Library,
+}
+
+const pageEntry = (page: AppPage): Destination => ({
+  label: page.label,
+  to: page.path,
+  icon: PAGE_ICONS[page.icon ?? ""] ?? Puzzle,
+  hint: page.description || `Open ${page.label}`,
+})
+
+const inGroup = (page: AppPage) => groups.some((g) => g.label !== "" && g.label === page.section)
+
+/** The main menu with the extension pages that name one of its groups. */
+export function menuGroups(pages: AppPage[]): NavGroup[] {
+  return groups.map((g) => {
+    const own = g.label ? pages.filter((p) => p.section === g.label) : []
+    return own.length ? { ...g, items: [...g.items, ...own.map(pageEntry)] } : g
+  })
+}
+
 /** The public documentation: beside the app when hosted, on the project site otherwise. */
 export function docsLink(hosted: boolean): Destination {
   return {
@@ -75,14 +102,15 @@ export function docsLink(hosted: boolean): Destination {
 }
 
 /** The lower menu: help, pages an extension serves, administration, settings. */
-export function utilities(admin: boolean, links: AppLink[], hosted: boolean): Destination[] {
-  const items: Destination[] = links.map(({ label, href }) => ({
+export function utilities(admin: boolean, links: AppLink[], hosted: boolean, pages: AppPage[] = []): Destination[] {
+  const items: Destination[] = pages.filter((p) => !inGroup(p)).map(pageEntry)
+  items.push(...links.map(({ label, href }) => ({
     label,
     to: href,
     icon: Building2,
     hint: `Open ${label}`,
     external: true,
-  }))
+  })))
   if (admin) items.push({ label: "Administration", to: "/admin", icon: UserCog, hint: "Accounts, usage and the audit log" })
   items.push({ label: "Settings", to: "/settings", icon: Settings, hint: "Your account, password and default model" })
   items.push(docsLink(hosted))
@@ -96,8 +124,8 @@ export function isCurrent(path: string, to: string): boolean {
 }
 
 /** The menu group the current page belongs to, for the breadcrumb. */
-export function groupOf(path: string): NavGroup | undefined {
-  return groups.find((g) => g.label && g.items.some((item) => isCurrent(path, item.to)))
+export function groupOf(path: string, menu: NavGroup[] = groups): NavGroup | undefined {
+  return menu.find((g) => g.label && g.items.some((item) => isCurrent(path, item.to)))
 }
 
 /** Pages and projects matching what the reader typed, pages first. */

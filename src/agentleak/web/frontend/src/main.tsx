@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import React from "react"
 import ReactDOM from "react-dom/client"
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
+import { BrowserRouter, Navigate, Route, Routes, useLocation, type Location } from "react-router-dom"
 import "@fontsource-variable/hanken-grotesk"
 import "@fontsource/jetbrains-mono/400.css"
 import "@fontsource/jetbrains-mono/500.css"
@@ -12,6 +12,8 @@ import { Loader2 } from "lucide-react"
 import { TooltipProvider } from "./components/ui/tooltip"
 import { Toaster } from "./components/ui/sonner"
 import { AuthProvider, useAuth } from "./lib/auth"
+import { useExtensionPages } from "./lib/meta"
+import { applyTheme, THEME_KEY } from "./lib/theme"
 import { AppShell } from "./layout/AppShell"
 import { Admin } from "./pages/Admin"
 import { Analyze } from "./pages/Analyze"
@@ -24,6 +26,7 @@ import { RunView } from "./pages/RunView"
 import { Runs } from "./pages/Runs"
 import { Benchmarks } from "./pages/Benchmarks"
 import { Scenarios } from "./pages/Scenarios"
+import { ExtensionPage } from "./pages/ExtensionPage"
 import { Login } from "./pages/Login"
 import { Settings } from "./pages/Settings"
 import { Welcome } from "./pages/Welcome"
@@ -37,11 +40,11 @@ import { Welcome } from "./pages/Welcome"
 // blows up at the first getItem.
 if (typeof window !== "undefined") {
   if (!localStorage.getItem("agentleak-dark-ui-v1")) {
-    localStorage.setItem("agentleak-theme", "dark")
+    // "system" was always the reader's own choice; "light" may be the old default.
+    if (localStorage.getItem(THEME_KEY) !== "system") localStorage.setItem(THEME_KEY, "dark")
     localStorage.setItem("agentleak-dark-ui-v1", "1")
   }
-  const savedTheme = localStorage.getItem("agentleak-theme")
-  document.documentElement.classList.toggle("dark", savedTheme ? savedTheme === "dark" : true)
+  applyTheme()
 }
 
 function ScrollToRoute() {
@@ -54,7 +57,8 @@ function ScrollToRoute() {
       const target = document.getElementById(hash.slice(1))
       if (!target) return false
       window.scrollTo({
-        top: target.getBoundingClientRect().top + window.scrollY,
+        // A section under the sticky header sets scroll-margin-top to stay visible.
+        top: target.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(target).scrollMarginTop) || 0),
         left: 0,
         behavior: "auto",
       })
@@ -83,16 +87,24 @@ function ScrollToRoute() {
   return null
 }
 
+function Waiting() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
+      <Loader2 className="size-5 animate-spin" />
+    </div>
+  )
+}
+
 function AppRoutes() {
   const { user, loading } = useAuth()
+  const { pages, settled } = useExtensionPages()
+  const location = useLocation()
+  // Someone who opens a link signed out comes back to it once signed in. After
+  // a sign-out there is no such page: the next account may not have it.
+  const signedIn = React.useRef(false)
+  if (user) signedIn.current = true
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
-        <Loader2 className="size-5 animate-spin" />
-      </div>
-    )
-  }
+  if (loading) return <Waiting />
 
   if (!user) {
     // Marketing and docs are served by the site repository; a logged-out
@@ -101,7 +113,7 @@ function AppRoutes() {
       <Routes>
         <Route path="/login" element={<Login initialMode="login" />} />
         <Route path="/register" element={<Login initialMode="register" />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route path="*" element={<Navigate to="/login" replace state={signedIn.current ? null : { from: location }} />} />
       </Routes>
     )
   }
@@ -110,6 +122,8 @@ function AppRoutes() {
     <Routes>
       {/* The guided first run takes the whole screen, outside the sidebar. */}
       <Route path="welcome" element={<Welcome />} />
+      {/* The sign-in form only signs in: this route then decides where to go, once. */}
+      <Route path="login" element={<Navigate to={(location.state as { from?: Location } | null)?.from ?? "/"} replace />} />
       <Route element={<AppShell />}>
         <Route index element={<Dashboard />} />
         <Route path="projects" element={<Projects />} />
@@ -123,7 +137,11 @@ function AppRoutes() {
         <Route path="scenarios" element={<Scenarios />} />
         <Route path="settings" element={<Settings />} />
         {user.is_admin && <Route path="admin" element={<Admin />} />}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {pages.map((page) => (
+          <Route key={page.path} path={page.path.slice(1)} element={<ExtensionPage key={page.path} page={page} />} />
+        ))}
+        {/* Until the server says which pages it adds, an unknown path may be one of them. */}
+        <Route path="*" element={settled ? <Navigate to="/" replace /> : null} />
       </Route>
     </Routes>
   )

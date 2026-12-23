@@ -439,6 +439,20 @@ export interface AppLink {
   href: string
 }
 
+/** A page a server extension provides, shown inside the app's own frame. */
+export interface AppPage {
+  label: string
+  /** One segment under the app, such as /reports. */
+  path: string
+  /** Same-origin JavaScript module exporting mount(root, app). */
+  module: string
+  style?: string
+  description?: string
+  icon?: string
+  /** Menu group the entry joins; the lower menu when it names none. */
+  section?: string
+}
+
 export interface Meta {
   local_mode?: boolean
   analysis_limits?: {
@@ -452,6 +466,7 @@ export interface Meta {
     version?: string
     sign_in?: SignInOption[]
     app_links?: AppLink[]
+    app_pages?: AppPage[]
     /** Documents a new account must accept. */
     terms?: AppLink[]
     /** Where a forgotten password is reset. */

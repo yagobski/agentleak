@@ -5,7 +5,7 @@ import { CornerDownLeft, Folder, Search } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { api } from "@/lib/api"
-import { groups, search, type Destination } from "./navigation"
+import { search, type Destination, type NavGroup } from "./navigation"
 
 const TITLE = "Search pages and projects"
 
@@ -20,7 +20,7 @@ function open(item: Destination, navigate: (to: string) => void) {
 }
 
 /** Ctrl or Cmd + K: jump to any page or project by name. */
-export function QuickJump({ extras }: { extras: Destination[] }) {
+export function QuickJump({ menu, extras }: { menu: NavGroup[]; extras: Destination[] }) {
   const [isOpen, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [index, setIndex] = useState(0)
@@ -63,7 +63,7 @@ export function QuickJump({ extras }: { extras: Destination[] }) {
     }
   }, [isOpen])
 
-  const pages = [...groups.flatMap((g) => g.items), ...extras]
+  const pages = [...menu.flatMap((g) => g.items), ...extras]
   const results = search(query, pages, projects)
   const selected = results[index]
 

@@ -138,7 +138,8 @@ class Extension:
         Keys the app reads, each a list of ``{"label", "href"}`` with a
         same-origin ``href``: ``sign_in`` (buttons on the sign-in page),
         ``app_links`` (sidebar links) and ``terms`` (documents a new account
-        must accept). ``after_sign_up`` is a same-origin path the app opens
+        must accept). ``app_pages`` lists pages shown inside the app, each
+        built with :func:`app_page`. ``after_sign_up`` is a same-origin path the app opens
         after a sign-up.
         """
         return {}
@@ -147,6 +148,46 @@ class Extension:
 def same_origin_path(value: Any) -> bool:
     """A path on this server: ``/x``, never ``//host`` or a backslash."""
     return isinstance(value, str) and value.startswith("/") and not value.startswith("//") and "\\" not in value
+
+
+#: Paths the app keeps for its own pages; an extension page cannot take one.
+APP_PATHS = frozenset({
+    "admin", "analyze", "benchmarks", "compare", "login", "playground", "projects",
+    "register", "runs", "scenarios", "settings", "welcome",
+})
+
+
+def app_page(
+    label: str,
+    path: str,
+    module: str,
+    *,
+    style: str = "",
+    description: str = "",
+    icon: str = "",
+    section: str = "",
+) -> dict[str, str]:
+    """One entry of ``app_pages``: a page the app shows inside its own frame.
+
+    ``path`` is one segment under the app (``/reports`` opens at
+    ``/app/reports``). ``module`` is a same-origin JavaScript module that
+    exports ``mount(root, app)``, and ``style`` an optional stylesheet. The
+    menu entry sits in the group named ``section`` (``Workspace`` or
+    ``Testing``), or in the lower menu. See docs/extensions.md.
+    """
+    name = path[1:]
+    if not (path.startswith("/") and name and name.isascii() and name.replace("-", "").isalnum() and name == name.lower()):
+        raise ValueError(f"app page path {path!r} must be one lowercase segment, such as /reports")
+    if name in APP_PATHS:
+        raise ValueError(f"app page path {path!r} is one of the app's own pages")
+    if not label.strip():
+        raise ValueError("an app page needs a label")
+    if not same_origin_path(module) or (style and not same_origin_path(style)):
+        raise ValueError("an app page's module and style must be paths on this server")
+    return {
+        "label": label, "path": path, "module": module, "style": style,
+        "description": description, "icon": icon, "section": section,
+    }
 
 
 def _discovery_enabled() -> bool:
@@ -290,6 +331,7 @@ __all__ = [
     "Extension",
     "ExtensionContext",
     "Extensions",
+    "app_page",
     "discover",
     "same_origin_path",
 ]
