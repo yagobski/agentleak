@@ -141,6 +141,8 @@ def to_sarif(report: dict[str, Any], *, trace_path: str | None = None) -> dict[s
         "verdict": report.get("verdict"),
         "blocked": report.get("blocked"),
     }
+    if report.get("score_version"):
+        run_props["scoreVersion"] = report["score_version"]
     if report.get("observation"):
         run_props["observation"] = report["observation"]
     sarif_run: dict[str, Any] = {
