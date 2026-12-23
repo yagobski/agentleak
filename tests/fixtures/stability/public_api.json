@@ -1131,19 +1131,7 @@
     },
     "Channel": {
       "kind": "class",
-      "methods": {},
-      "params": [
-        {
-          "kind": "VAR_POSITIONAL",
-          "name": "args",
-          "required": false
-        },
-        {
-          "kind": "VAR_KEYWORD",
-          "name": "kwds",
-          "required": false
-        }
-      ]
+      "methods": {}
     },
     "CodeScanResult": {
       "kind": "class",
@@ -1792,19 +1780,7 @@
     },
     "Severity": {
       "kind": "class",
-      "methods": {},
-      "params": [
-        {
-          "kind": "VAR_POSITIONAL",
-          "name": "args",
-          "required": false
-        },
-        {
-          "kind": "VAR_KEYWORD",
-          "name": "kwds",
-          "required": false
-        }
-      ]
+      "methods": {}
     },
     "Store": {
       "kind": "class",

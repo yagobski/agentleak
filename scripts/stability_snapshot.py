@@ -21,6 +21,7 @@ flag or a moved score is a breaking change under docs/stability.md.
 from __future__ import annotations
 
 import argparse
+import enum
 import inspect
 import json
 import sys
@@ -79,7 +80,10 @@ def python_api() -> dict[str, Any]:
         else:
             kind = "value"
         entry: dict[str, Any] = {"kind": kind}
-        if kind in ("class", "function"):
+        # An Enum's constructor signature belongs to the interpreter and differs
+        # between Python versions; its members are the contract, not its call.
+        is_enum = inspect.isclass(obj) and issubclass(obj, enum.Enum)
+        if kind in ("class", "function") and not is_enum:
             params = _params(obj)
             if params is not None:
                 entry["params"] = params
