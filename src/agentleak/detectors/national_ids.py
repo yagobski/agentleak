@@ -152,6 +152,12 @@ RULES: tuple[IdRule, ...] = (
         hints=('tfn', 'tax'),
     ),
     IdRule(
+        "za_id", "ZA", "South African identity number", "national_id",
+        _kw(r"(?:id|identity)[ _](?:number|no)", r"\d{6}[ -]?\d{4}[ -]?\d{2}[ -]?\d"),
+        cs.za_id, 0.9, keyword_gated=True,
+        hints=('id n', 'id_n', 'identity n', 'identity_n'),
+    ),
+    IdRule(
         "ch_ahv", "CH", "Swiss AHV/AVS number", "national_id",
         _bare(r"756\.\d{4}\.\d{4}\.\d{2}"),
         cs.ch_ahv, 0.92,

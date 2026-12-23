@@ -6,6 +6,12 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The PII detector recognises South African identity numbers when a label such
+  as "ID number" is nearby (`national_id`). New matches may change scores on
+  user traces.
+
 ## [0.33.0] - 2026-12-23
 
 ### Added
