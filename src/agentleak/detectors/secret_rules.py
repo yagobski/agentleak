@@ -194,6 +194,10 @@ RULES: tuple[SecretRule, ...] = (
     SecretRule("sentry_token", "Sentry", "api_key",
                _r(r"sntr[ysu]s?_[A-Za-z0-9_=+/-]{40,}"), 0.93,
                hints=('sntr',)),
+    # --- Workspace and hosting --------------------------------------------
+    SecretRule("airtable_pat", "Airtable", "api_key",
+               _r(r"pat[A-Za-z0-9]{14}\.[A-Za-z0-9]{64}"), 0.97,
+               hints=('pat',)),
     # --- Keys and encryption ----------------------------------------------
     SecretRule("age_secret_key", "age encryption", "private_key",
                _r(r"AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}"), 0.99,

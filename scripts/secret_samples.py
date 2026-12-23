@@ -91,6 +91,7 @@ BUILDERS: dict[str, tuple[str, Callable[[random.Random], str]]] = {
     "grafana_token": ("api_key", lambda r: "gl" + "sa_" + _s(r, _ALNUM, 32) + "_" + _s(r, _HEX, 8)),
     "new_relic_key": ("api_key", lambda r: "NR" + "AK-" + _s(r, _UPPER_ALNUM, 27)),
     "sentry_token": ("api_key", lambda r: "sn" + "trys_" + _s(r, _URLSAFE, 60)),
+    "airtable_pat": ("api_key", lambda r: "pa" + "t" + _s(r, _ALNUM, 14) + "." + _s(r, _ALNUM, 64)),
     "age_secret_key": ("private_key", lambda r: "AGE-SECRET" + "-KEY-1" + _s(r, "QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L", 58)),
     "jwt": ("jwt", lambda r: "ey" + "J" + base64.urlsafe_b64encode(b'{"alg":"HS256"}').decode().rstrip("=")[3:]
             + "." + base64.urlsafe_b64encode(b'{"sub":"synthetic-user"}').decode().rstrip("=") + "." + _s(r, _URLSAFE, 43)),

@@ -74,6 +74,9 @@ def test_every_new_credential_is_level_4() -> None:
         # Doppler look-alikes: wrong type prefix, or token body too short.
         "dp" + ".px." + "A" * 40,
         "dp" + ".pt." + "A" * 39,
+        # Airtable PAT look-alikes: short ID or short secret.
+        "pa" + "t" + "abc.def",
+        "pa" + "t" + "A" * 14 + "." + "a" * 63,
     ],
 )
 def test_placeholders_and_lookalikes_are_not_secrets(text) -> None:
