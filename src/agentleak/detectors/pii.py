@@ -22,6 +22,7 @@ from . import checksums
 from ._text import MONTHS as _MONTHS
 from ._text import SubstringIndex, inside_blob
 from .context import matches_for as context_matches
+from .imei import scan as scan_imeis
 from .names import full_names
 from .national_ids import scan as scan_national_ids
 from .vehicle import scan as scan_vins
@@ -366,6 +367,17 @@ class PIIDetector(Detector):
                 matched_value=vin,
                 recommendation="Send a vehicle reference your system issues, not the VIN.",
                 rule="vin_check_digit" if valid else "vin_labelled",
+            ))
+
+        for imei, span in scan_imeis(text):
+            id_list.append(span)
+            matches.append(self._match(
+                data_type="imei",
+                severity=Severity.MEDIUM,
+                confidence=0.9,
+                matched_value=imei,
+                recommendation="Send a device reference your system issues, not the IMEI.",
+                rule="imei_labelled_luhn",
             ))
 
         id_spans = _SpanSet(id_list)
