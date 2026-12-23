@@ -219,9 +219,12 @@ def scenarios(
     if pack:
         try:
             entries = expand_pack(pack)
-        except (KeyError, FileNotFoundError, ValueError) as exc:
+        except KeyError as exc:
             secho(f"✗ unknown pack: {pack}", fg=typer.colors.RED)
             raise typer.Exit(code=1) from exc
+        except (FileNotFoundError, ValueError) as exc:
+            secho(f"✗ {exc}", fg=typer.colors.RED)
+            raise typer.Exit(code=2) from exc
         for meta, _trace in entries:
             secho(meta.get("origin_id") or meta.get("name", "?"), fg=typer.colors.CYAN, bold=True)
             if meta.get("description"):
@@ -1134,8 +1137,10 @@ def _resolve_traces(
 
         try:
             entries = expand_pack(pack)
-        except (KeyError, FileNotFoundError, ValueError) as exc:
+        except KeyError as exc:
             raise typer.BadParameter(f"unknown pack: {pack}") from exc
+        except (FileNotFoundError, ValueError) as exc:
+            raise typer.BadParameter(str(exc)) from exc
         if not scenario or scenario == "all":
             return [
                 (meta.get("origin_id") or meta.get("name", "?"), tr, _canaries_of(meta))
