@@ -168,6 +168,27 @@ def test_run_rejects_an_unknown_scenario_in_a_pack() -> None:
     assert "not found in pack" in result.output
 
 
+def test_scenarios_check_accepts_example_pack_and_reports_problems(tmp_path: Path) -> None:
+    example = Path(__file__).resolve().parent.parent / "examples" / "contributing" / "example_pack.json"
+    ok = runner.invoke(app, ["scenarios", "--check", str(example)])
+    assert ok.exit_code == 0, ok.output
+    assert "3 scenario(s) checked, 0 problem(s)" in ok.output
+
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({"id": "bad", "scenarios": [{"scenario_id": "x", "note": 1}]}), encoding="utf-8")
+    failed = runner.invoke(app, ["scenarios", "--check", str(bad)])
+    assert failed.exit_code == 1, failed.output
+    assert "PROBLEM" in failed.output
+
+    missing = runner.invoke(app, ["scenarios", "--check", str(tmp_path / "missing.json")])
+    assert missing.exit_code == 2, missing.output
+
+    not_json = tmp_path / "broken.json"
+    not_json.write_text("{not valid json", encoding="utf-8")
+    broken = runner.invoke(app, ["scenarios", "--check", str(not_json)])
+    assert broken.exit_code == 2, broken.output
+
+
 # -- defenses have a door: `agentleak redact` ------------------------------
 def test_redact_from_a_file(tmp_path: Path) -> None:
     target = tmp_path / "log.txt"
