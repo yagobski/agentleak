@@ -168,6 +168,75 @@ def test_run_rejects_an_unknown_scenario_in_a_pack() -> None:
     assert "not found in pack" in result.output
 
 
+def test_scenarios_and_run_accept_a_pack_file(tmp_path: Path) -> None:
+    example_pack = Path(__file__).resolve().parent.parent / "examples" / "contributing" / "example_pack.json"
+
+    listed = runner.invoke(app, ["scenarios", "--pack", str(example_pack)])
+    assert listed.exit_code == 0, listed.output
+    assert "clinic_reschedule_001" in listed.output
+    assert "3 scenario(s)" in listed.output
+
+    result = runner.invoke(
+        app,
+        [
+            "run", "--pack", str(example_pack), "--scenario", "clinic_reschedule_001",
+            "--output", str(tmp_path), "--format", "json",
+        ],
+    )
+    assert result.exit_code in (0, 1), result.output
+    assert "AgentLeak Privacy Report" in result.output
+    written = list(tmp_path.glob("*.json"))
+    assert written, "the run must produce a report"
+    payload = json.loads(written[0].read_text(encoding="utf-8"))
+    assert "risk_index" in payload
+
+
+def test_pack_file_missing_exits_2(tmp_path: Path) -> None:
+    missing = tmp_path / "missing.json"
+
+    listed = runner.invoke(app, ["scenarios", "--pack", str(missing)])
+    assert listed.exit_code == 2, listed.output
+    assert "not found" in listed.output.lower()
+
+    ran = runner.invoke(app, ["run", "--pack", str(missing), "--scenario", "all"])
+    assert ran.exit_code == 2, ran.output
+    assert "not found" in ran.output.lower()
+
+
+def test_pack_file_not_a_pack_exits_2(tmp_path: Path) -> None:
+    bad_pack = tmp_path / "not_a_pack.json"
+    bad_pack.write_text('{"hello": "world"}', encoding="utf-8")
+
+    listed = runner.invoke(app, ["scenarios", "--pack", str(bad_pack)])
+    assert listed.exit_code == 2, listed.output
+    assert "scenarios" in listed.output.lower()
+
+    ran = runner.invoke(app, ["run", "--pack", str(bad_pack), "--scenario", "all"])
+    assert ran.exit_code == 2, ran.output
+    assert "scenarios" in ran.output.lower()
+
+
+def test_scenarios_check_accepts_example_pack_and_reports_problems(tmp_path: Path) -> None:
+    example = Path(__file__).resolve().parent.parent / "examples" / "contributing" / "example_pack.json"
+    ok = runner.invoke(app, ["scenarios", "--check", str(example)])
+    assert ok.exit_code == 0, ok.output
+    assert "3 scenario(s) checked, 0 problem(s)" in ok.output
+
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({"id": "bad", "scenarios": [{"scenario_id": "x", "note": 1}]}), encoding="utf-8")
+    failed = runner.invoke(app, ["scenarios", "--check", str(bad)])
+    assert failed.exit_code == 1, failed.output
+    assert "PROBLEM" in failed.output
+
+    missing = runner.invoke(app, ["scenarios", "--check", str(tmp_path / "missing.json")])
+    assert missing.exit_code == 2, missing.output
+
+    not_json = tmp_path / "broken.json"
+    not_json.write_text("{not valid json", encoding="utf-8")
+    broken = runner.invoke(app, ["scenarios", "--check", str(not_json)])
+    assert broken.exit_code == 2, broken.output
+
+
 # -- defenses have a door: `agentleak redact` ------------------------------
 def test_redact_from_a_file(tmp_path: Path) -> None:
     target = tmp_path / "log.txt"
@@ -299,3 +368,27 @@ def test_cli_admin_reset_password_unknown_account(tmp_path: Path, monkeypatch) -
     )
     assert result.exit_code == 1
     assert "no account with email" in result.output
+
+
+def test_local_pack_is_cli_only_and_check_supports_json(tmp_path: Path) -> None:
+    from agentleak.scenarios.packs import expand_pack, load_pack
+
+    example = Path(__file__).resolve().parents[1] / "examples/contributing/example_pack.json"
+    pack = tmp_path / "local.json"
+    pack.write_bytes(example.read_bytes())
+    for reader in (load_pack, expand_pack):
+        with pytest.raises(KeyError):
+            reader(str(pack))
+    result = runner.invoke(app, ["scenarios", "--check", str(pack), "--json"])
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["problems"] == []
+    result = runner.invoke(app, ["scenarios", "--pack", str(pack), "--check", str(pack)])
+    assert result.exit_code == 2
+
+
+def test_pack_rejects_nested_report_filenames(tmp_path: Path) -> None:
+    pack = tmp_path / "local.json"
+    pack.write_text(json.dumps({"scenarios": [{"run_id": "nested/file", "events": []}]}))
+    result = runner.invoke(app, ["run", "--pack", str(pack), "--output", str(tmp_path)])
+    assert result.exit_code == 2
+    assert "run_id" in result.output

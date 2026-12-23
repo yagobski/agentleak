@@ -15,12 +15,16 @@ in one request, and these tests keep that endpoint honest.
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from agentleak import __version__
 from agentleak.core.compliance import FRAMEWORKS
 from agentleak.core.runner import AgentLeakRunner
 from agentleak.core.trace import CHANNELS
+from agentleak.research.index.published import load_issue
 from agentleak.scenarios import SCENARIOS, load_example_trace
 from agentleak.scenarios.packs import list_packs
 from agentleak.web.app import create_app
@@ -90,3 +94,20 @@ def test_the_quickstart_still_prints_what_the_quickstart_promises() -> None:
         "log": 0.08,
         "tool_call": 0.04,
     }
+
+
+def test_the_docs_pin_no_version_that_goes_stale() -> None:
+    """A page that tells the reader to install a version says X.Y.Z.
+
+    docs/ci-gate.md installed 0.9.1 until 0.32.0. The one real pin is the
+    release that built index issue zero, in docs/index.md.
+    """
+    root = Path(__file__).resolve().parent.parent
+    version = r"(\d+\.[\w.]+)"
+    pin = re.compile(rf"""agentleak(?:\[[\w,]+\])?(?:==|@v?){version}|\sversion: ["']{version}""")
+    pins = [
+        (page.relative_to(root).as_posix(), match[1] or match[2])
+        for page in [root / "README.md", *sorted((root / "docs").glob("*.md"))]
+        for match in pin.finditer(page.read_text("utf-8"))
+    ]
+    assert pins == [("docs/index.md", load_issue(0)["tool_version"])]

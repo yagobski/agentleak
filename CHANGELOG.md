@@ -6,6 +6,38 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-23
+
+### Added
+
+- Test an agent accepts JSON and JSON Lines recordings from OpenAI, Claude
+  Code, OpenTelemetry and other supported formats. The page shows channel
+  coverage and warns about missing channels. The authenticated
+  `POST /api/trace/read` endpoint converts a recording without storing it.
+- `scenarios --json` lists scenarios for scripts. `scenarios --check FILE`
+  validates a pack. `scenarios` and `run` accept local JSON files via
+  `--pack`. Server pack IDs still refer only to bundled datasets.
+- The PII detector recognises VINs and Swiss AHV/AVS numbers. The optional
+  Presidio tier recognises Nano wallet addresses. New matches may change
+  scores on user traces. All 491 bundled scenario scores are unchanged.
+  VINs reuse the existing medium-severity `vehicle_id` type at L2.
+- `init --ci` supports Jenkins and reads the default branch of origin for
+  GitHub workflows and GitLab badges. `GET /api/meta` publishes analysis limits.
+- Self-test schema 1.1 adds the score and package versions. SARIF exports
+  carry the score version when available. `report` and `compare` warn on
+  stderr about version discrepancies. Score version remains 1.0.
+
+### Fixed
+
+- `init` preserves an existing sample trace unless given `--force`.
+- The OTLP receiver counts skipped traces per project. JSON clients get
+  a partial-success warning without the exception message or trace content.
+- Updated frontend build dependencies and rebuilt the packaged interface.
+- Corrected the release, CI and installation instructions.
+- The analysis time budget is now checked inside the obscured-copy,
+  bare-copy and provenance passes, so a trace with many findings stops there
+  too. Before, it was checked only once ahead of each pass.
+
 ## [0.32.0] - 2026-12-22
 
 ### Added

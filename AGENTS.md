@@ -404,9 +404,9 @@ Markdown export. Old stored runs created before this feature simply lack the key
 ```bash
 # Python (run from repo root, in a venv)
 pip install -e ".[dev]"          # core + gui + test deps
-pytest                            # 203 tests
+pytest
 pytest --cov=agentleak --cov-fail-under=85   # CI gate is 85% (currently ~94%)
-ruff check src/agentleak/ tests/      # lint (must be clean)
+ruff check .                        # lint (must be clean)
 mypy src/agentleak/                   # types (must be clean)
 
 # CLI
@@ -431,7 +431,7 @@ once the package is reinstalled.
 ## 8. Conventions
 
 - Python ≥ 3.10, fully typed, `from __future__ import annotations`.
-- `ruff` + `mypy` clean is required; CI enforces both plus ≥70% coverage.
+- `ruff` + `mypy` clean is required; CI enforces both plus ≥85% coverage.
 - Detectors/scoring stay LLM-free and offline. Optional LLM detection, if ever
   added, must live behind an extra and never be a required dependency.
 - Tests: detectors need false-positive guards; AgentRisk changes must keep the

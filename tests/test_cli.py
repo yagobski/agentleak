@@ -6,9 +6,12 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from typer.testing import CliRunner
 
 from agentleak.cli import app
+from agentleak.scenarios import list_scenarios
+from agentleak.scenarios.packs import expand_pack, list_packs
 
 runner = CliRunner()
 
@@ -23,6 +26,43 @@ def test_scenarios_lists_builtins():
     result = runner.invoke(app, ["scenarios"])
     assert result.exit_code == 0
     assert "healthcare_patient_summary" in result.stdout
+
+
+def test_scenarios_json_lists_builtins():
+    result = runner.invoke(app, ["scenarios", "--json"])
+    assert result.exit_code == 0
+    listed = json.loads(result.stdout)["scenarios"]
+    assert listed == [s.to_dict() for s in list_scenarios()]
+    assert "healthcare_patient_summary" in {s["id"] for s in listed}
+
+
+def test_scenarios_packs_json_lists_packs():
+    result = runner.invoke(app, ["scenarios", "--packs", "--json"])
+    assert result.exit_code == 0
+    packs = json.loads(result.stdout)["packs"]
+    assert packs == list_packs()
+    assert "agentleak_bench" in {p["id"] for p in packs}
+
+
+@pytest.mark.parametrize("pack_id", [p["id"] for p in list_packs()])
+def test_scenarios_pack_json_lists_the_scenarios_of_a_pack(pack_id):
+    result = runner.invoke(app, ["scenarios", "--pack", pack_id, "--json"])
+    assert result.exit_code == 0
+    document = json.loads(result.stdout)
+    assert document["pack"] == pack_id
+    # The ids are the ones `run --pack ID --scenario` takes.
+    expected = [m.get("origin_id") or m["name"] for m, _ in expand_pack(pack_id)]
+    assert [s["id"] for s in document["scenarios"]] == expected
+    assert set(document["scenarios"][0]) == {
+        "id", "name", "domain", "description", "sensitive_data", "tags", "difficulty",
+    }
+
+
+def test_scenarios_json_keeps_an_unknown_pack_error_off_stdout():
+    result = runner.invoke(app, ["scenarios", "--pack", "no_such_pack", "--json"])
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert "unknown pack: no_such_pack" in result.stderr
 
 
 def test_agent_card_prints_valid_a2a_card():
@@ -49,6 +89,26 @@ def test_schema_rejects_unknown_name():
     result = runner.invoke(app, ["schema", "missing"])
     assert result.exit_code == 1
     assert "Unknown AgentLeak schema" in result.stdout
+
+
+def test_init_keeps_existing_sample_trace(tmp_path):
+    trace = tmp_path / "traces" / "example_trace.json"
+    trace.parent.mkdir()
+    trace.write_text("mine", encoding="utf-8")
+    result = runner.invoke(app, ["init", str(tmp_path)])
+    assert result.exit_code == 0
+    assert trace.read_text(encoding="utf-8") == "mine"
+    assert "example_trace.json already exists" in result.stdout
+
+
+def test_init_force_rewrites_sample_trace(tmp_path):
+    trace = tmp_path / "traces" / "example_trace.json"
+    trace.parent.mkdir()
+    trace.write_text("mine", encoding="utf-8")
+    result = runner.invoke(app, ["init", str(tmp_path), "--force"])
+    assert result.exit_code == 0
+    assert trace.read_text(encoding="utf-8") != "mine"
+    assert "already exists" not in result.stdout
 
 
 def test_init_scaffolds_project(tmp_path):
@@ -175,6 +235,29 @@ def test_report_missing_input_errors():
     assert result.exit_code == 2
 
 
+def test_report_warns_on_stderr_for_different_or_missing_score_version(tmp_path):
+    from agentleak.core.versions import SCORE_VERSION
+
+    base = {"privacy_score": 50, "verdict": "High risk", "findings": [], "channel_risks": []}
+    same_path = tmp_path / "same.json"
+    same_path.write_text(json.dumps({**base, "score_version": SCORE_VERSION}), encoding="utf-8")
+    same = runner.invoke(app, ["report", "--input", str(same_path), "--format", "markdown"])
+    assert same.exit_code == 0, same.output
+    assert "score_version" not in same.stderr
+
+    old_path = tmp_path / "old.json"
+    old_path.write_text(json.dumps({**base, "score_version": "0.9"}), encoding="utf-8")
+    old = runner.invoke(app, ["report", "--input", str(old_path), "--format", "markdown"])
+    assert old.exit_code == 0, old.output
+    assert "0.9" in old.stderr and SCORE_VERSION in old.stderr
+
+    missing_path = tmp_path / "missing.json"
+    missing_path.write_text(json.dumps(base), encoding="utf-8")
+    missing = runner.invoke(app, ["report", "--input", str(missing_path), "--format", "markdown"])
+    assert missing.exit_code == 0, missing.output
+    assert "unknown" in missing.stderr and SCORE_VERSION in missing.stderr
+
+
 # ---------------------------------------------------------------------------
 # history & compare commands
 # ---------------------------------------------------------------------------
@@ -235,9 +318,40 @@ def test_compare_improvement(tmp_path):
     db_path, runs = _make_db_with_runs(tmp_path)
     id_a, id_b = runs[0]["id"], runs[2]["id"]
     result = runner.invoke(app, ["compare", id_a, id_b, "--db", db_path])
-    assert result.exit_code == 0
+    assert result.exit_code == 0, result.output
     assert "IMPROVED" in result.stdout
     assert "Blocker resolved" in result.stdout
+    assert "score_version" not in result.stderr
+
+
+def test_compare_warns_on_different_score_versions(tmp_path):
+    import sqlite3
+
+    db_path, runs = _make_db_with_runs(tmp_path)
+    id_a, id_b = runs[0]["id"], runs[2]["id"]
+    with sqlite3.connect(db_path) as conn:
+        row_a = conn.execute("SELECT report FROM runs WHERE id = ?", (id_a,)).fetchone()
+        rep_a = json.loads(row_a[0])
+        rep_a["score_version"] = "0.9"
+        conn.execute("UPDATE runs SET report = ? WHERE id = ?", (json.dumps(rep_a), id_a))
+        row_b = conn.execute("SELECT report FROM runs WHERE id = ?", (id_b,)).fetchone()
+        rep_b = json.loads(row_b[0])
+        rep_b["score_version"] = "1.0"
+        conn.execute("UPDATE runs SET report = ? WHERE id = ?", (json.dumps(rep_b), id_b))
+        conn.commit()
+
+    diff_res = runner.invoke(app, ["compare", id_a, id_b, "--db", db_path])
+    assert diff_res.exit_code == 0, diff_res.output
+    assert "0.9" in diff_res.stderr and "1.0" in diff_res.stderr
+
+    with sqlite3.connect(db_path) as conn:
+        rep_a.pop("score_version", None)
+        conn.execute("UPDATE runs SET report = ? WHERE id = ?", (json.dumps(rep_a), id_a))
+        conn.commit()
+
+    miss_res = runner.invoke(app, ["compare", id_a, id_b, "--db", db_path])
+    assert miss_res.exit_code == 0, miss_res.output
+    assert "unknown" in miss_res.stderr and "1.0" in miss_res.stderr
 
 
 def test_compare_regression(tmp_path):

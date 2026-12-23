@@ -98,13 +98,13 @@ _register_evidence_pack(app)
 @app.command()
 def init(
     path: str = typer.Argument(".", help="Directory to initialize."),
-    force: bool = typer.Option(False, "--force", help="Overwrite an existing config."),
+    force: bool = typer.Option(False, "--force", help="Overwrite existing config and sample trace."),
     ci: bool = typer.Option(
         False, "--ci",
         help="Also write a CI privacy gate: the workflow, a starter policy and a README badge.",
     ),
     ci_provider: str = typer.Option(
-        "github", "--ci-provider", help="CI system for --ci: github or gitlab.",
+        "github", "--ci-provider", help="CI system for --ci: github, gitlab or jenkins.",
     ),
 ) -> None:
     """Scaffold an AgentLeak project (config + folders + a sample trace)."""
@@ -127,11 +127,14 @@ def init(
         secho(f"✓ wrote {config_path}", fg=typer.colors.GREEN)
 
     # Drop a runnable sample trace so `agentleak run` works immediately.
-    sample = load_example_trace("healthcare_patient_summary")
     sample_path = os.path.join(root, "traces", "example_trace.json")
-    with open(sample_path, "w", encoding="utf-8") as fh:
-        json.dump(sample.to_dict(), fh, indent=2)
-    secho(f"✓ wrote {sample_path}", fg=typer.colors.GREEN)
+    if os.path.exists(sample_path) and not force:
+        secho(f"! {sample_path} already exists (use --force to overwrite).", fg=typer.colors.YELLOW)
+    else:
+        sample = load_example_trace("healthcare_patient_summary")
+        with open(sample_path, "w", encoding="utf-8") as fh:
+            json.dump(sample.to_dict(), fh, indent=2)
+        secho(f"✓ wrote {sample_path}", fg=typer.colors.GREEN)
 
     echo("")
     echo("Next steps:")
@@ -193,10 +196,23 @@ def validate(
 # ----------------------------------------------------------------------
 # scenarios
 # ----------------------------------------------------------------------
+def _pack_scenario_summary(meta: dict[str, Any]) -> dict[str, Any]:
+    """One pack scenario for ``scenarios --pack ID --json``: no spec, no trace.
+
+    ``id`` is the value ``agentleak run --pack ID --scenario`` takes.
+    """
+    keys = ("name", "domain", "description", "sensitive_data", "tags", "difficulty")
+    return {"id": meta.get("origin_id") or meta.get("name", "?"), **{key: meta[key] for key in keys}}
+
+
 @app.command()
 def scenarios(
     packs: bool = typer.Option(False, "--packs", help="List bundled scenario packs (research benchmarks) instead."),
-    pack: str | None = typer.Option(None, "--pack", help="List the scenarios inside one pack, e.g. agentleak_bench."),
+    pack: str | None = typer.Option(None, "--pack", help="List scenarios in a bundled pack or a local JSON file."),
+    as_json: bool = typer.Option(False, "--json", help="Print one JSON document instead of text."),
+    check: str | None = typer.Option(
+        None, "--check", help="Check a scenario pack JSON file against the bundled-pack rules."
+    ),
 ) -> None:
     """List the scenarios you can run: built-ins, or a bundled research pack.
 
@@ -204,9 +220,33 @@ def scenarios(
     published benchmark suites; run any of their scenarios directly with
     ``agentleak run --pack <pack_id> --scenario <id>``.
     """
-    from .scenarios.packs import expand_pack, list_packs
+    from .scenarios.packs import expand_cli_pack, list_packs
+
+    if sum((packs, pack is not None, check is not None)) > 1:
+        raise typer.BadParameter("Choose only one of --packs, --pack or --check.")
+    if check is not None:
+        from .scenarios.check_pack import check_pack, load_pack_json
+
+        try:
+            data = load_pack_json(check)
+        except (FileNotFoundError, ValueError) as exc:
+            secho(f"✗ {exc}", fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=2) from exc
+        lines, problems = check_pack(data)
+        if as_json:
+            echo(json.dumps({"scenarios": lines, "problems": problems}, indent=2))
+            raise typer.Exit(code=1 if problems else 0)
+        for line in lines:
+            echo(line)
+        for problem in problems:
+            echo(f"PROBLEM {problem}")
+        echo(f"{len(lines)} scenario(s) checked, {len(problems)} problem(s)")
+        raise typer.Exit(code=1 if problems else 0)
 
     if packs:
+        if as_json:
+            echo(json.dumps({"packs": list_packs()}, indent=2))
+            return
         for entry in list_packs():
             secho(entry["id"], fg=typer.colors.CYAN, bold=True)
             echo(f"  {entry['description'] or entry['name']}")
@@ -218,10 +258,17 @@ def scenarios(
 
     if pack:
         try:
-            entries = expand_pack(pack)
-        except (KeyError, FileNotFoundError, ValueError) as exc:
-            secho(f"✗ unknown pack: {pack}", fg=typer.colors.RED)
+            entries = expand_cli_pack(pack)
+        except KeyError as exc:
+            secho(f"✗ unknown pack: {pack}", fg=typer.colors.RED, err=as_json)
             raise typer.Exit(code=1) from exc
+        except (FileNotFoundError, ValueError) as exc:
+            secho(f"✗ {exc}", fg=typer.colors.RED, err=as_json)
+            raise typer.Exit(code=2) from exc
+        if as_json:
+            listed = [_pack_scenario_summary(meta) for meta, _trace in entries]
+            echo(json.dumps({"pack": pack, "scenarios": listed}, indent=2))
+            return
         for meta, _trace in entries:
             secho(meta.get("origin_id") or meta.get("name", "?"), fg=typer.colors.CYAN, bold=True)
             if meta.get("description"):
@@ -229,6 +276,9 @@ def scenarios(
         echo(f"\n{len(entries)} scenario(s) in {pack}.")
         return
 
+    if as_json:
+        echo(json.dumps({"scenarios": [s.to_dict() for s in list_scenarios()]}, indent=2))
+        return
     for s in list_scenarios():
         secho(s.id, fg=typer.colors.CYAN, bold=True)
         echo(f"  {s.description}")
@@ -963,7 +1013,7 @@ def serve(
 def run(
     config: str | None = typer.Option(None, "--config", "-c", help="Config file (honors detector/scoring settings)."),
     scenario: str | None = typer.Option(None, "--scenario", "-s", help="Run a built-in scenario (or 'all')."),
-    pack: str | None = typer.Option(None, "--pack", help="Take --scenario from a bundled pack (e.g. agentleak_bench), or run 'all' of it."),
+    pack: str | None = typer.Option(None, "--pack", help="Run one or all scenarios in a bundled pack or local JSON file."),
     trace: str | None = typer.Option(None, "--trace", "-t", help="Analyze a trace JSON file."),
     output: str | None = typer.Option(None, "--output", "-o", help="Report output directory."),
     fmt: str = typer.Option("json,html,markdown", "--format", "-f", help="Comma-separated formats: json, html, markdown, sarif."),
@@ -1070,6 +1120,18 @@ def report(
         secho(f"✗ {exc}", fg=typer.colors.RED)
         raise typer.Exit(code=2) from exc
 
+    from .core.versions import SCORE_VERSION
+
+    stored_version = data.get("score_version")
+    if stored_version != SCORE_VERSION:
+        label = stored_version if stored_version else "unknown"
+        secho(
+            f"Note: report was produced with score_version {label} "
+            f"(current is {SCORE_VERSION}).",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
+
     out_dir = output or os.path.dirname(os.path.abspath(input))
     basename = os.path.splitext(os.path.basename(input))[0]
     os.makedirs(out_dir, exist_ok=True)
@@ -1130,12 +1192,14 @@ def _resolve_traces(
     if pack:
         # A bundled research pack: the whole suite, or one scenario from it.
         # This is what makes the published benchmark one command away.
-        from .scenarios.packs import expand_pack
+        from .scenarios.packs import expand_cli_pack
 
         try:
-            entries = expand_pack(pack)
-        except (KeyError, FileNotFoundError, ValueError) as exc:
+            entries = expand_cli_pack(pack)
+        except KeyError as exc:
             raise typer.BadParameter(f"unknown pack: {pack}") from exc
+        except (FileNotFoundError, ValueError) as exc:
+            raise typer.BadParameter(str(exc)) from exc
         if not scenario or scenario == "all":
             return [
                 (meta.get("origin_id") or meta.get("name", "?"), tr, _canaries_of(meta))
@@ -1392,6 +1456,16 @@ def compare(
         raise typer.Exit(code=1)
 
     a, b, diff = result["run_a"], result["run_b"], result["diff"]
+
+    ver_a = (a.get("report") or {}).get("score_version") or "unknown"
+    ver_b = (b.get("report") or {}).get("score_version") or "unknown"
+    if ver_a != ver_b:
+        secho(
+            f"Warning: comparing runs from different score_version values "
+            f"({ver_a} vs {ver_b}).",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
 
     secho("\nRun comparison", bold=True)
     echo(f"  A (baseline) : {a['id']}  {a.get('label') or ''}".rstrip())

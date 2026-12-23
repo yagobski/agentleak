@@ -184,8 +184,11 @@ if _PRESIDIO_AVAILABLE:
         PATTERNS = [
             (r"\b(bc1|[13])[a-zA-HJ-NP-Z0-9]{25,62}\b", 0.85),  # BTC
             (r"\b0x[a-fA-F0-9]{40}\b", 0.90),  # ETH
+            (r"\b(?:nano|xrb)_[13][13-9a-km-uw-z]{59}\b", 0.90),  # Nano (XNO)
         ]
-        CONTEXT = ["wallet", "btc", "bitcoin", "eth", "ethereum", "crypto", "address"]
+        CONTEXT = [
+            "wallet", "btc", "bitcoin", "eth", "ethereum", "nano", "xno", "crypto", "address",
+        ]
 
     class AgentLeakBICRecognizer(_PatternRecognizer):
         NAME = "BIC"

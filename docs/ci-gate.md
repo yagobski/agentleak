@@ -53,7 +53,20 @@ AgentLeak version and runs `agentleak run` with the same policy. Your
 `.gitlab-ci.yml` is not touched; the command prints the `include:` line to add
 to it, and a pipeline badge.
 
-To write the workflow by hand instead:
+For Jenkins with the Docker Pipeline plugin, run the following command.
+
+```bash
+agentleak init --ci --ci-provider jenkins
+```
+
+The command writes a `Jenkinsfile` with one stage that installs the pinned AgentLeak
+version, runs `agentleak run` with the same policy, and archives the reports.
+An existing `Jenkinsfile` is kept unless `--force` is passed, like the other
+providers. The printed badge is a placeholder: replace `JENKINS_URL` and `JOB`
+with your job's URL and name. See also `examples/ci/Jenkinsfile`.
+
+To write the workflow by hand instead, replace `X.Y.Z` with the version you
+tested with, so that the gate is reproducible:
 
 ```yaml
 name: Agent privacy
@@ -68,7 +81,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install agentleak==0.9.1  # pin the version so the gate is reproducible
+      - run: pip install agentleak==X.Y.Z
       - run: agentleak run --trace traces/latest.json --fail-under 80 --format json,markdown
 ```
 

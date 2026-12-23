@@ -49,6 +49,7 @@ from bisect import bisect_right
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from .budget import check as _check_budget
 from .coalesce import _contains_at_boundaries, canonical_form
 
 __all__ = ["CREDENTIAL_TYPES", "DecodedView", "ObscuredCopy", "decoded_views", "describe", "find_obscured_copies"]
@@ -436,6 +437,7 @@ def find_obscured_copies(
 
     first_seen: dict[str, int] = {}
     for canon in values:
+        _check_budget()
         first = next((i for i, text in enumerate(plain) if _contains_at_boundaries(text, canon)), None)
         if first is not None:
             first_seen[canon] = first
@@ -468,6 +470,7 @@ def find_obscured_copies(
     identifiers_set = set(identifiers)
 
     for index, (text, _target, _channel) in enumerate(events):
+        _check_budget()
         if not text:
             continue
         claimed: list[str] = []
@@ -526,6 +529,7 @@ def find_obscured_copies(
             by_target.setdefault(target or "", []).append((index, tokens, _token_index(tokens)))
 
     for texts in by_target.values():
+        _check_budget()
         if len(texts) < 2:
             continue
         positions = [i for i, _tokens, _index in texts]
@@ -588,6 +592,7 @@ def find_verbatim_copies(
     copies: list[tuple[int, str]] = []
     # Longest first, so a value that contains another claims the event.
     for canon, original in sorted(values.items(), key=lambda kv: -len(kv[0])):
+        _check_budget()
         for index, text in enumerate(plain):
             if canon in text and _contains_at_boundaries(text, canon):
                 copies.append((index, original))

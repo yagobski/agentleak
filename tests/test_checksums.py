@@ -125,6 +125,20 @@ def test_rule_ids_are_unique_and_documented() -> None:
         assert r.validator.__doc__, r.rule
 
 
+def test_ch_ahv_validator_and_rules() -> None:
+    from agentleak.detectors.checksums import ch_ahv
+
+    assert ch_ahv("756.1234.5678.97") is True
+    assert ch_ahv("756 1234 5678 97") is True
+    assert ch_ahv("756.1234.5678.98") is False
+    assert ch_ahv("757.1234.5678.97") is False
+    assert ch_ahv("756.1234.5678") is False
+
+    assert "ch_ahv" in {r.rule for r, _v, _s in scan("756.1234.5678.97")}
+    assert "ch_ahv_labelled" in {r.rule for r, _v, _s in scan("AHV 756 1234 5678 97")}
+    assert scan("AHV 756.1234.5678.98") == []
+
+
 def test_national_id_claims_its_span_from_cards_and_phones() -> None:
     types = {m.data_type for m in PIIDetector().detect("NIR 1 85 05 78 006 084 91")}
     assert types == {"national_id"}
@@ -162,3 +176,10 @@ def test_international_and_labelled_phones(text) -> None:
 )
 def test_multilingual_date_of_birth(text) -> None:
     assert "date_of_birth" in {m.data_type for m in PIIDetector().detect(text)}
+
+
+def test_ahv_label_does_not_duplicate_a_dotted_match() -> None:
+    from agentleak.detectors.checksums import ch_ahv
+
+    assert len(scan("AVS 756.1234.5678.97")) == 1
+    assert not ch_ahv("756.1234.ab5678.97")

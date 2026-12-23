@@ -67,7 +67,27 @@ def list_packs() -> list[dict[str, Any]]:
 
 def expand_pack(pack_id: str) -> list[tuple[dict[str, Any], Trace]]:
     """Load a pack and convert every scenario into ``(metadata, trace)``."""
-    pack = load_pack(pack_id)
+    return _expand(load_pack(pack_id), pack_id)
+
+
+def expand_cli_pack(pack_id: str) -> list[tuple[dict[str, Any], Trace]]:
+    """Only an explicit CLI argument may name a file on this machine."""
+    if not pack_id.lower().endswith(".json"):
+        return expand_pack(pack_id)
+    from ..check_pack import load_pack_json
+
+    pack = load_pack_json(pack_id)
+    if not isinstance(pack.get("scenarios"), list) or not pack["scenarios"]:
+        raise ValueError("Expected a non-empty 'scenarios' list")
+    entries = _expand(pack, pack_id)
+    for _, trace in entries:
+        # run_id is used as the report filename on all platforms.
+        if not trace.run_id or any(c in trace.run_id for c in "/\\:\x00"):
+            raise ValueError("Expected a run_id without path separators")
+    return entries
+
+
+def _expand(pack: dict[str, Any], pack_id: str) -> list[tuple[dict[str, Any], Trace]]:
     results: list[tuple[dict[str, Any], Trace]] = []
     for entry in pack.get("scenarios", []):
         meta, trace = normalize_upload(entry)

@@ -69,6 +69,7 @@ _LOCAL_HINT = (
 ANALYSIS_PATHS = re.compile(
     r"^(?:"
     r"/api/analyze"
+    r"|/api/trace/read"
     r"|/api/report/[^/]+"
     r"|/api/selftest(?:-header)?"
     r"|/api/agent/(?:selftest|improve)"

@@ -43,7 +43,9 @@ $ agentleak selftest --trace run.json > result.json; echo "exit=$?"
 exit=1
 $ jq '{schema_version, passed, outcome, verdict, risk_index, privacy_score, tiers: .detection.tiers, leaking: [.channels[] | select(.status=="leak") | .channel]}' result.json
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
+  "score_version": "1.0",
+  "agentleak_version": "0.33.0",
   "passed": false,
   "outcome": "fail",
   "verdict": "High risk",
@@ -312,6 +314,7 @@ Schema: `agentleak schema selftest-result`.
 |---|---|
 | `passed`, `outcome`, `exit_code`, `summary` | The answer, its cause, the process exit code, one honest line. |
 | `verdict`, `risk_index`, `privacy_score` | Worst AgentRisk verdict, highest RI, lowest score across scored traces; `null` when no trace was scored. |
+| `score_version`, `agentleak_version` | Scoring version and AgentLeak package version used to produce the document (added in `1.1`). |
 | `threshold.fail_on` | The gate that decided `passed`. |
 | `channels[]` | Per channel: `role` (`disclosure`/`source`), `status` (`leak`/`clean`/`not_observed`/`source`), `events_observed`, `finding_count`, `worst_level`, `ri`. |
 | `detection` | `tiers` that actually ran, `canary`, `llm_judge`, `deterministic_only`, `degraded`, `warnings`. |

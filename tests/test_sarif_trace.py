@@ -166,3 +166,13 @@ def test_report_command_rerenders_sarif(tmp_path, leaky_report):
     result = CliRunner().invoke(app, ["report", "-i", str(report), "-f", "sarif"])
     assert result.exit_code == 0, result.output
     _check(json.loads((tmp_path / "run.sarif").read_text()))
+
+
+def test_sarif_includes_score_version_when_present(leaky_report):
+    report = leaky_report.to_dict()
+    with_version = to_sarif(report)["runs"][0]["properties"]
+    assert with_version["scoreVersion"] == report["score_version"]
+
+    report.pop("score_version", None)
+    without_version = to_sarif(report)["runs"][0]["properties"]
+    assert "scoreVersion" not in without_version

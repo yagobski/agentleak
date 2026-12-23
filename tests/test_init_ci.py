@@ -19,8 +19,10 @@ from agentleak.ci_scaffold import (
     STARTER_FAIL_UNDER,
     action_ref,
     badge_markdown,
+    default_branch,
     github_workflow,
     gitlab_ci,
+    jenkins_ci,
     remote_slug,
     scaffold_ci,
     starter_policy_yaml,
@@ -238,10 +240,114 @@ def test_gitlab_job_in_a_subdirectory_changes_directory(tmp_path):
     assert job["artifacts"]["paths"] == ["services/agent/agentleak-reports/"]
 
 
+def test_jenkins_provider_writes_a_pipeline(tmp_path):
+    result = runner.invoke(app, ["init", str(tmp_path), "--ci", "--ci-provider", "jenkins"])
+    assert result.exit_code == 0, result.output
+    path = tmp_path / "Jenkinsfile"
+    text = path.read_text()
+    assert not (tmp_path / ".github").exists()
+    assert not (tmp_path / ".gitlab").exists()
+    assert f'pip install --quiet "agentleak=={__version__}"' in text
+    assert f"--fail-under {STARTER_FAIL_UNDER}" in text and "--trace traces/agent_trace.json" in text
+    assert "--config agentleak.yaml" in text
+    assert "archiveArtifacts artifacts: 'agentleak-reports/**'" in text
+    flat = " ".join(result.output.split())
+    assert "JENKINS_URL" in flat and "job=JOB" in flat
+
+
+def test_jenkins_pipeline_in_a_subdirectory_changes_directory(tmp_path):
+    text = jenkins_ci(working_directory="services/agent")
+    assert 'dir("services/agent") {' in text
+    assert "archiveArtifacts artifacts: 'services/agent/agentleak-reports/**'" in text
+
+
+def test_jenkins_pipeline_is_kept_without_force(tmp_path):
+    path = tmp_path / "Jenkinsfile"
+    path.write_text("// mine\n", encoding="utf-8")
+    result = scaffold_ci(tmp_path, provider="jenkins")
+    assert path in result.kept and path.read_text() == "// mine\n"
+    scaffold_ci(tmp_path, provider="jenkins", force=True)
+    assert "AgentLeak privacy gate" in path.read_text()
+
+
 def test_unknown_provider_is_a_usage_error_and_writes_nothing(tmp_path):
-    result = runner.invoke(app, ["init", str(tmp_path / "p"), "--ci", "--ci-provider", "jenkins"])
+    result = runner.invoke(app, ["init", str(tmp_path / "p"), "--ci", "--ci-provider", "travis"])
     assert result.exit_code == 2
-    assert "github, gitlab" in result.output
+    assert "github, gitlab, jenkins" in result.output
     assert not (tmp_path / "p" / "agentleak.yaml").exists()
     with pytest.raises(ValueError):
-        scaffold_ci(tmp_path, provider="jenkins")
+        scaffold_ci(tmp_path, provider="travis")
+
+
+def _write_origin_head(repo: Path, target: str) -> None:
+    head = repo / ".git" / "refs" / "remotes" / "origin" / "HEAD"
+    head.parent.mkdir(parents=True, exist_ok=True)
+    head.write_text(f"ref: refs/remotes/origin/{target}\n", encoding="utf-8")
+
+
+def test_default_branch_is_used_for_github_workflow_and_gitlab_badge(tmp_path):
+    repo = _git_repo(tmp_path / "gh", "git@github.com:acme/agent.git")
+    _write_origin_head(repo, "develop")
+    assert default_branch(repo) == "develop"
+
+    scaffold_ci(repo, provider="github")
+    wf = yaml.safe_load((repo / ".github" / "workflows" / "agentleak.yml").read_text())
+    assert wf[True]["push"]["branches"] == ["develop"]
+
+    gl_repo = _git_repo(tmp_path / "gl", "git@gitlab.com:acme/agent.git")
+    _write_origin_head(gl_repo, "develop")
+    gl_result = scaffold_ci(gl_repo, provider="gitlab")
+    assert "/badges/develop/pipeline.svg" in gl_result.badge
+    assert not any("replace 'main'" in note for note in gl_result.notes)
+
+
+def test_missing_origin_head_falls_back_to_current_defaults(tmp_path):
+    repo = _git_repo(tmp_path, "git@gitlab.com:acme/agent.git")
+    assert default_branch(repo) == ""
+
+    wf = yaml.safe_load(github_workflow(default_branch=default_branch(repo) or None))
+    assert wf[True]["push"]["branches"] == ["main", "master"]
+
+    gl_result = scaffold_ci(repo, provider="gitlab")
+    assert "/badges/main/pipeline.svg" in gl_result.badge
+    assert any("replace 'main'" in note for note in gl_result.notes)
+
+
+@pytest.mark.parametrize("bad_branch", [
+    "main]\n  evil: true",
+    "main)(https://evil.example)",
+    "feature;rm -rf /",
+    "../main",
+    "/main",
+    "main/",
+])
+def test_hostile_default_branch_is_rejected(tmp_path, bad_branch):
+    repo = _git_repo(tmp_path, "git@gitlab.com:acme/agent.git")
+    _write_origin_head(repo, bad_branch)
+    assert default_branch(repo) == ""
+
+    wf = yaml.safe_load(github_workflow(default_branch=bad_branch))
+    assert wf[True]["push"]["branches"] == ["main", "master"]
+    assert "/badges/main/pipeline.svg" in badge_markdown(
+        "gitlab", "acme/agent", default_branch=bad_branch
+    )
+
+
+def test_default_branch_accepts_slashed_branch_names(tmp_path):
+    repo = _git_repo(tmp_path, "git@github.com:acme/agent.git")
+    _write_origin_head(repo, "release/1.2_rc-1")
+    assert default_branch(repo) == "release/1.2_rc-1"
+
+
+@pytest.mark.parametrize("branch", ["true", "null", "2026", "release/next"])
+def test_default_branch_keeps_its_string_type(branch):
+    workflow = yaml.safe_load(github_workflow(default_branch=branch))
+    assert workflow[True]["push"]["branches"] == [branch]
+
+
+def test_jenkins_uses_groovy_comments_and_literal_paths():
+    pipeline = jenkins_ci(working_directory="my project/api")
+    assert pipeline.startswith("//") and "\n#" not in pipeline
+    for path in ("bad\npath", "bad'path", "job$NAME", "other/*", "../outside"):
+        with pytest.raises(ValueError):
+            jenkins_ci(working_directory=path)

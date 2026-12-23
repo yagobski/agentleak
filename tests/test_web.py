@@ -204,3 +204,35 @@ def test_history_wrong_project_403(client: TestClient):
     """Accessing another user's project returns 404 (ownership enforced)."""
     r = client.get("/api/projects/proj_nonexistent/history")
     assert r.status_code == 404
+
+
+def test_read_trace_names_the_format_and_counts_channels(client: TestClient):
+    """Recordings people already have are read as they are, not rejected."""
+    import json
+    from pathlib import Path
+
+    fixtures = Path(__file__).parent / "fixtures" / "selftest"
+    chat = json.loads((fixtures / "chat_completions_messages.json").read_text())
+    r = client.post("/api/trace/read", json={"trace": chat, "name": "chat.json"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert "no-store" in r.headers["cache-control"]
+    assert body["format"] == "openai_chat"
+    assert body["events"] == len(body["trace"]["events"]) > 0
+    assert sum(body["channels"].values()) == body["events"]
+    assert "tool_call" in body["channels"]
+    # The native trace it returns is what /api/analyze scores.
+    assert client.post("/api/analyze", json={"trace": body["trace"]}).status_code == 200
+
+    text = (fixtures / "claude_code_session.jsonl").read_text()
+    r = client.post("/api/trace/read", json={"text": text, "name": "session.jsonl"})
+    assert r.status_code == 200, r.text
+    assert r.json()["format"] == "claude_code"
+
+
+def test_read_trace_refuses_what_it_cannot_read(client: TestClient):
+    assert client.post("/api/trace/read", json={}).status_code == 400
+    assert client.post("/api/trace/read", json={"text": "not json"}).status_code == 400
+    r = client.post("/api/trace/read", json={"trace": {"hello": "world"}})
+    assert r.status_code == 400 and "Accepted" in r.json()["detail"]
+    assert client.post("/api/trace/read", json={"trace": {"events": []}}).status_code == 400

@@ -6,8 +6,8 @@ Three things, none of which overwrites an existing file unless ``force`` is
 set (and a trace is never overwritten at all):
 
 * the CI definition: ``.github/workflows/agentleak.yml`` for GitHub Actions,
-  using this project's own Action, or ``.gitlab/agentleak.gitlab-ci.yml`` for
-  GitLab CI;
+  using this project's own Action, ``.gitlab/agentleak.gitlab-ci.yml`` for
+  GitLab CI, or a ``Jenkinsfile`` for Jenkins;
 * a starter policy, ``agentleak.yaml``, with a release threshold;
 * a sample trace at ``traces/agent_trace.json`` so that the first pipeline
   runs. It is a clean sample: until it is replaced by a trace captured from
@@ -28,7 +28,7 @@ from pathlib import Path
 from . import __version__
 from .core.config import DEFAULT_CONFIG_YAML
 
-PROVIDERS = ("github", "gitlab")
+PROVIDERS = ("github", "gitlab", "jenkins")
 
 #: Score under which the starter policy fails a build.
 STARTER_FAIL_UNDER = 80
@@ -43,6 +43,7 @@ SAMPLE_SCENARIO = "healthcare_clean_referral"
 
 _RELEASE_RE = re.compile(r"^\d+\.\d+\.\d+$")
 _SAFE_SLUG_RE = re.compile(r"^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+$")
+_SAFE_BRANCH_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
 
 
 @dataclass
@@ -126,12 +127,43 @@ UPLOAD_ARTIFACT_ACTION = (
 )
 
 
-def github_workflow(*, working_directory: str = ".", version: str = __version__) -> str:
+def _safe_branch(name: str | None) -> str:
+    if not name or not _SAFE_BRANCH_RE.fullmatch(name) or ".." in name:
+        return ""
+    if name.startswith("/") or name.endswith("/"):
+        return ""
+    return name
+
+
+def default_branch(git_root: Path | None) -> str:
+    """The default branch of ``origin`` from ``.git/refs/remotes/origin/HEAD``,
+    or ``""`` when the file is absent, unreadable, or holds an unsafe name."""
+    if git_root is None:
+        return ""
+    head_ref = git_root / ".git" / "refs" / "remotes" / "origin" / "HEAD"
+    try:
+        text = head_ref.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+    prefix = "ref: refs/remotes/origin/"
+    if not text.startswith(prefix):
+        return ""
+    return _safe_branch(text[len(prefix):].strip())
+
+
+def github_workflow(
+    *,
+    working_directory: str = ".",
+    version: str = __version__,
+    default_branch: str | None = None,
+) -> str:
     workdir = (
         f"          working-directory: {json.dumps(working_directory)}\n"
         if working_directory not in ("", ".") else ""
     )
     prefix = "" if working_directory in ("", ".") else working_directory.rstrip("/") + "/"
+    branch = _safe_branch(default_branch)
+    branches = json.dumps([branch]) if branch else "[main, master]"
     return f"""\
 # Written by `agentleak init --ci` (AgentLeak {version}).
 # Guide: {DOCS_URL}
@@ -145,7 +177,7 @@ name: AgentLeak privacy gate
 on:
   pull_request:
   push:
-    branches: [main, master]
+    branches: {branches}
 
 permissions:
   contents: read
@@ -215,11 +247,60 @@ agentleak-privacy-gate:
 """
 
 
-def badge_markdown(provider: str, slug: str) -> str:
+def jenkins_ci(*, working_directory: str = ".", version: str = __version__) -> str:
+    # The path is used in Groovy, a comment and an Ant archive pattern.
+    if (not re.fullmatch(r"[A-Za-z0-9_. /-]+", working_directory)
+            or working_directory.startswith("/") or ".." in working_directory.split("/")):
+        raise ValueError("Jenkins needs a relative directory with letters, digits, spaces, '.', '_' or '-'.")
+    pin = f"agentleak=={version}" if _RELEASE_RE.match(version) else "agentleak"
+    prefix = "" if working_directory in ("", ".") else working_directory.rstrip("/") + "/"
+    in_subdir = working_directory not in ("", ".")
+    open_dir = f"        dir({json.dumps(working_directory)}) {{\n" if in_subdir else ""
+    close_dir = "        }\n" if in_subdir else ""
+    indent = "          " if in_subdir else "        "
+    return f"""\
+// Written by `agentleak init --ci --ci-provider jenkins` (AgentLeak {version}).
+// Guide: {DOCS_URL}
+//
+// The gate analyzes {prefix}{TRACE_RELATIVE}. As written by `init --ci` that
+// file is a clean sample, so this pipeline passes without testing your agent.
+// Produce the trace from your agent's tests in an earlier stage, or commit one
+// captured from a test run.
+pipeline {{
+  agent {{ docker {{ image 'python:3.12-slim' }} }}
+  stages {{
+    stage('AgentLeak privacy gate') {{
+      steps {{
+{open_dir}{indent}sh 'pip install --quiet "{pin}"'
+{indent}sh 'agentleak run --trace {TRACE_RELATIVE} --config {CONFIG_NAME} --fail-under {STARTER_FAIL_UNDER} --format json,markdown --output agentleak-reports'
+{close_dir}      }}
+    }}
+  }}
+  post {{
+    always {{
+      archiveArtifacts artifacts: '{prefix}agentleak-reports/**', allowEmptyArchive: true
+    }}
+  }}
+}}
+"""
+
+
+def badge_markdown(
+    provider: str,
+    slug: str,
+    *,
+    default_branch: str | None = None,
+) -> str:
     if provider == "gitlab":
         project = slug or "GROUP/PROJECT"
+        branch = _safe_branch(default_branch) or "main"
         base = f"https://gitlab.com/{project}"
-        return f"[![pipeline]({base}/badges/main/pipeline.svg)]({base}/-/pipelines)"
+        return f"[![pipeline]({base}/badges/{branch}/pipeline.svg)]({base}/-/pipelines)"
+    if provider == "jenkins":
+        return (
+            "[![AgentLeak privacy gate](JENKINS_URL/buildStatus/icon?job=JOB)]"
+            "(JENKINS_URL/job/JOB/)"
+        )
     repo = slug or "OWNER/REPO"
     url = f"https://github.com/{repo}/actions/workflows/agentleak.yml"
     return f"[![AgentLeak privacy gate]({url}/badge.svg)]({url})"
@@ -251,15 +332,20 @@ def scaffold_ci(root: str | os.PathLike[str], *, provider: str = "github",
     git_root = find_git_root(project)
     ci_root = git_root or project
     workdir = "." if ci_root == project else project.relative_to(ci_root).as_posix()
+    branch = default_branch(git_root)
 
     if provider == "github":
         target = ci_root / ".github" / "workflows" / "agentleak.yml"
-        text = github_workflow(working_directory=workdir)
+        text = github_workflow(working_directory=workdir, default_branch=branch or None)
         host = "github.com"
-    else:
+    elif provider == "gitlab":
         target = ci_root / ".gitlab" / "agentleak.gitlab-ci.yml"
         text = gitlab_ci(working_directory=workdir)
         host = "gitlab.com"
+    else:
+        target = ci_root / "Jenkinsfile"
+        text = jenkins_ci(working_directory=workdir)
+        host = ""
     _write(target, text, force=force, result=result)
 
     _write(project / CONFIG_NAME, starter_policy_yaml(), force=force, result=result)
@@ -277,16 +363,23 @@ def scaffold_ci(root: str | os.PathLike[str], *, provider: str = "github",
         _write(trace_path, json.dumps(sample, indent=2) + "\n", force=False, result=result)
         result.sample_trace = True
 
-    slug = remote_slug(git_root, host)
-    result.badge = badge_markdown(provider, slug)
-    if not slug:
+    slug = remote_slug(git_root, host) if host else ""
+    result.badge = badge_markdown(provider, slug, default_branch=branch or None)
+    if provider == "jenkins":
+        result.notes.append(
+            "Replace JENKINS_URL and JOB in the badge with your Jenkins job's URL."
+        )
+    elif not slug:
         placeholder = "GROUP/PROJECT" if provider == "gitlab" else "OWNER/REPO"
         result.notes.append(f"Replace {placeholder} in the badge with your repository.")
     if provider == "gitlab":
         result.notes.append(
             "Add to .gitlab-ci.yml:  include: [{local: .gitlab/agentleak.gitlab-ci.yml}]"
         )
-        result.notes.append("The badge shows the whole pipeline; replace 'main' if your default branch differs.")
+        if not branch:
+            result.notes.append(
+                "The badge shows the whole pipeline; replace 'main' if your default branch differs."
+            )
     if result.sample_trace:
         result.notes.append(
             f"{TRACE_RELATIVE} is a clean sample, so the first run is green without testing "
@@ -333,7 +426,11 @@ def run_init_ci(root: str, *, provider: str = "github", force: bool = False) -> 
         return 2
     for sub in ("reports", "traces"):
         os.makedirs(os.path.join(root, sub), exist_ok=True)
-    result = scaffold_ci(root, provider=provider, force=force)
+    try:
+        result = scaffold_ci(root, provider=provider, force=force)
+    except ValueError as exc:
+        secho(str(exc), fg=typer.colors.RED, err=True)
+        return 2
 
     for path in result.written:
         secho(f"✓ wrote {path}", fg=typer.colors.GREEN)
@@ -360,9 +457,11 @@ __all__ = [
     "ScaffoldResult",
     "action_ref",
     "badge_markdown",
+    "default_branch",
     "find_git_root",
     "github_workflow",
     "gitlab_ci",
+    "jenkins_ci",
     "remote_slug",
     "run_init_ci",
     "scaffold_ci",

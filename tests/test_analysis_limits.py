@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from agentleak import AgentLeakRunner, Trace
 from agentleak.core import budget
+from agentleak.core import runner as runner_module
 from agentleak.core.budget import AnalysisBudgetExceeded, analysis_budget
 from agentleak.web.analysis_limits import (
     DEFAULT_MAX_BYTES,
@@ -82,6 +83,7 @@ def test_environment_overrides_and_bad_values_fall_back(monkeypatch):
 
 @pytest.mark.parametrize(("method", "path", "expected"), [
     ("POST", "/api/analyze", True),
+    ("POST", "/api/trace/read", True),
     ("POST", "/api/report/html", True),
     ("POST", "/api/selftest", True),
     ("POST", "/api/selftest-header", True),
@@ -107,6 +109,7 @@ def test_which_requests_are_analysis_requests(method, path, expected):
 # ---------------------------------------------------------------------------
 def test_analysis_body_over_the_cap_is_refused_with_a_message_naming_the_limit(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch, **{MAX_BYTES_ENV: "4096"})
+    assert client.post("/api/trace/read", json={"trace": _trace(20_000)}).status_code == 413
     r = client.post("/api/analyze", json={"trace": _trace(20_000)})
     assert r.status_code == 413
     detail = r.json()["detail"]
@@ -222,6 +225,59 @@ def test_runner_stops_between_events_and_leaves_no_thread(monkeypatch):
     assert AgentLeakRunner().analyze(trace).event_count == 50
 
 
+def _trace_with_copies() -> Trace:
+    """A reversed copy and an unlabelled copy, so every later pass has work."""
+    secret = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+    trace = Trace(run_id="copies")
+    trace.add_event(channel="log", source="agent", content="contact jane.roe@example.com")
+    trace.add_event(channel="log", source="agent", content=f"AWS_SECRET_ACCESS_KEY={secret}")
+    trace.add_event(channel="log", source="agent", content="moc.elpmaxe@eor.enaj")
+    trace.add_event(channel="log", source="agent", content=f"body: {secret}")
+    return trace
+
+
+@pytest.mark.parametrize(
+    ("pass_name", "expires_after"),
+    [
+        ("_add_obscured_copies", None),
+        ("_add_obscured_copies", "find_obscured_copies"),
+        ("_add_verbatim_copies", None),
+        ("_add_verbatim_copies", "find_verbatim_copies"),
+        ("_annotate_provenance", None),
+    ],
+)
+def test_budget_that_expires_during_a_later_pass_stops_it(monkeypatch, pass_name, expires_after):
+    now = [0.0]
+    entered: list[str] = []
+    finished: list[str] = []
+    monkeypatch.setattr(budget.time, "monotonic", lambda: now[0])
+    original_pass = getattr(runner_module, pass_name)
+
+    def watched_pass(*args, **kwargs):
+        entered.append(pass_name)
+        if expires_after is None:
+            now[0] += 10.0
+        result = original_pass(*args, **kwargs)
+        finished.append(pass_name)
+        return result
+
+    monkeypatch.setattr(runner_module, pass_name, watched_pass)
+    if expires_after is not None:
+        original_search = getattr(runner_module, expires_after)
+
+        def slow_search(*args, **kwargs):
+            copies = original_search(*args, **kwargs)
+            assert copies, "the pass needs copies to loop over"
+            now[0] += 10.0
+            return copies
+
+        monkeypatch.setattr(runner_module, expires_after, slow_search)
+
+    with analysis_budget(3), pytest.raises(AnalysisBudgetExceeded):
+        AgentLeakRunner().analyze(_trace_with_copies())
+    assert entered and not finished, "stopped inside the pass, not after it"
+
+
 def test_cli_and_python_api_have_no_budget():
     trace = Trace(run_id="plain")
     trace.add_event(channel="log", content="jane.roe@example.com")
@@ -286,3 +342,77 @@ def test_budgeted_wrapper_applies_outside_a_request():
     off = AnalysisLimits(max_bytes=0, timeout_seconds=0)
     marker = object()
     assert off.budgeted(lambda: marker)() is marker
+
+
+def test_post_detection_passes_check_time_budget(monkeypatch):
+    from types import SimpleNamespace
+
+    from agentleak.core import runner as runner_mod
+
+    trace = Trace(run_id="post-budget")
+    ssn = "412-55-9087"
+    trace.add_event(channel="log", source="agent", content=f"ssn {ssn} and a@example.com")
+    trace.add_event(channel="final_output", source="agent", content=f"copy1 {ssn}")
+    trace.add_event(channel="final_output", source="agent", content=f"copy2 {ssn}")
+    base = AgentLeakRunner().analyze(trace)
+    plain = [f for f in base.findings if not f.metadata.get("transform")]
+    assert len(plain) >= 2
+    sample_val = plain[0].matched_value
+
+    monkeypatch.setattr(
+        runner_mod,
+        "find_obscured_copies",
+        lambda _events, _values: [
+            SimpleNamespace(event_index=1, value=sample_val, transform="reversed", fragments=()),
+            SimpleNamespace(event_index=2, value=sample_val, transform="reversed", fragments=()),
+            SimpleNamespace(event_index=1, value=sample_val, transform="reversed", fragments=()),
+        ],
+    )
+    monkeypatch.setattr(
+        runner_mod,
+        "find_verbatim_copies",
+        lambda _events, _values: [(1, sample_val), (2, sample_val), (1, sample_val)],
+    )
+
+    def _run_with_ticks(fn):
+        now = [0.0]
+        calls = [0]
+
+        def fake_monotonic():
+            calls[0] += 1
+            now[0] += 1.0
+            return now[0]
+
+        monkeypatch.setattr(budget.time, "monotonic", fake_monotonic)
+        with analysis_budget(1.5), pytest.raises(AnalysisBudgetExceeded):
+            fn()
+        return calls[0]
+
+    assert _run_with_ticks(lambda: runner_mod._annotate_provenance(trace, list(plain))) >= 2
+    assert _run_with_ticks(
+        lambda: runner_mod._add_obscured_copies(trace, list(plain), None, len(plain))
+    ) >= 2
+    assert _run_with_ticks(
+        lambda: runner_mod._add_verbatim_copies(trace, list(plain), None)
+    ) >= 2
+
+
+def test_meta_publishes_analysis_limits(tmp_path, monkeypatch):
+    default_client = _client(tmp_path / "default", monkeypatch)
+    assert default_client.get("/api/meta").json()["analysis_limits"] == AnalysisLimits().describe()
+
+    configured_client = _client(
+        tmp_path / "configured",
+        monkeypatch,
+        **{MAX_BYTES_ENV: "4096", TIMEOUT_ENV: "2.5", SCAN_TIMEOUT_ENV: "10"},
+    )
+    assert (
+        configured_client.get("/api/meta").json()["analysis_limits"]
+        == AnalysisLimits(4096, 2.5, 10.0).describe()
+    )
+
+    local_client = _client(tmp_path / "local", monkeypatch, local=True)
+    assert (
+        local_client.get("/api/meta").json()["analysis_limits"]
+        == AnalysisLimits.from_env(local_mode=True).describe()
+    )

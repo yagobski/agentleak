@@ -24,6 +24,7 @@ from ._text import SubstringIndex, inside_blob
 from .context import matches_for as context_matches
 from .names import full_names
 from .national_ids import scan as scan_national_ids
+from .vehicle import scan as scan_vins
 
 # Starts only where a run of local-part characters starts. Without the
 # look-behind a 50 KB run with no "@" was rescanned from every position
@@ -338,6 +339,17 @@ class PIIDetector(Detector):
                 data_type=id_rule.data_type, severity=id_rule.severity,
                 confidence=id_rule.confidence, matched_value=value,
                 recommendation=id_rule.recommendation, rule=id_rule.rule,
+            ))
+
+        for vin, valid, span in scan_vins(text):
+            id_list.append(span)
+            matches.append(self._match(
+                data_type="vehicle_id",
+                severity=Severity.MEDIUM,
+                confidence=0.9 if valid else 0.6,
+                matched_value=vin,
+                recommendation="Send a vehicle reference your system issues, not the VIN.",
+                rule="vin_check_digit" if valid else "vin_labelled",
             ))
 
         id_spans = _SpanSet(id_list)

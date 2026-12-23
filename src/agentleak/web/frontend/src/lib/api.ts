@@ -440,6 +440,12 @@ export interface AppLink {
 }
 
 export interface Meta {
+  local_mode?: boolean
+  analysis_limits?: {
+    max_analysis_bytes: number
+    analysis_timeout_seconds: number
+    code_scan_timeout_seconds: number
+  }
   /** Installed server extensions, as each describes itself. */
   extensions?: {
     name: string
@@ -1136,6 +1142,7 @@ export const api = {
       { method: "POST" },
     ),
   example: (id: string) => jsonFetch<Record<string, unknown>>(`/api/example/${id}`),
+  readTrace: (value: { text?: string; trace?: unknown; name?: string }) => postJSON<import("@/lib/traceInput").TraceReading>("/api/trace/read", value),
   analyze: (payload: AnalyzePayload) =>
     jsonFetch<Report>("/api/analyze", {
       method: "POST",

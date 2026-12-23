@@ -184,6 +184,7 @@ re-importing only adds scenarios you don't have yet.
 
 ```bash
 agentleak scenarios --packs
+agentleak scenarios --pack privacylens_ci --json   # for scripts; also valid with --packs or alone
 ```
 
 ```bash
@@ -342,6 +343,18 @@ relatively clean. Leakage volume scales with the scenario's adversary level
 channels that output-only audits never inspect. All synthesized data is fictional.
 
 ## Writing your own (code)
+
+The CLI can check a local JSON pack and run it without importing it into the server.
+The check verifies provenance, unique identifiers, deterministic conversion and a
+leak in each scenario. It exits 0 on success, 1 for a failed check and 2 for
+unreadable input. Run these examples from a repository checkout.
+
+```bash
+pack=examples/contributing/example_pack.json
+agentleak scenarios --check "$pack" --json
+agentleak scenarios --pack "$pack" --json
+agentleak run --pack "$pack" --scenario clinic_reschedule_001
+```
 
 Point `--trace` at any trace you generate. To add a *built-in* scenario, create a
 `Scenario` (see `agentleak/scenarios/`) and bundle a trace under
