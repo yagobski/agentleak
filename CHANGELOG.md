@@ -6,6 +6,12 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The analysis time budget is now checked inside the obscured-copy,
+  bare-copy and provenance passes, so a trace with many findings stops there
+  too. Before, it was checked only once ahead of each pass.
+
 ## [0.32.0] - 2026-12-22
 
 ### Added
