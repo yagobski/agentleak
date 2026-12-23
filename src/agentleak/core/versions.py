@@ -80,21 +80,10 @@ def scoring_fingerprint() -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def version_line() -> str:
-    """One line naming the three versions, for report footers."""
-    from .. import __version__
-
-    return (
-        f"AgentLeak {__version__} · score version {SCORE_VERSION} · "
-        f"report schema {REPORT_SCHEMA_VERSION}"
-    )
-
-
 __all__ = [
     "REPORT_SCHEMA_VERSION",
     "SCORE_FINGERPRINTS",
     "SCORE_VERSION",
     "scoring_definition",
     "scoring_fingerprint",
-    "version_line",
 ]

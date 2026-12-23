@@ -22,12 +22,11 @@ Action) when a result has to be replayed exactly.
 
 | Number | Where | What it tells you |
 | --- | --- | --- |
-| Package version | `agentleak version`, `agentleak.__version__` | Which release produced a result. Semantic versioning from 1.0. |
+| Package version | `agentleak version`, `agentleak.__version__`, `agentleak_version` in the JSON report | Which release produced a result. Semantic versioning from 1.0. |
 | Report schema version | `version` in the JSON report (integer, currently `2`) | How to read the report. |
 | Score version | `score_version` in the JSON report (`MAJOR.MINOR`, currently `1.0`) | How the numbers were computed from the findings. |
 
-The Markdown and HTML reports print the score version and the report schema
-version in their footer. `agentleak run` prints the score version in its
+The Markdown and HTML reports print the three numbers in their footer. `agentleak run` prints the score version in its
 heading.
 
 A fourth identifier, `x-agentleak-schema-version` (currently `2026.07`), labels
@@ -42,7 +41,8 @@ The report written by `agentleak run --format json` and returned by
 
 These keys keep their name, type and meaning for as long as `version` is `2`:
 
-- top level: `report`, `version`, `scoring`, `score_version`, `run_id`,
+- top level: `report`, `version`, `scoring`, `score_version`,
+  `agentleak_version`, `run_id`,
   `agent_name`, `scenario_id`, `event_count`, `privacy_score`, `verdict`,
   `risk_index`, `wsl`, `rho_s`, `blocked`, `degraded`;
 - `summary`: `total_findings`, `leaked_secrets`, `vault_secrets`,
@@ -63,8 +63,9 @@ Rules:
 - `version` is raised only in a major release. A report with a given `version`
   stays readable: `agentleak report --input old.json` renders reports written by
   earlier releases of the same major version.
-- Reports written by 0.31.0 and earlier have no `score_version` key. They were
-  written before this policy and carry no promise about the scoring function.
+- Reports written by 0.31.0 and earlier have no `score_version` and no
+  `agentleak_version` key. They were written before this policy and carry no
+  promise about the scoring function.
 
 Not frozen inside the report: the wording of `brief`, `recommendations` and
 `remediation_hints`; the content of `compliance`, `security_frameworks`, `flow`

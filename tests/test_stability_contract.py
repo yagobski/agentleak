@@ -107,11 +107,15 @@ def test_fingerprint_reacts_to_a_taxonomy_change(monkeypatch):
     assert versions.scoring_fingerprint() != before
 
 
-def test_version_line_names_all_three_versions():
-    line = versions.version_line()
-    assert agentleak.__version__ in line
-    assert f"score version {versions.SCORE_VERSION}" in line
-    assert f"report schema {versions.REPORT_SCHEMA_VERSION}" in line
+def test_report_names_the_release_that_wrote_it():
+    data = _report()
+    assert data["agentleak_version"] == agentleak.__version__
+    line = (
+        f"AgentLeak {agentleak.__version__} · Score version {versions.SCORE_VERSION} · "
+        f"report schema {versions.REPORT_SCHEMA_VERSION}"
+    )
+    assert line in render(data, "markdown") and line in render(data, "html")
+    assert "agentleak_version" in get_schema("analysis-report")["properties"]
 
 
 # ---------------------------------------------------------------------------

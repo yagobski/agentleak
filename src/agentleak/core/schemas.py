@@ -89,6 +89,10 @@ _REPORT_SCHEMA: dict[str, Any] = {
                 "reports written by AgentLeak 0.31.0 and earlier."
             ),
         },
+        "agentleak_version": {
+            "type": "string",
+            "description": "Release that wrote the report. Absent from reports written by 0.31.0 and earlier.",
+        },
         "scoring": {"const": "agentrisk"},
         "run_id": {"type": "string"},
         "agent_name": {"type": "string"},

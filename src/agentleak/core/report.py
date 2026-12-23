@@ -164,6 +164,12 @@ CHANNEL_REMEDIATION: dict[str, dict[str, str]] = {
 }
 
 
+def _package_version() -> str:
+    from .. import __version__  # late: the package imports this module
+
+    return __version__
+
+
 @dataclass
 class AnalysisResult:
     run_id: str
@@ -328,6 +334,8 @@ class AnalysisResult:
             # Which version of the scoring function produced the numbers
             # below (docs/stability.md). Not the package version.
             "score_version": SCORE_VERSION,
+            # Which release wrote this report.
+            "agentleak_version": _package_version(),
             "project": self.project_name,
             "run_id": self.run_id,
             "agent_name": self.agent_name,

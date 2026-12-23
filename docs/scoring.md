@@ -98,7 +98,7 @@ Every report carries `score_version`, the version of the scoring function
 described on this page. The current value is `1.0`.
 
 ```json
-{ "report": "agentleak", "version": 2, "scoring": "agentrisk", "score_version": "1.0" }
+{ "report": "agentleak", "version": 2, "scoring": "agentrisk", "score_version": "1.0", "agentleak_version": "0.31.0" }
 ```
 
 | Part | Changes when |

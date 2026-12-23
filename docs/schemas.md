@@ -42,15 +42,17 @@ tracks contract changes independently of the Python package version.
 
 ## Versions inside a report
 
-The `analysis-report` document carries two version fields of its own:
+The `analysis-report` document carries three version fields of its own:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `version` | integer, currently `2` | Report schema version. It is raised only when a reader written for the previous value could misread a report. Adding an optional key does not raise it. |
 | `score_version` | string `MAJOR.MINOR`, currently `1.0` | Version of the scoring function that produced `risk_index`, `privacy_score`, `verdict` and `blocked`. See [scoring.md](scoring.md#score-version). |
+| `agentleak_version` | string | The release that wrote the report. |
 
-`score_version` is optional in the schema because reports written by 0.31.0
-and earlier do not have it. Every report written by a later release has it.
+`score_version` and `agentleak_version` are optional in the schema because
+reports written by 0.31.0 and earlier do not have them. Every report written
+by a later release has both.
 
 `x-agentleak-schema-version` labels the catalog as a whole. It changes when a
 contract gains a required field or rejects documents it used to accept. An
