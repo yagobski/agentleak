@@ -1,7 +1,10 @@
 // SPDX-FileCopyrightText: 2026 AgentLeak contributors
 // SPDX-License-Identifier: MIT
 import { useEffect, useState } from "react"
-import { api, type AppLink, type Meta, type SignInOption } from "./api"
+import { api, type AppLink, type AppPage, type Meta, type SignInOption } from "./api"
+
+const samePath = (v: unknown): v is string =>
+  typeof v === "string" && v.startsWith("/") && !v.startsWith("//") && !v.includes("\\")
 
 /**
  * Links an extension asks the app to show. Only a same-origin path is kept:
@@ -11,17 +14,32 @@ export function sameOriginLinks<T extends AppLink | SignInOption>(links: readonl
   return links.filter(
     (o): o is T =>
       !!o &&
-      typeof (o as T).href === "string" &&
+      samePath((o as T).href) &&
       typeof (o as T).label === "string" &&
-      (o as T).label.trim() !== "" &&
-      (o as T).href.startsWith("/") &&
-      !(o as T).href.startsWith("//") &&
-      !(o as T).href.includes("\\"),
+      (o as T).label.trim() !== "",
   )
 }
 
 export function extensionLinks(meta: Meta | null, key: "sign_in" | "app_links" | "terms"): AppLink[] {
   return sameOriginLinks<AppLink>((meta?.extensions ?? []).flatMap((ext) => (Array.isArray(ext[key]) ? ext[key]! : [])))
+}
+
+/**
+ * Pages extensions add to the app. The module runs with the app's own rights,
+ * so only a file this server serves is ever loaded.
+ */
+export function extensionPages(meta: Meta | null): AppPage[] {
+  return (meta?.extensions ?? [])
+    .flatMap((ext) => (Array.isArray(ext.app_pages) ? ext.app_pages : []))
+    .filter(
+      (p) =>
+        !!p &&
+        typeof p.label === "string" &&
+        p.label.trim() !== "" &&
+        /^\/[a-z0-9-]+$/.test(p.path) &&
+        samePath(p.module) &&
+        (!p.style || samePath(p.style)),
+    )
 }
 
 // /api/meta is static for the life of the server process: fetch it once and
@@ -48,6 +66,21 @@ export function useMeta(): Meta | null {
     }
   }, [])
   return meta
+}
+
+/** Extension pages, and whether the server has answered: until then a path may still turn out to be one. */
+export function useExtensionPages(): { pages: AppPage[]; settled: boolean } {
+  const [state, setState] = useState<{ pages: AppPage[]; settled: boolean }>({ pages: [], settled: false })
+  useEffect(() => {
+    let live = true
+    loadMeta()
+      .then((m) => live && setState({ pages: extensionPages(m), settled: true }))
+      .catch(() => live && setState({ pages: [], settled: true }))
+    return () => {
+      live = false
+    }
+  }, [])
+  return state
 }
 
 // Fallbacks for a server older than the source/emission split in /api/meta.

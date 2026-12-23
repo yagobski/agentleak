@@ -29,6 +29,54 @@ It can also return `app_links`, in the same shape. The app's sidebar shows
 each one to a signed-in account, as a full-page link (the extension serves
 that page itself, not the app), under the same same-origin rule.
 
+### Pages inside the app
+
+`app_pages` lists pages the app shows in its own frame: same menu, header,
+theme and sign-in as the built-in pages, with no reload between them. Build
+each entry with `app_page`, which refuses a path the app already uses and a
+file from another server:
+
+```python
+from agentleak.web.extensions import Extension, app_page
+
+
+class Reports(Extension):
+    name = "reports"
+
+    def meta(self):
+        return {"app_pages": [app_page(
+            "Reports", "/reports", "/reports-files/page.js", style="/reports-files/page.css",
+            description="Monthly summaries", icon="chart", section="Workspace",
+        )]}
+```
+
+The page opens at `/app/reports`. `section` puts its entry in the `Workspace`
+or `Testing` group of the menu; without it the entry joins the lower menu.
+`icon` is `badge-check`, `building`, `chart` or `library`. The extension
+serves the module and the stylesheet from `setup`. The module exports:
+
+```js
+export function mount(root, app) {
+  root.textContent = "Hello"
+  return () => {}  // optional: called when the reader leaves the page
+}
+```
+
+`root` is an empty element under the page header. `app` holds:
+
+- `path`: the page's own path.
+- `navigate(to)`: go to another page of the app, such as `/projects`. A plain
+  link to `/app/...` does the same.
+- `setHeader({title, description, actions})`: change the page header.
+  `actions` is a list of `{label, href}` buttons.
+- `notify(message, "success" | "error")`: show a short message.
+
+Style the page with the app's CSS variables (`hsl(var(--card))`,
+`hsl(var(--border))`, `hsl(var(--muted-foreground))`...) and it follows the
+light and dark themes by itself. Keep every selector under a class of your
+own: the stylesheet stays loaded once the reader moves on. The module runs in
+the app's origin with the reader's session, like the rest of the extension.
+
 Three more keys shape sign-up and sign-in:
 
 - `terms`: documents a new account must accept, as `{"label", "href"}`. When

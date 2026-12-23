@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 AgentLeak contributors
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from "vitest"
-import { extensionLinks } from "@/lib/meta"
+import { extensionLinks, extensionPages } from "@/lib/meta"
 import type { Meta } from "@/lib/api"
 
 describe("extensionLinks", () => {
@@ -26,5 +26,23 @@ describe("extensionLinks", () => {
     expect(extensionLinks(meta, "app_links")).toEqual([{ label: "Organization", href: "/cloud-console" }])
     expect(extensionLinks(meta, "sign_in")).toEqual([{ label: "GitHub", href: "/api/cloud/auth/github/start" }])
     expect(extensionLinks(null, "app_links")).toEqual([])
+  })
+})
+
+describe("extensionPages", () => {
+  const page = { label: "Reports", path: "/reports", module: "/files/page.js" }
+  const read = (...app_pages: unknown[]) => extensionPages({ extensions: [{ name: "a", app_pages }] } as unknown as Meta)
+
+  it("keeps a page whose files this server serves", () => {
+    expect(read(page, { ...page, style: "/files/page.css" })).toHaveLength(2)
+    expect(extensionPages(null)).toEqual([])
+  })
+
+  it("never loads a module or a stylesheet from elsewhere", () => {
+    for (const bad of ["https://example.com/x.js", "//example.com/x.js", "/\\example.com", "", undefined, "data:text/javascript,1"]) {
+      expect(read({ ...page, module: bad })).toEqual([])
+      if (bad) expect(read({ ...page, style: bad })).toEqual([])
+    }
+    expect(read({ ...page, path: "/a/b" }, { ...page, path: "reports" }, { ...page, label: " " }, null)).toEqual([])
   })
 })

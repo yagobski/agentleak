@@ -8,7 +8,8 @@ type ToasterProps = ComponentProps<typeof Sonner>
 export function Toaster(props: ToasterProps) {
   return (
     <Sonner
-      theme="dark"
+      // Turns on the rules below: colours come from the app's variables, so both themes work.
+      className="toaster group"
       position="bottom-right"
       toastOptions={{
         classNames: {

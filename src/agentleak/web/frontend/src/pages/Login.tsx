@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 AgentLeak contributors
 // SPDX-License-Identifier: MIT
 import { useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, useLocation, useNavigate, type Location } from "react-router-dom"
 import { Eye, EyeOff, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { ApiError } from "@/lib/api"
@@ -56,6 +56,7 @@ const SHIELD = [
 export function Login({ initialMode = "login" }: { initialMode?: "login" | "register" }) {
   const { login, register } = useAuth()
   const navigate = useNavigate()
+  const from = (useLocation().state as { from?: Location } | null)?.from
   // React Router reuses this component when switching between /register and
   // /login. Derive the mode from the route prop so both links update the form
   // immediately instead of retaining the first mounted page's state.
@@ -90,8 +91,9 @@ export function Login({ initialMode = "login" }: { initialMode?: "login" | "regi
         // A new account starts with the guided setup, not an empty overview.
         navigate("/welcome")
         return
-      } else await login(email, password)
-      navigate("/")
+      }
+      // The signed-in routes send /login on to the page first asked for.
+      await login(email, password)
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Something went wrong. Please try again."
       toast.error(msg)
@@ -115,7 +117,7 @@ export function Login({ initialMode = "login" }: { initialMode?: "login" | "regi
           <a href={terms.length ? "/docs" : "/api/docs"}>Docs</a>
           <a href="/openapi.json">API</a>
           <ThemeSwitch />
-          <Link className="auth-nav-cta" to={isRegister ? "/login" : "/register"}>
+          <Link className="auth-nav-cta" to={isRegister ? "/login" : "/register"} state={{ from }}>
             {isRegister ? "Sign in" : "Create account"}
           </Link>
         </div>
@@ -230,7 +232,7 @@ export function Login({ initialMode = "login" }: { initialMode?: "login" | "regi
 
             <p className="auth-switch">
               {isRegister ? "Already have an account?" : "No account yet?"}{" "}
-              <Link to={isRegister ? "/login" : "/register"}>{isRegister ? "Sign in" : "Create one"}</Link>
+              <Link to={isRegister ? "/login" : "/register"} state={{ from }}>{isRegister ? "Sign in" : "Create one"}</Link>
             </p>
 
             <p className="auth-agent-note">

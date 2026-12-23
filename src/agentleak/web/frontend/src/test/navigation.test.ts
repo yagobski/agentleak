@@ -3,7 +3,8 @@
 import { describe, expect, it } from "vitest"
 import { Folder } from "lucide-react"
 import { latestInWords } from "@/features/ProjectOverview"
-import { groupOf, groups, isCurrent, search, utilities, type Destination } from "@/layout/navigation"
+import { groupOf, groups, isCurrent, menuGroups, search, utilities, type Destination } from "@/layout/navigation"
+import { appPathOf } from "@/pages/ExtensionPage"
 import { projectTabs, resolveTab } from "@/lib/projectTabs"
 
 const pages = groups.flatMap((g) => g.items)
@@ -38,6 +39,33 @@ describe("main menu", () => {
     ])
     expect(utilities(false, [], true).slice(-1)[0].to).toBe("/docs")
     expect(utilities(false, [], false).slice(-1)[0].to).toMatch(/^https:\/\/www\.agentleak\.org\//)
+  })
+
+  it("places an extension page in the group it names, or in the lower menu", () => {
+    const pages = [
+      { label: "Certificates", path: "/certificates", module: "/x.js", section: "Testing" },
+      { label: "Team", path: "/team", module: "/x.js" },
+    ]
+    const menu = menuGroups(pages)
+    expect(menu.find((g) => g.label === "Testing")?.items.slice(-1)[0].to).toBe("/certificates")
+    expect(groupOf("/certificates", menu)?.label).toBe("Testing")
+    expect(groups.flatMap((g) => g.items).some((i) => i.to === "/certificates")).toBe(false)
+    expect(utilities(false, [], false, pages).map((d) => d.label)).toEqual(["Team", "Settings", "Documentation"])
+  })
+
+  it("turns a plain link into the app into a route, and leaves the others alone", () => {
+    const link = (href: string, extra = {}) => {
+      const url = new URL(href, "https://x.test")
+      return Object.assign({ origin: url.origin, pathname: url.pathname, search: url.search, hash: url.hash, target: "", hasAttribute: () => false }, extra) as unknown as HTMLAnchorElement
+    }
+    const to = (a: HTMLAnchorElement) => appPathOf(a, "https://x.test")
+    expect(to(link("/app/projects/p1?tab=runs#x"))).toBe("/projects/p1?tab=runs#x")
+    expect(to(link("/app"))).toBe("/")
+    expect(to(link("/apple"))).toBeNull()
+    expect(to(link("/docs"))).toBeNull()
+    expect(to(link("https://other.test/app/runs"))).toBeNull()
+    expect(to(link("/app/runs", { target: "_blank" }))).toBeNull()
+    expect(to(link("/app/runs", { hasAttribute: () => true }))).toBeNull()
   })
 
   it("searches pages by name or purpose and projects by name", () => {

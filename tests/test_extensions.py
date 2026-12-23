@@ -4,6 +4,9 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
 
 pytest.importorskip("fastapi")
@@ -13,7 +16,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from agentleak.core.store import Store  # noqa: E402
 from agentleak.web import extensions as ext_mod  # noqa: E402
 from agentleak.web.app import create_app  # noqa: E402
-from agentleak.web.extensions import Extension, Extensions  # noqa: E402
+from agentleak.web.extensions import APP_PATHS, Extension, Extensions, app_page  # noqa: E402
 
 LEAKY = {"events": [
     {"channel": "tool_call", "source": "agent", "target": "crm",
@@ -415,3 +418,30 @@ def test_without_terms_sign_up_is_unchanged_and_a_failing_listener_is_harmless(t
     client = _client(tmp_path / "b", Terms(raise_on_create=True))
     r = client.post("/api/auth/register", json={"email": "x@agentleak.local", "password": "long-enough-pw-1", "accept_terms": True})
     assert r.status_code == 200
+
+
+def test_an_app_page_is_named_in_meta_and_cannot_take_a_core_path_or_a_foreign_file(tmp_path):
+    class Pages(Extension):
+        name = "pages"
+
+        def meta(self):
+            return {"app_pages": [app_page("Reports", "/reports", "/files/page.js", section="Workspace")]}
+
+    client = TestClient(create_app(Store(str(tmp_path / "t.db")), extensions=[Pages()]))
+    page = client.get("/api/meta").json()["extensions"][0]["app_pages"][0]
+    assert (page["path"], page["module"], page["section"]) == ("/reports", "/files/page.js", "Workspace")
+    for path in ("/runs", "/", "reports", "/a/b", "/Reports", "/a b", ""):
+        with pytest.raises(ValueError):
+            app_page("Reports", path, "/files/page.js")
+    for file in ("https://example.com/x.js", "//example.com/x.js", ""):
+        with pytest.raises(ValueError):
+            app_page("Reports", "/reports", file)
+    with pytest.raises(ValueError):
+        app_page("Reports", "/reports", "/files/page.js", style="https://example.com/x.css")
+
+
+def test_every_route_of_the_app_is_kept_from_extension_pages():
+    """APP_PATHS is written by hand: hold it to the routes the app declares."""
+    main = Path(__file__).parents[1] / "src/agentleak/web/frontend/src/main.tsx"
+    routes = {p.split("/")[0] for p in re.findall(r'<Route path="/?([a-z][^"]*)"', main.read_text(encoding="utf-8"))}
+    assert routes == APP_PATHS

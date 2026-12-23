@@ -3,7 +3,7 @@
 import { Fragment, useEffect } from "react"
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom"
 import { ChevronsUpDown, LogOut, Settings } from "lucide-react"
-import { extensionLinks, useMeta } from "@/lib/meta"
+import { extensionLinks, extensionPages, useMeta } from "@/lib/meta"
 import { useAuth } from "@/lib/auth"
 import {
   Breadcrumb,
@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils"
 import { AgentLeakLogo } from "@/features/AgentLeakLogo"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { CrumbProvider, useCrumbState, useCrumbs, type Crumb } from "./crumbs"
-import { groupOf, groups, isCurrent, utilities, type Destination } from "./navigation"
+import { groupOf, isCurrent, menuGroups, utilities, type Destination, type NavGroup } from "./navigation"
 import { QuickJump } from "./QuickJump"
 
 /** One list of menu entries: router links for app pages, anchors for the rest. */
@@ -112,7 +112,7 @@ function AccountMenu() {
   )
 }
 
-function AppSidebar({ extras }: { extras: Destination[] }) {
+function AppSidebar({ menu, extras }: { menu: NavGroup[]; extras: Destination[] }) {
   const { pathname } = useLocation()
   const { setOpenMobile } = useSidebar()
   const meta = useMeta()
@@ -139,7 +139,7 @@ function AppSidebar({ extras }: { extras: Destination[] }) {
 
       <SidebarContent>
         <nav aria-label="Main" className="flex flex-1 flex-col">
-          {groups.map((group) => (
+          {menu.map((group) => (
             <SidebarGroup key={group.label || "home"}>
               {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
               <SidebarGroupContent>
@@ -168,11 +168,11 @@ function AppSidebar({ extras }: { extras: Destination[] }) {
   )
 }
 
-function SiteHeader({ extras }: { extras: Destination[] }) {
+function SiteHeader({ menu, extras }: { menu: NavGroup[]; extras: Destination[] }) {
   const trail = useCrumbState()
   const { pathname } = useLocation()
   // A top-level page says which part of the menu it sits in.
-  const group = groupOf(pathname)
+  const group = groupOf(pathname, menu)
   const crumbs: Crumb[] = group && trail.length === 1 ? [{ label: group.label }, ...trail] : trail
   return (
     <header className="platform-header sticky top-0 z-10 flex h-[52px] shrink-0 items-center gap-2 border-b border-border">
@@ -205,7 +205,7 @@ function SiteHeader({ extras }: { extras: Destination[] }) {
           </BreadcrumbList>
         </Breadcrumb>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <QuickJump extras={extras} />
+          <QuickJump menu={menu} extras={extras} />
           <ThemeToggle />
         </div>
       </div>
@@ -260,7 +260,9 @@ export function AppShell() {
   useSlashToSearch()
   // A hosted deployment declares its terms; the public docs then sit beside the app.
   const hosted = extensionLinks(meta, "terms").length > 0
-  const extras = utilities(!!user?.is_admin, user ? extensionLinks(meta, "app_links") : [], hosted)
+  const pages = extensionPages(meta)
+  const menu = menuGroups(pages)
+  const extras = utilities(!!user?.is_admin, user ? extensionLinks(meta, "app_links") : [], hosted, pages)
   return (
     <CrumbProvider>
       <SidebarProvider className="platform-shell">
@@ -270,9 +272,9 @@ export function AppShell() {
         >
           Skip to content
         </a>
-        <AppSidebar extras={extras} />
+        <AppSidebar menu={menu} extras={extras} />
         <SidebarInset className="platform-inset min-w-0">
-          <SiteHeader extras={extras} />
+          <SiteHeader menu={menu} extras={extras} />
           <main id="main" className="platform-content flex min-w-0 flex-1 flex-col p-4 lg:p-7">
             <ErrorBoundary key={pathname}>
               <Outlet />
