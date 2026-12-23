@@ -331,9 +331,78 @@ def se_personnummer(value: str) -> bool:
     return luhn(d)
 
 
+def no_fodselsnummer(value: str) -> bool:
+    """Norwegian fødselsnummer / D-nummer (Skatteetaten, Folkeregisteret):
+    DDMMYY, a three-digit individual number and two mod-11 control digits
+    (weights 3,7,6,1,8,9,4,5,2 and 5,4,3,2,7,6,5,4,3,2); a control digit of 10
+    is never issued. A D-number adds 40 to the day. Numbers issued from 2032
+    use a wider first control digit, which this does not accept."""
+    d = _digits(value)
+    if len(d) != 11:
+        return False
+    day, month = int(d[:2]), int(d[2:4])
+    if not 1 <= month <= 12 or not (1 <= day <= 31 or 41 <= day <= 71):
+        return False
+    for length, weights in ((9, (3, 7, 6, 1, 8, 9, 4, 5, 2)), (10, (5, 4, 3, 2, 7, 6, 5, 4, 3, 2))):
+        rest = sum(int(c) * w for c, w in zip(d[:length], weights, strict=True)) % 11
+        # A remainder of 1 gives 10, which no single digit equals.
+        if (11 - rest) % 11 != int(d[length]):
+            return False
+    return True
+
+
+_SG_WEIGHTS = (2, 7, 6, 5, 4, 3, 2)
+# Check-letter tables by series. The M series indexes its table from the end
+# (10 - remainder), so the table is written in the direction the M series reads.
+_SG_ST = "JZIHGFEDCBA"
+_SG_FG = "XWUTRQPNMLK"
+_SG_M = "KLJNPQRTUWX"
+
+
+def sg_nric_fin(value: str) -> bool:
+    """Singapore NRIC/FIN check letter (ICA for the format and prefixes;
+    Ngiam Shih Tung, "Fun with numbers" (2003), for the check-letter method,
+    which ICA has not published): a prefix S/T (citizens and permanent
+    residents) or F/G/M (foreigners), seven digits weighted 2,7,6,5,4,3,2,
+    4 added for T and G (3 for M), and the remainder mod 11 indexing the
+    series' letter table."""
+    raw = compact(value).upper()
+    if len(raw) != 9 or raw[0] not in "STFGM" or not _is_digits(raw[1:8]) or not raw[8].isalpha():
+        return False
+    total = sum(int(c) * w for c, w in zip(raw[1:8], _SG_WEIGHTS, strict=True))
+    if raw[0] in "TG":
+        total += 4
+    elif raw[0] == "M":
+        total += 3
+    index = total % 11
+    if raw[0] in "ST":
+        expected = _SG_ST[index]
+    elif raw[0] in "FG":
+        expected = _SG_FG[index]
+    else:
+        expected = _SG_M[10 - index]
+    return raw[8] == expected
+
+
 def _mod11_digit(digits: str, weights: tuple[int, ...]) -> int:
     rest = sum(int(c) * w for c, w in zip(digits, weights, strict=True)) % 11
     return 0 if rest < 2 else 11 - rest
+
+
+def pt_nif(value: str) -> bool:
+    """Portuguese tax identification number (NIF).
+
+    Nine digits, the last a control digit (Autoridade Tributária e Aduaneira,
+    Portal das Finanças). The modulo-11 rule over weights 9..2 is as described
+    at https://atractor.pt/mat/alg_controlo/nif_texto-_en.html: a result of 10
+    or 11 is written as 0.
+    """
+    digits = _digits(value)
+    if len(digits) != 9 or digits[0] == "0":
+        return False
+    total = sum(int(d) * w for d, w in zip(digits[:8], range(9, 1, -1), strict=True))
+    check = 11 - total % 11
+    return int(digits[8]) == (0 if check > 9 else check)
 
 
 def br_cpf(value: str) -> bool:
@@ -373,6 +442,19 @@ def au_tfn(value: str) -> bool:
     else:
         return False
     return sum(int(c) * w for c, w in zip(d, weights, strict=True)) % 11 == 0
+
+
+def za_id(value: str) -> bool:
+    """South African identity number (Department of Home Affairs; structure in
+    the OECD TIN sheet for South Africa): YYMMDD SSSS C A Z, thirteen digits.
+    C is 0 for a citizen, 1 for a permanent resident and 2 for a refugee; Z is
+    a Luhn check digit over the whole number."""
+    d = _digits(value)
+    if len(d) != 13:
+        return False
+    if not 1 <= int(d[2:4]) <= 12 or not 1 <= int(d[4:6]) <= 31:
+        return False
+    return d[10] in "012" and luhn(d)
 
 
 def ch_ahv(value: str) -> bool:
@@ -415,6 +497,6 @@ __all__ = [
     "IBAN_LENGTHS", "au_tfn", "base62", "be_national_number", "br_cnpj", "br_cpf",
     "ca_sin", "card_network", "ch_ahv", "compact", "crc32_token", "de_steuer_id", "fr_nir",
     "iban", "in_aadhaar", "iso7064_mod97", "it_codice_fiscale", "luhn", "nl_bsn",
-    "payment_card", "pl_pesel", "se_personnummer", "uk_nhs",
-    "us_ssn", "verhoeff",
+    "no_fodselsnummer", "payment_card", "pl_pesel", "pt_nif", "se_personnummer", "sg_nric_fin", "uk_nhs",
+    "us_ssn", "verhoeff", "za_id",
 ]

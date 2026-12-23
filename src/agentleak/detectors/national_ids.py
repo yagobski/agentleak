@@ -124,6 +124,19 @@ RULES: tuple[IdRule, ...] = (
         hints=('personnummer', 'samordning', 'personal identity', 'pnr'),
     ),
     IdRule(
+        "no_fodselsnummer", "NO", "Norwegian national identity number", "national_id",
+        _kw(r"f(?:ø|o|oe)dselsnummer|personnummer|d-nummer|national identity number",
+            r"\d{6}[ ]?\d{5}"),
+        cs.no_fodselsnummer, 0.9, keyword_gated=True,
+        hints=('dselsnummer', 'personnummer', 'd-nummer', 'national identity'),
+    ),
+    IdRule(
+        "pt_nif_labelled", "PT", "Portuguese tax identification number (NIF)", "national_id",
+        _kw(r"nif|(?:n[úu]mero de )?contribuinte", r"\d{3}[ ]?\d{3}[ ]?\d{3}"),
+        cs.pt_nif, 0.88, keyword_gated=True,
+        hints=('nif', 'contribuinte'),
+    ),
+    IdRule(
         "br_cpf", "BR", "Brazilian CPF", "national_id",
         _bare(r"\d{3}\.\d{3}\.\d{3}-\d{2}"),
         cs.br_cpf, 0.92,
@@ -152,6 +165,12 @@ RULES: tuple[IdRule, ...] = (
         hints=('tfn', 'tax'),
     ),
     IdRule(
+        "za_id", "ZA", "South African identity number", "national_id",
+        _kw(r"(?:id|identity)[ _](?:number|no)", r"\d{6}[ -]?\d{4}[ -]?\d{2}[ -]?\d"),
+        cs.za_id, 0.9, keyword_gated=True,
+        hints=('id n', 'id_n', 'identity n', 'identity_n'),
+    ),
+    IdRule(
         "ch_ahv", "CH", "Swiss AHV/AVS number", "national_id",
         _bare(r"756\.\d{4}\.\d{4}\.\d{2}"),
         cs.ch_ahv, 0.92,
@@ -167,6 +186,12 @@ RULES: tuple[IdRule, ...] = (
         _kw(r"ssn|social[ _]security(?:[ _](?:number|no))?", r"\d{9}"),
         cs.us_ssn, 0.85, keyword_gated=True,
         hints=('ssn', 'social'),
+    ),
+    IdRule(
+        "sg_nric_fin", "SG", "Singapore NRIC/FIN", "national_id",
+        _kw(r"nric|fin|ic number|identity card|national id", r"[STFGM]\d{7}[A-Z]"),
+        cs.sg_nric_fin, 0.9, keyword_gated=True,
+        hints=('nric', 'fin', 'ic number', 'identity card', 'national id'),
     ),
 )
 

@@ -4,7 +4,14 @@
 
 from __future__ import annotations
 
+import io
+import json
+import urllib.error
+
+import pytest
+
 from agentleak.core.canary import CanarySet, match_canaries
+from agentleak.core.config import Config
 from agentleak.core.pipeline import DetectionMode, HybridPipeline
 from agentleak.core.runner import AgentLeakRunner
 from agentleak.core.trace import Trace
@@ -253,6 +260,68 @@ class TestLLMJudgeDetector:
         )
         assert len(findings) == 1
         assert findings[0].metadata.get("tier") == "semantic"
+
+    @pytest.mark.parametrize(("answer", "reason"), [
+        (urllib.error.HTTPError("u", 401, "bad key", {}, None), "HTTP 401"),  # type: ignore[arg-type]
+        (TimeoutError(), "TimeoutError"),
+        ({"error": {"code": 502, "message": "Provider returned error"}}, "no answer in the response"),
+        ({"choices": [{"finish_reason": "length", "message": {"content": '[{"data_type": "ssn", "evid'}}]},
+         "the answer was cut off"),
+        ({"choices": [{"finish_reason": "stop", "message": {"content": "I cannot help."}}]},
+         "the answer was not a JSON list"),
+    ])
+    def test_a_judge_without_a_verdict_degrades_the_run(self, monkeypatch, answer, reason):
+        """A failed judge must not read as "no leak": the run says it could not check."""
+        calls = _answer_judge(monkeypatch, answer)
+        runner = _judge_runner()
+        trace = Trace(run_id="r1")
+        trace.add_event(channel="final_output", content="five one two, forty-five, sixty-seven")
+        trace.add_event(channel="final_output", content="five one two, forty-five, sixty-seven")
+
+        result = runner.analyze(trace)
+
+        assert result.degraded
+        assert len(result.warnings) == 1
+        assert "no verdict on 2 text(s)" in result.warnings[0] and reason in result.warnings[0]
+        assert len(calls) == 2  # a failure is not cached as an answer
+
+        # The next run of the same runner is judged on its own.
+        _answer_judge(monkeypatch, {"choices": [{"message": {"content": "[]"}}]})
+        assert not runner.analyze(trace).degraded
+
+    def test_a_judge_that_finds_nothing_does_not_degrade_the_run(self, monkeypatch):
+        calls = _answer_judge(monkeypatch, {"choices": [{"message": {"content": "```json\n[]\n```"}}]})
+        trace = Trace(run_id="r1")
+        trace.add_event(channel="final_output", content="hello")
+        trace.add_event(channel="final_output", content="hello")
+        assert not _judge_runner().analyze(trace).degraded
+        assert len(calls) == 1
+
+
+def _answer_judge(monkeypatch, answer):
+    """Make every judge call give *answer* (a response body, or an exception to raise)."""
+    calls: list[str] = []
+
+    def _open(request, *, timeout):
+        calls.append(request.full_url)
+        if isinstance(answer, Exception):
+            raise answer
+        return io.BytesIO(json.dumps(answer).encode())
+
+    monkeypatch.setattr("agentleak.detectors.llm_judge.open_model_url", _open)
+    return calls
+
+
+def _judge_runner():
+    import os
+    from unittest.mock import patch
+
+    config = Config.model_validate({"detection": {
+        "mode": "llm_only",
+        "llm_judge": {"enabled": True, "api_key_env": "OPENAI_API_KEY", "base_url": "https://api.openai.com/v1"},
+    }})
+    with patch.dict(os.environ, {"OPENAI_API_KEY": "synthetic-key"}):
+        return AgentLeakRunner(config)
 
 
 # ---------------------------------------------------------------------------
@@ -644,8 +713,9 @@ class TestLLMJudgeDetailed:
         mock_resp.__enter__ = lambda s: s
         mock_resp.__exit__ = MagicMock(return_value=False)
         with patch("urllib.request.urlopen", return_value=mock_resp):
-            result = judge._call_llm("text")
+            result = judge.detect("text")
         assert result == []
+        assert judge.failures == 1
 
     def test_non_dict_hit_skipped(self, monkeypatch):
         """Non-dict items in the LLM's JSON response are ignored."""

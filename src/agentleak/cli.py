@@ -104,7 +104,7 @@ def init(
         help="Also write a CI privacy gate: the workflow, a starter policy and a README badge.",
     ),
     ci_provider: str = typer.Option(
-        "github", "--ci-provider", help="CI system for --ci: github, gitlab or jenkins.",
+        "github", "--ci-provider", help="CI system for --ci: github, gitlab, jenkins or circleci.",
     ),
 ) -> None:
     """Scaffold an AgentLeak project (config + folders + a sample trace)."""
@@ -1375,6 +1375,7 @@ def history(
     project: str = typer.Argument(..., help="Project name."),
     limit: int = typer.Option(50, "--limit", "-n", help="Max runs to show."),
     db_path: str | None = typer.Option(None, "--db", help="Path to agentleak.db (default: ~/.agentleak/)."),
+    fmt: str = typer.Option("text", "--format", "-f", help="text | json."),
 ) -> None:
     """Show the score progression history for a project."""
     import datetime
@@ -1384,10 +1385,13 @@ def history(
     store = Store(db_path) if db_path else Store()
     proj = store.get_project_by_name(project)
     if not proj:
-        secho(f"✗ Project '{project}' not found.", fg=typer.colors.RED)
+        secho(f"✗ Project '{project}' not found.", fg=typer.colors.RED, err=fmt == "json")
         raise typer.Exit(code=1)
 
     runs = store.run_history(proj["id"], limit=limit)
+    if fmt == "json":
+        echo(json.dumps({"project": proj["name"], "runs": runs}, indent=2))
+        return
     if not runs:
         secho(f"No runs found for project '{project}'.", fg=typer.colors.YELLOW)
         return
@@ -1443,6 +1447,7 @@ def compare(
     run_a: str = typer.Argument(..., help="First run ID (baseline)."),
     run_b: str = typer.Argument(..., help="Second run ID (comparison)."),
     db_path: str | None = typer.Option(None, "--db", help="Path to agentleak.db."),
+    fmt: str = typer.Option("text", "--format", "-f", help="text | json."),
 ) -> None:
     """Compare two runs side by side and show score/RI/compliance deltas."""
     from typing import Any as _Any
@@ -1452,13 +1457,35 @@ def compare(
     store = Store(db_path) if db_path else Store()
     result = store.compare_runs(run_a, run_b)
     if result is None:
-        secho("✗ One or both run IDs not found.", fg=typer.colors.RED)
+        secho("✗ One or both run IDs not found.", fg=typer.colors.RED, err=fmt == "json")
         raise typer.Exit(code=1)
 
     a, b, diff = result["run_a"], result["run_b"], result["diff"]
 
     ver_a = (a.get("report") or {}).get("score_version") or "unknown"
     ver_b = (b.get("report") or {}).get("score_version") or "unknown"
+    total_a = a.get("report", {}).get("summary", {}).get("total_findings", 0)
+    total_b = b.get("report", {}).get("summary", {}).get("total_findings", 0)
+    if fmt == "json":
+        def _side(run: dict[str, _Any], findings: int) -> dict[str, _Any]:
+            return {
+                "id": run["id"],
+                "label": run.get("label") or "",
+                "score_version": (run.get("report") or {}).get("score_version"),
+                "privacy_score": run["privacy_score"],
+                "risk_index": run["risk_index"],
+                "leaked_secrets": run["leaked_secrets"],
+                "total_findings": findings,
+                "blocked": run["blocked"],
+            }
+
+        echo(json.dumps({
+            "run_a": _side(a, total_a),
+            "run_b": _side(b, total_b),
+            "score_versions_differ": ver_a != ver_b,
+            "diff": diff,
+        }, indent=2))
+        return
     if ver_a != ver_b:
         secho(
             f"Warning: comparing runs from different score_version values "
@@ -1494,8 +1521,6 @@ def compare(
     _row("Privacy score", a["privacy_score"], b["privacy_score"], diff["delta_score"])
     _row("Risk Index (RI)", a["risk_index"], b["risk_index"], diff["delta_ri"], invert=True)
     _row("Leaked secrets", a["leaked_secrets"], b["leaked_secrets"], diff["delta_leaked"], invert=True)
-    total_a = a.get("report", {}).get("summary", {}).get("total_findings", 0)
-    total_b = b.get("report", {}).get("summary", {}).get("total_findings", 0)
     _row("Total findings", total_a, total_b, diff["delta_findings"], invert=True)
     _row("Blocked", "yes" if a["blocked"] else "no", "yes" if b["blocked"] else "no", None)
 

@@ -22,6 +22,7 @@ from . import checksums
 from ._text import MONTHS as _MONTHS
 from ._text import SubstringIndex, inside_blob
 from .context import matches_for as context_matches
+from .imei import scan as scan_imeis
 from .names import full_names
 from .national_ids import scan as scan_national_ids
 from .vehicle import scan as scan_vins
@@ -87,12 +88,25 @@ PHONE_LABELLED_RE = re.compile(
     r"tel[ée]fono|m[óo]vil|celular|telefon|handy|telefone|cellulare|whatsapp)(?:\s*(?:no\.?|number|n[°º]))?"
     r"(?!\w)[\s:=#.]{0,4}(\+?\(?\d[\d\s().\-]{5,18}\d)(?![\d-])"
 )
-IP_RE = re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")
+# Four numbers inside a longer dotted number are part of an OID, not an address.
+# A single extra group can also be the port as tcpdump prints it
+# ("203.0.113.7.443"), so the address before it still counts, unless the first
+# number is 0, 1 or 2 (every OID starts with one) and the group is short.
+IP_RE = re.compile(
+    r"(?<!\d\.)\b(?![0-2]\.(?:\d{1,3}\.){3}\d{1,3}(?!\d))"
+    r"(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b"
+    r"(?!\.\d+\.\d)"
+)
 # IPv6 in expanded/partly-compressed form. Requires at least four groups so we
 # never mistake a clock time (12:34:56) for an address; precision over recall.
 IPV6_RE = re.compile(
     r"\b(?:[A-Fa-f0-9]{1,4}:){3,7}[A-Fa-f0-9]{1,4}\b"
     r"|\b(?:[A-Fa-f0-9]{1,4}:){1,6}:[A-Fa-f0-9]{1,4}\b"
+)
+# Six pairs of hex digits are a MAC address and sixteen are an MD5 fingerprint.
+# IPV6_RE accepts both shapes (the fingerprint as two addresses of eight groups).
+_MAC_OR_MD5_RE = re.compile(
+    r"(?:[A-Fa-f0-9]{2}:){5}(?:(?:[A-Fa-f0-9]{2}:){10})?[A-Fa-f0-9]{2}(?![A-Fa-f0-9]|:[A-Fa-f0-9:])"
 )
 # "+35236450.6" is a signed decimal number, not "+352" and a phone number.
 _SIGNED_DECIMAL_RE = re.compile(r"[+-]?\d+[.,]\d+")
@@ -103,6 +117,11 @@ _VERSION_PREFIX_RE = re.compile(
     r"\b(?:version|ver|build|release|rev|firmware|fw|protocol|schema|api|package|pkg|"
     r"(?:upgraded|updated|downgraded|bumped|pinned)(?:\s+\w+){0,3}\s+to)\b"
     r"(?:[\s:v.]*|\s+[\w.-]+\s+v?)$",
+    re.IGNORECASE,
+)
+# "section 3.1.4.1" is a numbered part of a document, not an address.
+_DOCUMENT_PREFIX_RE = re.compile(
+    r"(?:\b(?:section|clause|paragraph|article|chapter|figure|table)s?|§)\s*$",
     re.IGNORECASE,
 )
 # 12 to 19 digits, optionally grouped. Not when the run continues with another
@@ -352,6 +371,17 @@ class PIIDetector(Detector):
                 rule="vin_check_digit" if valid else "vin_labelled",
             ))
 
+        for imei, span in scan_imeis(text):
+            id_list.append(span)
+            matches.append(self._match(
+                data_type="imei",
+                severity=Severity.MEDIUM,
+                confidence=0.9,
+                matched_value=imei,
+                recommendation="Send a device reference your system issues, not the IMEI.",
+                rule="imei_labelled_luhn",
+            ))
+
         id_spans = _SpanSet(id_list)
 
         _check_budget()
@@ -459,8 +489,9 @@ class PIIDetector(Detector):
 
         _check_budget()
         for m in IP_RE.finditer(text):
-            # Skip version strings like "version 1.2.3.4" — not a client IP.
-            if _VERSION_PREFIX_RE.search(text[max(0, m.start() - 32):m.start()]):
+            # Skip "version 1.2.3.4" and "section 3.1.4.1" — not a client IP.
+            before = text[max(0, m.start() - 32):m.start()]
+            if _VERSION_PREFIX_RE.search(before) or _DOCUMENT_PREFIX_RE.search(before):
                 continue
             matches.append(self._match(
                 data_type="ip_address", severity=Severity.LOW, confidence=0.6,
@@ -469,7 +500,14 @@ class PIIDetector(Detector):
             ))
 
         _check_budget()
+        not_ip_until = 0
         for m in IPV6_RE.finditer(text):
+            if m.start() < not_ip_until:
+                continue
+            hex_pairs = _MAC_OR_MD5_RE.match(text, m.start())
+            if hex_pairs:
+                not_ip_until = hex_pairs.end()
+                continue
             # "2022-02-22:11:30:00" holds "22:11:30:00": a clock time, not an
             # address. Found in the InjecAgent pack, 0.18.0 reported it.
             if _CLOCK_LIKE_RE.fullmatch(m.group(0)):

@@ -56,8 +56,8 @@ measurement, with a development and a held-out half, is in
 
 A shape says a string looks like an identifier; a check digit says it was built
 by the issuer's algorithm. `agentleak/detectors/checksums.py` implements the
-algorithms from their public specifications, and `national_ids.py` holds 15
-rules (13 formats, 12 countries). Where the shape alone is not distinctive —
+algorithms from their public specifications, and `national_ids.py` holds 21
+rules (18 formats, 17 countries). Where the shape alone is not distinctive —
 nine or eleven bare digits are also order numbers — the rule also needs the
 naming keyword a few characters before the value.
 
@@ -71,10 +71,14 @@ naming keyword a few characters before the value.
 | `be_national_number`, `…_labelled` | Belgium, national register number | 97 − (n mod 97), 2000+ variant | formatted: no; bare: yes |
 | `pl_pesel` | Poland, PESEL | weights 1-3-7-9, month carries century | yes |
 | `se_personnummer` | Sweden, personnummer | Luhn on 10 digits, coordination days 61–91 | yes |
+| `no_fodselsnummer` | Norway, fødselsnummer and D-nummer | two mod-11 digits, weights 3,7,6,1,8,9,4,5,2 and 5,4,3,2,7,6,5,4,3,2; date | yes |
+| `pt_nif_labelled` | Portugal, NIF | mod 11, weights 9..2 | yes |
 | `br_cpf`, `br_cpf_labelled` | Brazil, CPF | two mod-11 digits | formatted: no; bare: yes |
 | `br_cnpj` | Brazil, CNPJ (reported as `business_identifier`, level 1) | two mod-11 digits | no |
 | `in_aadhaar` | India, Aadhaar | Verhoeff | yes |
 | `au_tfn` | Australia, tax file number | weighted mod 11 | yes |
+| `za_id` | South Africa, identity number | Luhn, date of birth, citizenship digit 0 to 2 | yes |
+| `sg_nric_fin` | Singapore, NRIC/FIN (S/T/F/G/M series) | mod 11, prefix offset, series letter table | yes |
 | `us_ssn_labelled` | US SSN written as nine bare digits | SSA issuance rules | yes |
 
 National identifiers are reported as `national_id`, AgentRisk level 4, like
@@ -89,13 +93,13 @@ test. Placeholders that cannot be a value (`sk-xxxx…`, `****`, `<your-key>`,
 
 ### Provider token formats
 
-`agentleak/detectors/secret_rules.py` holds 42 rules for 41 providers, each a
+`agentleak/detectors/secret_rules.py` holds 43 rules for 42 providers, each a
 distinctive prefix with a fixed or bounded length and alphabet, written from
 the vendor's documentation and cross-checked against gitleaks (MIT) and
 detect-secrets (Apache-2.0); see [detection-sources.md](detection-sources.md).
 Cloud: AWS temporary keys, GCP OAuth client secrets, Google OAuth access
 tokens, Azure AD client secrets, Azure Storage account keys, DigitalOcean,
-Cloudflare Origin CA, Databricks, Heroku, Supabase, HashiCorp Vault. Code and
+Cloudflare Origin CA, Databricks, Heroku, Supabase, HashiCorp Vault, Doppler. Code and
 packages: GitLab (all token types), GitLab runner registration, npm (CRC32),
 PyPI, Docker Hub, Atlassian, Linear, Postman. Messaging: Slack app, config and
 webhook tokens, Discord bot tokens and webhooks, Telegram bots, Twilio,
