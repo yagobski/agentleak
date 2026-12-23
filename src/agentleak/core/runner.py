@@ -382,6 +382,7 @@ def _annotate_provenance(
                 "passed through an event without being detected there is not on its path."
             )
     for finding in findings:
+        _check_budget()
         key = canonical_form(finding.matched_value)
         if not key:
             continue
@@ -453,6 +454,7 @@ def _add_obscured_copies(
 
     out = list(findings)
     for copy in copies:
+        _check_budget()
         event = events[copy.event_index]
         template = templates[canonical_form(copy.value)]
         if copy.transform == "reversed" and unique_ids:
@@ -571,6 +573,7 @@ def _add_verbatim_copies(
     out = list(findings)
     counter = len(findings)
     for index, value in copies:
+        _check_budget()
         event = events[index]
         canon = canonical_form(value)
         if any(canon in seen or seen in canon for seen in reported.get(event.event_id, ())):
