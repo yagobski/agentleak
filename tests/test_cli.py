@@ -318,9 +318,40 @@ def test_compare_improvement(tmp_path):
     db_path, runs = _make_db_with_runs(tmp_path)
     id_a, id_b = runs[0]["id"], runs[2]["id"]
     result = runner.invoke(app, ["compare", id_a, id_b, "--db", db_path])
-    assert result.exit_code == 0
+    assert result.exit_code == 0, result.output
     assert "IMPROVED" in result.stdout
     assert "Blocker resolved" in result.stdout
+    assert "score_version" not in result.stderr
+
+
+def test_compare_warns_on_different_score_versions(tmp_path):
+    import sqlite3
+
+    db_path, runs = _make_db_with_runs(tmp_path)
+    id_a, id_b = runs[0]["id"], runs[2]["id"]
+    with sqlite3.connect(db_path) as conn:
+        row_a = conn.execute("SELECT report FROM runs WHERE id = ?", (id_a,)).fetchone()
+        rep_a = json.loads(row_a[0])
+        rep_a["score_version"] = "0.9"
+        conn.execute("UPDATE runs SET report = ? WHERE id = ?", (json.dumps(rep_a), id_a))
+        row_b = conn.execute("SELECT report FROM runs WHERE id = ?", (id_b,)).fetchone()
+        rep_b = json.loads(row_b[0])
+        rep_b["score_version"] = "1.0"
+        conn.execute("UPDATE runs SET report = ? WHERE id = ?", (json.dumps(rep_b), id_b))
+        conn.commit()
+
+    diff_res = runner.invoke(app, ["compare", id_a, id_b, "--db", db_path])
+    assert diff_res.exit_code == 0, diff_res.output
+    assert "0.9" in diff_res.stderr and "1.0" in diff_res.stderr
+
+    with sqlite3.connect(db_path) as conn:
+        rep_a.pop("score_version", None)
+        conn.execute("UPDATE runs SET report = ? WHERE id = ?", (json.dumps(rep_a), id_a))
+        conn.commit()
+
+    miss_res = runner.invoke(app, ["compare", id_a, id_b, "--db", db_path])
+    assert miss_res.exit_code == 0, miss_res.output
+    assert "unknown" in miss_res.stderr and "1.0" in miss_res.stderr
 
 
 def test_compare_regression(tmp_path):

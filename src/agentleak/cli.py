@@ -1428,6 +1428,16 @@ def compare(
 
     a, b, diff = result["run_a"], result["run_b"], result["diff"]
 
+    ver_a = (a.get("report") or {}).get("score_version") or "unknown"
+    ver_b = (b.get("report") or {}).get("score_version") or "unknown"
+    if ver_a != ver_b:
+        secho(
+            f"Warning: comparing runs from different score_version values "
+            f"({ver_a} vs {ver_b}).",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
+
     secho("\nRun comparison", bold=True)
     echo(f"  A (baseline) : {a['id']}  {a.get('label') or ''}".rstrip())
     echo(f"  B (current)  : {b['id']}  {b.get('label') or ''}".rstrip())
