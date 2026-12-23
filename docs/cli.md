@@ -7,7 +7,7 @@ version's complete help output.
 | --- | --- |
 | `version` | Print the package version. |
 | `selftest` | Test an agent for privacy leaks locally and get one versioned JSON document: engine check (no arguments), `--trace FILE\|DIR\|-`, `--cmd "AGENT"`, `--code PATH`, `--status`. See [selftest-agents.md](selftest-agents.md). |
-| `init [PATH]` | Scaffold configuration, folders and a sample trace. `--force` overwrites the configuration and sample trace. `--ci` writes a CI privacy gate instead (GitHub Actions workflow, starter policy, sample trace) and prints a README badge; `--ci-provider gitlab` writes a GitLab CI job and `--ci-provider jenkins` writes a Jenkinsfile. See [ci-gate.md](ci-gate.md). |
+| `init [PATH]` | Scaffold configuration, folders and a sample trace. `--force` overwrites the configuration and sample trace. `--ci` writes a CI privacy gate instead (GitHub Actions workflow, starter policy, sample trace) and prints a README badge; `--ci-provider gitlab` writes a GitLab CI job, `--ci-provider jenkins` writes a Jenkinsfile and `--ci-provider circleci` writes `.circleci/config.yml`. See [ci-gate.md](ci-gate.md). |
 | `validate CONFIG` | Validate configuration; `--trace` also validates a trace. |
 | `scenarios` | List built-in scenarios and sensitive-data domains, the bundled packs with `--packs`, or one pack with `--pack ID` or `--pack FILE.json`. Validate a local pack with `--check FILE`. Add `--json` for machine-readable output. |
 | `agent-card` | Print AgentLeak's own A2A agent card offline — no server needed. |
@@ -19,8 +19,8 @@ version's complete help output.
 | `report` | Re-render a saved JSON report. |
 | `scan` | Scan source code locally, from ZIP or GitHub. |
 | `redact` | Sanitize sensitive values out of text — detection's defensive counterpart. |
-| `history` | Show stored project progression. |
-| `compare` | Compare two stored runs. |
+| `history` | Show stored project progression. Add `--format json` for the project name and its runs as one JSON document. |
+| `compare` | Compare two stored runs. Add `--format json` for the run ids, score versions and differences as one JSON document. |
 | `serve` | Start the local web interface; `--local` skips sign-in (loopback only). |
 | `mcp` | Serve AgentLeak to coding agents over MCP (`pip install "agentleak[mcp]"`). |
 | `proxy -- CMD…` | Guard an MCP server: allow, redact or block each tool call before it is sent. |
@@ -226,7 +226,9 @@ workspace then belongs to whoever can reach the port.
 ```bash
 agentleak report --input reports/run.json --format html,markdown
 agentleak history support-bot --limit 20
+agentleak history support-bot --format json
 agentleak compare RUN_A RUN_B
+agentleak compare RUN_A RUN_B --format json
 ```
 
 The report command does not re-run detection. Keep source JSON protected.

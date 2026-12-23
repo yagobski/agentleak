@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from agentleak.core.detector import Severity, redact
 from agentleak.detectors import build_detectors
 from agentleak.detectors.custom import CustomDetector, CustomRule
@@ -222,9 +224,72 @@ def test_pii_ipv4_version_string_not_flagged():
     assert "ip_address" in _types(d, "client connected from 203.0.113.42")
 
 
+def test_pii_dotted_section_number_is_not_an_ip_address():
+    d = PIIDetector()
+    for word in ("section", "Sections", "clause", "paragraph", "article",
+                 "chapter", "figure", "Table", "§", "§§"):
+        assert "ip_address" not in _types(d, f"see {word} 3.1.4.1 of the manual"), word
+    assert "ip_address" not in _types(d, "see §3.1.4.1")
+    # Another word before the address, or a document word further back.
+    assert "ip_address" in _types(d, "client 203.0.113.7")
+    assert "ip_address" in _types(d, "the section about client 203.0.113.7")
+    assert "ip_address" in _types(d, "intersection 203.0.113.7")
+def test_pii_oid_is_not_an_ip_address():
+    d = PIIDetector()
+    for oid in ("1.3.6.1.2.1.1.5.0", ".1.3.6.1.2.1.1.5.0", "1.3.6.1.4", "2.5.29.17.1",
+                "1.3.6.1.4.1.311.21.7", "1.2.840.113549.1.1.11", "1.3.6.1.25623.1.0"):
+        assert "ip_address" not in _types(d, f"snmpwalk {oid} finished"), oid
+        assert "ip_address" not in _types(d, f"the OID is {oid}."), oid
+
+
+def test_pii_ipv4_next_to_punctuation_is_still_found():
+    for text in (
+        "The server is 203.0.113.7.",
+        "Servers: 203.0.113.7, 203.0.113.8",
+        "http://203.0.113.7:8080/path",
+        "10.0.0.1/24",
+        "client=203.0.113.7;",
+        "203.0.113.7...",
+        "Step 2. 203.0.113.7 answered",
+        "IP 203.0.113.7.51234 > 198.51.100.4.8080: Flags [S]",  # tcpdump: address.port
+    ):
+        values = [m.matched_value for m in PIIDetector().detect(text) if m.data_type == "ip_address"]
+        assert values and all(v.count(".") == 3 for v in values), text
+
+
 def test_pii_ipv6_does_not_match_clock_time():
     d = PIIDetector()
     assert "ip_address" not in _types(d, "the meeting is at 12:34:56 today")
+
+
+def test_pii_ipv4_with_a_short_tcpdump_port_is_still_found():
+    for address in ("203.0.113.7", "10.0.0.1"):
+        for port in ("53", "443", "8080"):
+            text = f"IP {address}.{port} > gateway: Flags [S]"
+            assert [m.matched_value for m in PIIDetector().detect(text)
+                    if m.data_type == "ip_address"] == [address], text
+
+
+def test_pii_mac_address_and_md5_fingerprint_are_not_ip_addresses():
+    d = PIIDetector()
+    fingerprint = "16:27:ac:a5:76:28:2d:36:63:1b:56:4d:eb:df:a6:48"
+    assert "ip_address" not in _types(d, "MAC address 00:1A:2B:3C:4D:5E")
+    assert "ip_address" not in _types(d, f"SSH key fingerprint is MD5:{fingerprint}")
+    assert "ip_address" not in _types(d, f"key {fingerprint}, comment laptop")
+
+
+@pytest.mark.parametrize("address", [
+    "2001:db8::1",
+    "2001:0db8:85a3:0000:0000:8a2e:0370:7334",
+    "fe80::1ff:fe23:4567:890a",
+    # Groups of two digits, and still an address: eight groups, or compressed.
+    "20:01:0d:b8:00:00:00:01",
+    "20:01:0d:b8:00:01::5",
+])
+def test_pii_ipv6_is_found_next_to_mac_address(address):
+    found = [m.matched_value for m in PIIDetector().detect(f"00:1A:2B:3C:4D:5E has {address}")
+             if m.data_type == "ip_address"]
+    assert found and all(value in address for value in found)
 
 
 def test_pii_detects_uk_nino():

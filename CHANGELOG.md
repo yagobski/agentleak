@@ -6,11 +6,35 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The PII detector recognises more national identifiers, each only next to
+  a label and with a valid check digit or letter: the Norwegian fødselsnummer
+  and D-number (`no_fodselsnummer`), the Portuguese NIF (`pt_nif_labelled`), the
+  Singapore NRIC and FIN (`sg_nric_fin`) and the South African identity number
+  (`za_id`).
+- The PII detector recognises a labelled IMEI with a valid Luhn check digit
+  (data type `imei`, level 2).
+- A secret rule for Doppler tokens (`doppler_token`), all published types.
+- `agentleak history` and `agentleak compare` accept `--format json`.
+- `agentleak init --ci --ci-provider circleci` writes `.circleci/config.yml`.
+
+The new detection rules may change scores on user traces.
+
 ### Changed
 
 - The Node.js SDK is named `agentleak-sdk` on npm. Earlier entries and
   documentation called it `@agentleak/sdk`, a name that was never published.
 - The Inspect AI scorer is on PyPI as `inspect-agentleak`.
+
+### Fixed
+
+- A run is marked degraded when the LLM judge gives no verdict (HTTP error,
+  timeout, cut or unreadable answer). It used to count as "nothing found", and
+  the failure was cached.
+- The PII detector no longer reports as an IP address a MAC address, an MD5
+  fingerprint, a dotted section number ("section 3.1.4.1", "§ 3.1.4.1") or part
+  of an OID (`1.3.6.1.2.1.1.5.0`).
 
 ## [0.33.0] - 2026-12-23
 
