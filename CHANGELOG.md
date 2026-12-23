@@ -6,6 +6,8 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.34.1] - 2026-12-23
+
 ### Changed
 
 - The web app has a refreshed design: a white and indigo light theme, a matching
