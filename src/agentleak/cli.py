@@ -1149,7 +1149,7 @@ def _print_result(result: AnalysisResult, written: dict[str, str]) -> None:
     verdict_color = _VERDICT_COLORS.get(result.verdict, typer.colors.WHITE)
 
     echo("")
-    secho("AgentLeak Privacy Report (AgentRisk scoring)", bold=True)
+    secho(f"AgentLeak Privacy Report (AgentRisk scoring, score version {data['score_version']})", bold=True)
     echo(f"Agent: {result.agent_name} · run: {result.run_id} · events: {result.event_count}")
     echo("")
     # Words first: did anything leak, what, where, what to change.

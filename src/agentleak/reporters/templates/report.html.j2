@@ -268,7 +268,8 @@
   {% endif %}
   {% endif %}
 
-  <footer>Generated locally by AgentLeak OSS · no data left this machine.</footer>
+  <footer>Generated locally by AgentLeak OSS · no data left this machine.
+    {%- if d.score_version %}<br>Score version {{ d.score_version }} · report schema {{ d.version }}{% endif %}</footer>
 </div>
 </body>
 </html>

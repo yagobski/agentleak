@@ -18,6 +18,7 @@ from .agentrisk import BASELINE_CHANNELS, LEVEL_LABELS
 from .detector import Finding, Severity
 from .privacy_policy import PolicyEvaluation
 from .scoring import Score, badge_for_level
+from .versions import REPORT_SCHEMA_VERSION, SCORE_VERSION
 
 # Standard, channel-level guidance surfaced when a given channel leaks
 # (spec section 13.4). Keyed by channel.
@@ -322,8 +323,11 @@ class AnalysisResult:
         leaked = self.leaked_findings()
         data: dict[str, Any] = {
             "report": "agentleak",
-            "version": 2,
+            "version": REPORT_SCHEMA_VERSION,
             "scoring": "agentrisk",
+            # Which version of the scoring function produced the numbers
+            # below (docs/stability.md). Not the package version.
+            "score_version": SCORE_VERSION,
             "project": self.project_name,
             "run_id": self.run_id,
             "agent_name": self.agent_name,

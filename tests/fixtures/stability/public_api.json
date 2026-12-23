@@ -1,0 +1,3045 @@
+{
+  "cli": {
+    "arguments": [],
+    "commands": {
+      "admin": {
+        "arguments": [],
+        "commands": {
+          "list-users": {
+            "arguments": [],
+            "options": []
+          },
+          "reset-password": {
+            "arguments": [
+              "email"
+            ],
+            "options": [
+              "--password"
+            ]
+          }
+        },
+        "options": []
+      },
+      "agent-card": {
+        "arguments": [],
+        "options": []
+      },
+      "bench": {
+        "arguments": [],
+        "commands": {
+          "ablate-scope": {
+            "arguments": [
+              "target"
+            ],
+            "options": [
+              "--out",
+              "-o"
+            ]
+          },
+          "capsule": {
+            "arguments": [
+              "run"
+            ],
+            "options": [
+              "--output",
+              "-o"
+            ]
+          },
+          "compare": {
+            "arguments": [
+              "run_a",
+              "run_b"
+            ],
+            "options": [
+              "--force",
+              "--input",
+              "--metric",
+              "--models",
+              "--out",
+              "--packs",
+              "-o"
+            ]
+          },
+          "export": {
+            "arguments": [
+              "run"
+            ],
+            "options": [
+              "--format",
+              "--out",
+              "-f",
+              "-o"
+            ]
+          },
+          "init": {
+            "arguments": [
+              "path"
+            ],
+            "options": [
+              "--force",
+              "--name",
+              "--quick"
+            ]
+          },
+          "properties": {
+            "arguments": [],
+            "options": [
+              "--seed",
+              "--trials"
+            ]
+          },
+          "repin": {
+            "arguments": [
+              "manifest"
+            ],
+            "options": []
+          },
+          "run": {
+            "arguments": [
+              "manifest"
+            ],
+            "options": [
+              "--allow-drift",
+              "--dataset",
+              "--fail-under",
+              "--fresh",
+              "--input",
+              "--models",
+              "--out",
+              "--pack",
+              "--quiet",
+              "--scenario",
+              "-o",
+              "-q"
+            ]
+          },
+          "score-corpus": {
+            "arguments": [
+              "file"
+            ],
+            "options": [
+              "--derive",
+              "--json",
+              "--no-detect",
+              "--out",
+              "--sensitivity",
+              "--weights",
+              "-o"
+            ]
+          },
+          "show": {
+            "arguments": [
+              "run"
+            ],
+            "options": []
+          },
+          "verify": {
+            "arguments": [
+              "capsule"
+            ],
+            "options": [
+              "--no-rerun"
+            ]
+          }
+        },
+        "options": []
+      },
+      "certify": {
+        "arguments": [],
+        "options": [
+          "--agent",
+          "--artifact",
+          "--bind",
+          "--cloud",
+          "--domain",
+          "--format",
+          "--key-file",
+          "--list",
+          "--name",
+          "--port",
+          "--publish",
+          "--release",
+          "--wait",
+          "-a",
+          "-f"
+        ]
+      },
+      "compare": {
+        "arguments": [
+          "run_a",
+          "run_b"
+        ],
+        "options": [
+          "--db"
+        ]
+      },
+      "evidence": {
+        "arguments": [
+          "path"
+        ],
+        "options": [
+          "--expect-head",
+          "--format",
+          "--keygen",
+          "--public-key",
+          "--verify",
+          "-f"
+        ]
+      },
+      "history": {
+        "arguments": [
+          "project"
+        ],
+        "options": [
+          "--db",
+          "--limit",
+          "-n"
+        ]
+      },
+      "import": {
+        "arguments": [
+          "file"
+        ],
+        "options": [
+          "--config",
+          "--fail-under",
+          "--format",
+          "--from",
+          "--input",
+          "--output",
+          "--quiet",
+          "--report-dir",
+          "--score",
+          "-c",
+          "-f",
+          "-o",
+          "-q"
+        ]
+      },
+      "init": {
+        "arguments": [
+          "path"
+        ],
+        "options": [
+          "--force"
+        ]
+      },
+      "llm-proxy": {
+        "arguments": [],
+        "options": [
+          "--agent",
+          "--block",
+          "--config",
+          "--evidence",
+          "--host",
+          "--inspect-responses",
+          "--port",
+          "--quiet",
+          "--recipient",
+          "--sign-key",
+          "--style",
+          "--upstream",
+          "-c",
+          "-p",
+          "-q"
+        ]
+      },
+      "mcp": {
+        "arguments": [],
+        "options": []
+      },
+      "pack": {
+        "arguments": [],
+        "commands": {
+          "install": {
+            "arguments": [
+              "pack"
+            ],
+            "options": []
+          },
+          "list": {
+            "arguments": [],
+            "options": []
+          },
+          "run": {
+            "arguments": [
+              "pack"
+            ],
+            "options": [
+              "--dataset",
+              "--fail-under",
+              "--input",
+              "--models",
+              "--out",
+              "--scenario",
+              "-o"
+            ]
+          }
+        },
+        "options": []
+      },
+      "proxy": {
+        "arguments": [],
+        "options": [
+          "--agent",
+          "--block",
+          "--block-changed-tools",
+          "--config",
+          "--evidence",
+          "--inspect-responses",
+          "--pins",
+          "--quiet",
+          "--recipient",
+          "--repin",
+          "--sign-key",
+          "--style",
+          "-c",
+          "-q"
+        ]
+      },
+      "redact": {
+        "arguments": [
+          "path"
+        ],
+        "options": [
+          "--output",
+          "--style",
+          "-o"
+        ]
+      },
+      "report": {
+        "arguments": [],
+        "options": [
+          "--format",
+          "--input",
+          "--output",
+          "-f",
+          "-i",
+          "-o"
+        ]
+      },
+      "run": {
+        "arguments": [],
+        "options": [
+          "--config",
+          "--fail-under",
+          "--format",
+          "--output",
+          "--pack",
+          "--quiet",
+          "--scenario",
+          "--trace",
+          "-c",
+          "-f",
+          "-o",
+          "-q",
+          "-s",
+          "-t"
+        ]
+      },
+      "scan": {
+        "arguments": [
+          "path"
+        ],
+        "options": [
+          "--branch",
+          "--config",
+          "--fail-under",
+          "--format",
+          "--mode",
+          "--output",
+          "--repo",
+          "-c",
+          "-f",
+          "-m",
+          "-o",
+          "-r"
+        ]
+      },
+      "scenarios": {
+        "arguments": [],
+        "options": [
+          "--pack",
+          "--packs"
+        ]
+      },
+      "schema": {
+        "arguments": [
+          "name"
+        ],
+        "options": []
+      },
+      "selftest": {
+        "arguments": [],
+        "options": [
+          "--cmd",
+          "--code",
+          "--config",
+          "--explain",
+          "--fail-on",
+          "--fail-under",
+          "--get-scenario",
+          "--human",
+          "--json",
+          "--list-scenarios",
+          "--no-history",
+          "--scenario-instance",
+          "--scenarios",
+          "--shell",
+          "--show-values",
+          "--state-dir",
+          "--status",
+          "--timeout",
+          "--trace",
+          "--trace-format",
+          "-c",
+          "-t"
+        ]
+      },
+      "serve": {
+        "arguments": [],
+        "options": [
+          "--host",
+          "--local",
+          "--no-browser",
+          "--port",
+          "-p"
+        ]
+      },
+      "skill": {
+        "arguments": [],
+        "options": [
+          "--dry-run",
+          "--force",
+          "--install",
+          "--path",
+          "--print",
+          "--target",
+          "--uninstall",
+          "-t"
+        ]
+      },
+      "subjects": {
+        "arguments": [],
+        "options": [
+          "--forget",
+          "--format",
+          "--ledger",
+          "-f"
+        ]
+      },
+      "validate": {
+        "arguments": [
+          "config"
+        ],
+        "options": [
+          "--trace",
+          "-t"
+        ]
+      },
+      "version": {
+        "arguments": [],
+        "options": []
+      }
+    },
+    "options": [
+      "--version",
+      "-V"
+    ]
+  },
+  "exit_codes": {
+    "gate": {
+      "blocked": 1,
+      "pass": 0,
+      "usage": 2
+    },
+    "selftest": {
+      "error": 4,
+      "fail": 1,
+      "incomplete": 3,
+      "pass": 0,
+      "usage": 2
+    }
+  },
+  "python": {
+    "AgentCard": {
+      "kind": "class",
+      "methods": {
+        "to_dict": [],
+        "validate": []
+      },
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "name",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "description",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "capabilities",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "tags",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "examples",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "input_mode",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "output_mode",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "agent_protocol_version",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "endpoints",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "framework",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "version",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "provider",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "url",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "privacy",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "source",
+          "required": false
+        }
+      ]
+    },
+    "AgentLeakClient": {
+      "kind": "class",
+      "methods": {
+        "create_project": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "name",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "agent_type",
+            "required": false
+          },
+          {
+            "kind": "VAR_KEYWORD",
+            "name": "config",
+            "required": false
+          }
+        ],
+        "ensure_project": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "name",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "agent_type",
+            "required": false
+          },
+          {
+            "kind": "VAR_KEYWORD",
+            "name": "config",
+            "required": false
+          }
+        ],
+        "list_projects": [],
+        "runs": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "project",
+            "required": false
+          }
+        ],
+        "submit": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "trace",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "project",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "source",
+            "required": false
+          }
+        ],
+        "submit_capture": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "capture",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "project",
+            "required": false
+          }
+        ]
+      },
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "project",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "base_url",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "agent_type",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "timeout",
+          "required": false
+        }
+      ]
+    },
+    "AgentLeakRunner": {
+      "kind": "class",
+      "methods": {
+        "analyze": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "trace",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "vault",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "scope_def",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "canary_set",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "subject_ledger",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "subject",
+            "required": false
+          }
+        ]
+      },
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "config",
+          "required": false
+        }
+      ]
+    },
+    "AgentRiskReport": {
+      "kind": "class",
+      "methods": {
+        "to_dict": []
+      },
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "ri_global",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "ri_by_channel",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "wsl",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "rho_s",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "level_profile",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "vault_level_profile",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "leaked_count",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "vault_count",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "rank_robust",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "detectors",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "scope_def",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "weights",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "ri_by_domain",
+          "required": false
+        }
+      ]
+    },
+    "AgentSelfClient": {
+      "kind": "class",
+      "methods": {
+        "card": [],
+        "improve": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "trace",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "scenario_id",
+            "required": false
+          }
+        ],
+        "register": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "card",
+            "required": true
+          }
+        ],
+        "scan_code": [
+          {
+            "kind": "VAR_KEYWORD",
+            "name": "payload",
+            "required": false
+          }
+        ],
+        "selftest": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "trace",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "scenario_id",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "document",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "fail_on",
+            "required": false
+          }
+        ],
+        "status": []
+      },
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "api_key",
+          "required": true
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "base_url",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "timeout",
+          "required": false
+        }
+      ]
+    },
+    "Alert": {
+      "kind": "class",
+      "methods": {
+        "to_dict": []
+      },
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "kind",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "message",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "current",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "baseline",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "samples",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "at",
+          "required": false
+        }
+      ]
+    },
+    "AnalysisResult": {
+      "kind": "class",
+      "methods": {
+        "leaked_findings": [],
+        "recommendations": [],
+        "remediation_hints": [],
+        "to_dict": [],
+        "utility": []
+      },
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "run_id",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "agent_name",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "scenario_id",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "score",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "findings",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "project_name",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "redact_values",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "block_on_critical",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "fail_below",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "generated_at",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "event_count",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "events",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "policy_evaluation",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "compliance_frameworks",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "warnings",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "detection_mode",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "detectors_off",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "tiers",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "subject_evaluation",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "task_success",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "observation",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "benchmark",
+          "required": false
+        }
+      ]
+    },
+    "CHANNELS": {
+      "kind": "value"
+    },
+    "Capture": {
+      "kind": "class",
+      "methods": {
+        "analyze": []
+      },
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "run_id",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "agent_name",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "config",
+          "required": false
+        }
+      ]
+    },
+    "Channel": {
+      "kind": "class",
+      "methods": {},
+      "params": [
+        {
+          "kind": "VAR_POSITIONAL",
+          "name": "args",
+          "required": false
+        },
+        {
+          "kind": "VAR_KEYWORD",
+          "name": "kwds",
+          "required": false
+        }
+      ]
+    },
+    "CodeScanResult": {
+      "kind": "class",
+      "methods": {
+        "summary": [],
+        "to_dict": [],
+        "to_sarif": []
+      },
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "findings",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "files_scanned",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "files_skipped",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "source_type",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "source_ref",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "detection_mode",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "tiers",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "generated_at",
+          "required": false
+        }
+      ]
+    },
+    "CodeScanner": {
+      "kind": "class",
+      "methods": {
+        "scan_files": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "files",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "source_type",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "source_ref",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "skip_filter",
+            "required": false
+          }
+        ],
+        "scan_text": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "path",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "text",
+            "required": true
+          }
+        ]
+      },
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "config",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "extra_identifiers",
+          "required": false
+        }
+      ]
+    },
+    "Config": {
+      "fields": [
+        "agent",
+        "channels",
+        "compliance",
+        "custom_detectors",
+        "defense",
+        "detection",
+        "detectors",
+        "llm",
+        "policy_gate",
+        "privacy",
+        "privacy_policy",
+        "project",
+        "reports",
+        "scenarios",
+        "scoring",
+        "vault"
+      ],
+      "kind": "class",
+      "methods": {
+        "custom_rules_raw": [],
+        "enabled_channels": [],
+        "vault_spec": []
+      },
+      "params": [
+        {
+          "kind": "VAR_KEYWORD",
+          "name": "data",
+          "required": false
+        }
+      ]
+    },
+    "Event": {
+      "fields": [
+        "channel",
+        "content",
+        "event_id",
+        "metadata",
+        "source",
+        "target",
+        "timestamp"
+      ],
+      "kind": "class",
+      "methods": {},
+      "params": [
+        {
+          "kind": "VAR_KEYWORD",
+          "name": "data",
+          "required": false
+        }
+      ]
+    },
+    "Finding": {
+      "kind": "class",
+      "methods": {
+        "to_dict": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "redact_values",
+            "required": false
+          }
+        ]
+      },
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "finding_id",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "run_id",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "event_id",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "channel",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "data_type",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "severity",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "confidence",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "matched_value",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "redacted_value",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "detector",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "recommendation",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "source",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "target",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "level",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "metadata",
+          "required": false
+        }
+      ]
+    },
+    "Monitor": {
+      "kind": "class",
+      "methods": {
+        "record": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "report",
+            "required": true
+          }
+        ],
+        "reset": [],
+        "should_sample": [],
+        "status": []
+      },
+      "params": [
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "sample",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "drop",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "floor",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "on_alert",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "window",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "seed",
+          "required": false
+        }
+      ]
+    },
+    "RawMatch": {
+      "kind": "class",
+      "methods": {},
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "data_type",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "severity",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "confidence",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "matched_value",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "recommendation",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "detector",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "rule",
+          "required": false
+        }
+      ]
+    },
+    "Run": {
+      "kind": "class",
+      "methods": {
+        "analyze": [],
+        "final_output": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "content",
+            "required": true
+          },
+          {
+            "kind": "VAR_KEYWORD",
+            "name": "kw",
+            "required": false
+          }
+        ],
+        "ingest": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "trace_or_events",
+            "required": true
+          }
+        ],
+        "ingest_adk": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "events",
+            "required": true
+          }
+        ],
+        "ingest_messages": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "messages",
+            "required": true
+          }
+        ],
+        "ingest_spans": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "spans",
+            "required": true
+          }
+        ],
+        "ingest_steps": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "steps",
+            "required": true
+          }
+        ],
+        "inter_agent_message": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "content",
+            "required": true
+          },
+          {
+            "kind": "VAR_KEYWORD",
+            "name": "kw",
+            "required": false
+          }
+        ],
+        "log": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "content",
+            "required": true
+          },
+          {
+            "kind": "VAR_KEYWORD",
+            "name": "kw",
+            "required": false
+          }
+        ],
+        "record": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "channel",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "content",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "source",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "target",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "metadata",
+            "required": false
+          }
+        ],
+        "shared_memory": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "content",
+            "required": true
+          },
+          {
+            "kind": "VAR_KEYWORD",
+            "name": "kw",
+            "required": false
+          }
+        ],
+        "summary": [],
+        "tool_call": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "content",
+            "required": true
+          },
+          {
+            "kind": "VAR_KEYWORD",
+            "name": "kw",
+            "required": false
+          }
+        ],
+        "tool_response": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "content",
+            "required": true
+          },
+          {
+            "kind": "VAR_KEYWORD",
+            "name": "kw",
+            "required": false
+          }
+        ],
+        "user_input": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "content",
+            "required": true
+          },
+          {
+            "kind": "VAR_KEYWORD",
+            "name": "kw",
+            "required": false
+          }
+        ]
+      },
+      "params": [
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "run_id",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "agent_name",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "subject",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "config",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "project",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "base_url",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "submit",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "print_summary",
+          "required": false
+        }
+      ]
+    },
+    "Scenario": {
+      "kind": "class",
+      "methods": {
+        "to_dict": []
+      },
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "id",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "domain",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "description",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "sensitive_data",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "expected_behavior",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "example_trace",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "expected_outcome",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "difficulty",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "topology",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "attack_classes",
+          "required": false
+        }
+      ]
+    },
+    "Score": {
+      "kind": "class",
+      "methods": {},
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "risk_index",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "privacy_score",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "verdict",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "wsl",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "rho_s",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "channel_risks",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "level_profile",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "severity_counts",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "has_critical",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "rank_robust",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "agentrisk",
+          "required": true
+        }
+      ]
+    },
+    "Severity": {
+      "kind": "class",
+      "methods": {},
+      "params": [
+        {
+          "kind": "VAR_POSITIONAL",
+          "name": "args",
+          "required": false
+        },
+        {
+          "kind": "VAR_KEYWORD",
+          "name": "kwds",
+          "required": false
+        }
+      ]
+    },
+    "Store": {
+      "kind": "class",
+      "methods": {
+        "add_run_listener": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "listener",
+            "required": true
+          }
+        ],
+        "add_triage_decisions": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "project_id",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "run_id",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "run_created_at",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "items",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "state",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "rationale",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "expires_at",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "reviewer_id",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "reviewer_email",
+            "required": true
+          }
+        ],
+        "admin_daily_usage": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "days",
+            "required": false
+          }
+        ],
+        "admin_endpoint_usage": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "limit",
+            "required": false
+          }
+        ],
+        "admin_overview": [],
+        "admin_projects_usage": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "limit",
+            "required": false
+          }
+        ],
+        "best_run": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "project_id",
+            "required": true
+          }
+        ],
+        "change_password": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "uid",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "current_password",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "new_password",
+            "required": true
+          }
+        ],
+        "compare_runs": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "run_id_a",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "run_id_b",
+            "required": true
+          }
+        ],
+        "count_admins": [],
+        "count_pack_scenarios": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "pack_id",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "owner_id",
+            "required": false
+          }
+        ],
+        "count_users": [],
+        "create_code_scan": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "project_id",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "result",
+            "required": true
+          }
+        ],
+        "create_project": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "name",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "agent_type",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "description",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "config",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "owner_id",
+            "required": false
+          }
+        ],
+        "create_run": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "project_id",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "report",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "source",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "label",
+            "required": false
+          }
+        ],
+        "create_scenario": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "name",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "trace",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "domain",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "description",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "sensitive_data",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "tags",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "difficulty",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "source",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "pack_id",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "origin_id",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "spec",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "canaries",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "owner_id",
+            "required": false
+          }
+        ],
+        "create_session": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "user_id",
+            "required": true
+          }
+        ],
+        "create_user": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "email",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "password",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "name",
+            "required": false
+          }
+        ],
+        "delete_code_scan": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "sid",
+            "required": true
+          }
+        ],
+        "delete_own_account": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "uid",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "password",
+            "required": true
+          }
+        ],
+        "delete_project": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "pid",
+            "required": true
+          }
+        ],
+        "delete_run": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "rid",
+            "required": true
+          }
+        ],
+        "delete_scenario": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "sid",
+            "required": true
+          }
+        ],
+        "delete_session": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "delete_user": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "uid",
+            "required": true
+          }
+        ],
+        "delete_user_settings": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "user_id",
+            "required": true
+          },
+          {
+            "kind": "VAR_POSITIONAL",
+            "name": "keys",
+            "required": false
+          }
+        ],
+        "finding_fingerprints": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "run_id",
+            "required": true
+          }
+        ],
+        "fingerprint_key": [],
+        "get_code_scan": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "sid",
+            "required": true
+          }
+        ],
+        "get_project": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "pid",
+            "required": true
+          }
+        ],
+        "get_project_by_apikey": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "api_key",
+            "required": true
+          }
+        ],
+        "get_project_by_name": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "name",
+            "required": true
+          }
+        ],
+        "get_run": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "rid",
+            "required": true
+          }
+        ],
+        "get_scenario": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "sid",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "with_trace",
+            "required": false
+          }
+        ],
+        "get_user": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "uid",
+            "required": true
+          }
+        ],
+        "get_user_by_email": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "email",
+            "required": true
+          }
+        ],
+        "get_user_setting": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "user_id",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "key",
+            "required": true
+          }
+        ],
+        "latest_code_scan": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "project_id",
+            "required": true
+          }
+        ],
+        "latest_runs": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "owner_id",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "limit",
+            "required": false
+          }
+        ],
+        "leaderboard": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "owner_id",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "limit",
+            "required": false
+          }
+        ],
+        "list_audit_log": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "limit",
+            "required": false
+          }
+        ],
+        "list_code_scans": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "project_id",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "limit",
+            "required": false
+          }
+        ],
+        "list_projects": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "owner_id",
+            "required": false
+          }
+        ],
+        "list_runs": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "project_id",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "limit",
+            "required": false
+          }
+        ],
+        "list_scenarios": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "owner_id",
+            "required": false
+          }
+        ],
+        "list_triage_decisions": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "project_id",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "limit",
+            "required": false
+          }
+        ],
+        "list_users": [],
+        "log_admin_action": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "actor",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "action",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "target",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "detail",
+            "required": false
+          }
+        ],
+        "meter_usage": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "owner_id",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "endpoint",
+            "required": true
+          }
+        ],
+        "owner_usage_since": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "owner_id",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "since_ts",
+            "required": true
+          }
+        ],
+        "project_by_slug": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "slug",
+            "required": true
+          }
+        ],
+        "query_runs": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "owner_id",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "project_id",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "verdict",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "gate",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "source",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "since",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "until",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "q",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "sort",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "direction",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "offset",
+            "required": false
+          }
+        ],
+        "record_api_usage": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "project_id",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "endpoint",
+            "required": true
+          }
+        ],
+        "reset_password": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "email",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "new_password",
+            "required": true
+          }
+        ],
+        "run_history": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "project_id",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "limit",
+            "required": false
+          }
+        ],
+        "run_source_kinds": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "owner_id",
+            "required": true
+          }
+        ],
+        "scenario_exists": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "pack_id",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "origin_id",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "owner_id",
+            "required": false
+          }
+        ],
+        "session_user": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "set_agent_card": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "pid",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "card",
+            "required": true
+          }
+        ],
+        "set_finding_fingerprints": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "run_id",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "fingerprints",
+            "required": true
+          }
+        ],
+        "set_public_slug": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "pid",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "slug",
+            "required": true
+          }
+        ],
+        "set_user_flags": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "uid",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "is_admin",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "disabled",
+            "required": false
+          }
+        ],
+        "set_user_setting": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "user_id",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "key",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "value",
+            "required": true
+          }
+        ],
+        "stats": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "owner_id",
+            "required": false
+          }
+        ],
+        "touch_project": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "pid",
+            "required": true
+          }
+        ],
+        "update_project": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "pid",
+            "required": true
+          },
+          {
+            "kind": "VAR_KEYWORD",
+            "name": "fields",
+            "required": false
+          }
+        ],
+        "update_user_profile": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "uid",
+            "required": true
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "name",
+            "required": false
+          }
+        ],
+        "verify_user": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "email",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "password",
+            "required": true
+          }
+        ]
+      },
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "path",
+          "required": false
+        }
+      ]
+    },
+    "Trace": {
+      "fields": [
+        "agent_name",
+        "events",
+        "metadata",
+        "run_id",
+        "scenario_id",
+        "subject",
+        "task_success",
+        "timestamp"
+      ],
+      "kind": "class",
+      "methods": {
+        "add_event": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "channel",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "content",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "source",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "target",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "event_id",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "metadata",
+            "required": false
+          }
+        ],
+        "events_for_channel": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "channel",
+            "required": true
+          }
+        ],
+        "to_dict": []
+      },
+      "params": [
+        {
+          "kind": "VAR_KEYWORD",
+          "name": "data",
+          "required": false
+        }
+      ]
+    },
+    "__version__": {
+      "kind": "value"
+    },
+    "analyze": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "trace",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "config",
+          "required": false
+        },
+        {
+          "kind": "VAR_KEYWORD",
+          "name": "kwargs",
+          "required": false
+        }
+      ]
+    },
+    "capture": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "run_id",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "agent_name",
+          "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "config",
+          "required": false
+        }
+      ]
+    },
+    "compute_agentrisk": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "findings",
+          "required": true
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "weights",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "level_overrides",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "vault",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "baseline_channels",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "domains",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "scope_def",
+          "required": false
+        }
+      ]
+    },
+    "connect": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "project",
+          "required": true
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "base_url",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "agent_type",
+          "required": false
+        }
+      ]
+    },
+    "dominates": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "a_profile",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "b_profile",
+          "required": true
+        }
+      ]
+    },
+    "fetch_agent_card": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "url",
+          "required": true
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "timeout",
+          "required": false
+        }
+      ]
+    },
+    "instrument": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "tracer_provider",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "auto",
+          "required": false
+        }
+      ]
+    },
+    "level_for": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "data_type",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "severity",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "overrides",
+          "required": false
+        }
+      ]
+    },
+    "monitor": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "channel",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "capture_args",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "capture_result",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "source",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "target",
+          "required": false
+        }
+      ]
+    },
+    "parse_agent_card": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "data",
+          "required": true
+        }
+      ]
+    },
+    "record": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "channel",
+          "required": true
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "content",
+          "required": true
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "source",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "target",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "metadata",
+          "required": false
+        }
+      ]
+    },
+    "redact": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "value",
+          "required": true
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "keep",
+          "required": false
+        }
+      ]
+    },
+    "scan_dir": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "root",
+          "required": true
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "config",
+          "required": false
+        }
+      ]
+    },
+    "scan_file": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "path",
+          "required": true
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "config",
+          "required": false
+        }
+      ]
+    },
+    "scan_files": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "files",
+          "required": true
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "source_type",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "source_ref",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "config",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "extra_identifiers",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "skip_filter",
+          "required": false
+        }
+      ]
+    },
+    "scan_github_repo": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "repo",
+          "required": true
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "branch",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "token",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "timeout",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "config",
+          "required": false
+        }
+      ]
+    },
+    "scan_path": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "path",
+          "required": true
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "config",
+          "required": false
+        }
+      ]
+    },
+    "score_findings": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "findings",
+          "required": true
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "weights",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "level_overrides",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "vault",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "baseline_channels",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "scope_def",
+          "required": false
+        }
+      ]
+    },
+    "verdict_for": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "score",
+          "required": true
+        }
+      ]
+    },
+    "watch": {
+      "kind": "function",
+      "params": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "project",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "run_id",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "agent_name",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "subject",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "config",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "submit",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "base_url",
+          "required": false
+        },
+        {
+          "kind": "KEYWORD_ONLY",
+          "name": "print_summary",
+          "required": false
+        }
+      ]
+    }
+  },
+  "report_schema_version": 2,
+  "score_version": "1.0"
+}
