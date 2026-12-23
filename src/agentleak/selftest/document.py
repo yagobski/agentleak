@@ -23,10 +23,11 @@ from typing import Any
 from .. import __version__
 from ..core.agentrisk import BASELINE_CHANNELS
 from ..core.report import CHANNEL_REMEDIATION
+from ..core.versions import SCORE_VERSION
 from .fixes import fix_for_channel, fix_for_code_finding
 from .history import compute_delta, now_iso
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
 
 #: Stable process exit codes. 0 and 1 and 2 mean what they mean for
 #: ``agentleak run`` (pass, gate failed, usage error); 3 and 4 are new.
@@ -486,6 +487,8 @@ def build_document(
         "verdict": verdict,
         "risk_index": round(risk_index, 4) if risk_index is not None else None,
         "privacy_score": privacy_score,
+        "score_version": SCORE_VERSION,
+        "agentleak_version": __version__,
         "threshold": {"fail_on": f"L{fail_on}"},
         "channels": channels,
         "channel_risks": _channel_risks(inputs),

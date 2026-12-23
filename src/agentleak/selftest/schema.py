@@ -78,6 +78,10 @@ SELFTEST_SCHEMA: dict[str, Any] = {
                        "description": "Highest AgentRisk RI across scored traces."},
         "privacy_score": {"type": ["integer", "null"], "minimum": 0, "maximum": 100,
                           "description": "Lowest privacy score across scored traces (100 x (1 - RI))."},
+        "score_version": {"type": "string",
+                          "description": "AgentRisk scoring version used to produce the document."},
+        "agentleak_version": {"type": "string",
+                              "description": "AgentLeak package version used to produce the document."},
         "threshold": {
             "type": "object", "required": ["fail_on"],
             "properties": {"fail_on": {"enum": ["L1", "L2", "L3", "L4"]}},
