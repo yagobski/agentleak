@@ -10,11 +10,11 @@ see [importing Inspect AI logs](interop.md).
 
 The scorer uses the [custom scorer API](https://inspect.aisi.org.uk/custom-scorers.html)
 and transcript types from [Inspect AI 0.3.298](https://pypi.org/project/inspect-ai/0.3.298/)
-(MIT, UK AI Security Institute). The package pins that version, which requires
-Python 3.11 or newer. The core AgentLeak package keeps its own Python requirement.
+(MIT, UK AI Security Institute). The package requires that version or newer,
+and Python 3.11 or newer. The core AgentLeak package keeps its own Python requirement.
 
 ```sh
-python -m pip install -e . -e packages/inspect-agentleak
+python -m pip install inspect-agentleak
 ```
 
 Add the scorer to a task, on its own or alongside a task-specific scorer.

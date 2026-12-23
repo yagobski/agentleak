@@ -34,5 +34,5 @@ jobs:
       - run: npm test
       - name: Load both package entry points
         run: |
-          node --input-type=module -e 'import { watch } from "@agentleak/sdk"; await watch(() => {})'
-          node -e 'require("@agentleak/sdk").watch(() => {})'
+          node --input-type=module -e 'import { watch } from "agentleak-sdk"; await watch(() => {})'
+          node -e 'require("agentleak-sdk").watch(() => {})'

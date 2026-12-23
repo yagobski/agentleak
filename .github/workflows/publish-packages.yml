@@ -5,13 +5,12 @@
 # its own version and its own tag, so a release of one never ships the other:
 #
 #   inspect-agentleak-vX.Y.Z  -> packages/inspect-agentleak  -> PyPI
-#   sdk-typescript-vX.Y.Z     -> sdk/typescript (@agentleak/sdk) -> npm
+#   sdk-typescript-vX.Y.Z     -> sdk/typescript (agentleak-sdk)  -> npm
 #
-# PyPI uses Trusted Publishing (OIDC): no token is stored. It needs a one-time
-# publisher entry on PyPI for project `inspect-agentleak`, repository
-# `yagobski/agentleak`, workflow `publish-packages.yml`, environment
-# `pypi-inspect`. npm needs the repository secret NPM_TOKEN (an automation
-# token allowed to publish in the `agentleak` scope).
+# Both registries use Trusted Publishing (OIDC): no token is stored. Each needs
+# a publisher entry for repository `yagobski/agentleak` and workflow
+# `publish-packages.yml`: environment `pypi-inspect` on PyPI, environment `npm`
+# on npm. npm accepts that entry only once the package exists.
 name: Publish companion packages
 
 on:
@@ -61,10 +60,10 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: npm
-      url: https://www.npmjs.com/package/@agentleak/sdk
+      url: https://www.npmjs.com/package/agentleak-sdk
     permissions:
       contents: read
-      id-token: write   # npm provenance
+      id-token: write   # npm Trusted Publishing and provenance
     defaults:
       run:
         working-directory: sdk/typescript
@@ -74,7 +73,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
-          node-version: 22
+          node-version: 24   # npm Trusted Publishing needs npm 11.5.1 or newer
           registry-url: https://registry.npmjs.org
       - name: The tag must match the package version
         env:
@@ -83,6 +82,4 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: npm publish --access public

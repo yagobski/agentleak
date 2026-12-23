@@ -6,6 +6,12 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The Node.js SDK is named `agentleak-sdk` on npm. Earlier entries and
+  documentation called it `@agentleak/sdk`, a name that was never published.
+- The Inspect AI scorer is on PyPI as `inspect-agentleak`.
+
 ## [0.33.0] - 2026-12-23
 
 ### Added

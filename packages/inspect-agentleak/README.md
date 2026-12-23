@@ -8,11 +8,11 @@ the agent. The aggregate metric is the mean RI over scored samples.
 
 ## Try it offline
 
-Use Python 3.11 or newer in a virtual environment. From the AgentLeak checkout,
-install the two local packages.
+Use Python 3.11 or newer in a virtual environment. This installs
+AgentLeak and Inspect AI with the scorer.
 
 ```sh
-python -m pip install -e . -e packages/inspect-agentleak
+python -m pip install inspect-agentleak
 ```
 
 Save the following as `demo.py` and run `python demo.py`. The scripted model
