@@ -1745,6 +1745,46 @@ def create_app(  # noqa: ANN201
         _meter(user, "/api/analyze")
         return JSONResponse(result.to_dict())
 
+    @app.post("/api/trace/read")
+    def read_trace(payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+        """Read a recording in any supported format and say what was found.
+
+        Nothing is scored or stored. The answer names the detected format and
+        returns the same run as a native trace, with the number of events per
+        channel, so the caller can see what a later analysis will cover.
+        """
+        from ..selftest import formats
+
+        text = payload.get("text")
+        data = payload.get("trace")
+        label = str(payload.get("name") or "trace")[:200]
+        try:
+            if isinstance(text, str) and text.strip():
+                loaded = formats.load_text(text, label=label)
+            elif data is not None:
+                loaded = formats.load_any(data, label=label)
+            else:
+                raise ValueError("Provide 'text' (JSON or JSON lines) or a 'trace' value.")
+        except RecursionError as exc:
+            raise HTTPException(status_code=400, detail="The input is nested too deeply.") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        counts: dict[str, int] = {}
+        agents: set[str] = set()
+        for event in loaded.trace.events:
+            counts[event.channel_value] = counts.get(event.channel_value, 0) + 1
+            for party in (event.source, event.target):
+                if party and party != "unknown":
+                    agents.add(str(party))
+        return {
+            "format": loaded.format,
+            "notes": loaded.notes,
+            "events": len(loaded.trace.events),
+            "channels": counts,
+            "parties": sorted(agents)[:50],
+            "trace": loaded.trace.to_dict(),
+        }
+
     @app.post("/api/report/{fmt}")
     def report(fmt: str, payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
         if fmt not in {"json", "html", "markdown"}:

@@ -214,13 +214,16 @@ function SiteHeader({ extras }: { extras: Destination[] }) {
 }
 
 function Footer() {
-  const version = useMeta()?.version ?? ""
+  const meta = useMeta()
+  const version = meta?.version ?? ""
+  // Only a self-hosted workspace keeps everything on the reader's machine.
+  const hosted = extensionLinks(meta, "terms").length > 0
   return (
     <footer className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-4 py-3 text-[11px] text-muted-foreground lg:px-7">
       <span>
         AgentLeak <span className="font-mono">{version ? `v${version}` : ""}</span>
       </span>
-      <span>Local workspace: traces and reports stay on this machine.</span>
+      {!hosted && <span>Local workspace: traces and reports stay on this machine.</span>}
       <a className="underline-offset-2 hover:text-foreground hover:underline" href="/api/docs">
         API reference
       </a>

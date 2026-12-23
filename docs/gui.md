@@ -74,7 +74,7 @@ exactly as before.
 | `/app/` | Start with a synthetic sample or review risk across the latest run of each project. |
 | `/app/settings` | Profile, model, security and server information. |
 | `/app/benchmarks` | Live benchmarks, controls and imports. |
-| `/app/analyze` | Score one trace without a project: a bundled scenario, a JSON file (drop it on the panel) or pasted JSON. `?scenario=<id>` analyzes a bundled scenario with defaults. **Save as run** stores the report under a project. |
+| `/app/analyze` | Test one recorded run without a project: an example, a file (drop it on the panel) or pasted text. Any format the engine reads is recognised as it is: OpenAI chat messages, Responses and Agents SDK items, Claude Code transcripts, OpenTelemetry GenAI and OpenInference spans, agent steps, AgentLeak traces (JSON or JSON lines). The page shows the detected format and which channels the recording covers before it scores it, and a side panel explains how to obtain a recording. `?scenario=<id>` tests a bundled example with defaults. **Save as run** stores the report under a project. |
 | `/app/runs` | Every stored run across projects, filtered, sorted and paged by the server (`/api/runs`). The filter lives in the URL. Export takes every matching run (up to 10,000) or the current page; the menu says which. Tick two rows to compare. |
 | `/app/runs/<id>` | One result. Tabs: Findings, Trace, Leak paths, Remediation, Compliance. `?tab=`, `?finding=` and `?event=` make every view a permalink. |
 | `/app/compare?a=<id>&b=<id>` | A (baseline) against B (candidate): verdict, RI, WSL/ρ_S, per-channel RI deltas, findings resolved / added / unchanged with their triage. Warns when the vault denominators, scenarios or detector tiers differ. |
@@ -145,6 +145,7 @@ Press `/` to focus the search field of the current table.
 | GET | `/api/meta` | version, channels (with the `source_channels` / `emission_channels` split), detector names |
 | GET | `/api/scenarios` | built-in scenarios |
 | GET | `/api/example/{id}` | a scenario's bundled trace |
+| POST | `/api/trace/read` | read a recording in any supported format → detected format, events per channel, native trace (nothing scored or stored) |
 | POST | `/api/analyze` | analyze a trace/scenario → report JSON |
 | POST | `/api/report/{json\|html\|markdown}` | rendered report in a format |
 
