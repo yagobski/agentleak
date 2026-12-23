@@ -393,3 +393,24 @@ def test_post_detection_passes_check_time_budget(monkeypatch):
     assert _run_with_ticks(
         lambda: runner_mod._add_verbatim_copies(trace, list(plain), None)
     ) >= 2
+
+
+def test_meta_publishes_analysis_limits(tmp_path, monkeypatch):
+    default_client = _client(tmp_path / "default", monkeypatch)
+    assert default_client.get("/api/meta").json()["analysis_limits"] == AnalysisLimits().describe()
+
+    configured_client = _client(
+        tmp_path / "configured",
+        monkeypatch,
+        **{MAX_BYTES_ENV: "4096", TIMEOUT_ENV: "2.5", SCAN_TIMEOUT_ENV: "10"},
+    )
+    assert (
+        configured_client.get("/api/meta").json()["analysis_limits"]
+        == AnalysisLimits(4096, 2.5, 10.0).describe()
+    )
+
+    local_client = _client(tmp_path / "local", monkeypatch, local=True)
+    assert (
+        local_client.get("/api/meta").json()["analysis_limits"]
+        == AnalysisLimits.from_env(local_mode=True).describe()
+    )

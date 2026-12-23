@@ -149,7 +149,7 @@ get the full free regex/Presidio/entropy analysis.
 
 ## Discovery & limits
 
-- `GET /api/meta` — capabilities, agent-API map, and `free_tier` limits.
+- `GET /api/meta` — capabilities, agent-API map, `free_tier` limits, and `analysis_limits` (request body cap and analysis time budget).
 - `GET /api/limits` — your account's current usage and quota reset time.
 - `GET /.well-known/agent-card.json` — discovery metadata for AgentLeak's
   documented custom HTTP+JSON binding. It does not claim support for the
