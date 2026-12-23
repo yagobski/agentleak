@@ -1467,11 +1467,11 @@ def compare(
     total_a = a.get("report", {}).get("summary", {}).get("total_findings", 0)
     total_b = b.get("report", {}).get("summary", {}).get("total_findings", 0)
     if fmt == "json":
-        def _side(run: dict[str, _Any], version: str, findings: int) -> dict[str, _Any]:
+        def _side(run: dict[str, _Any], findings: int) -> dict[str, _Any]:
             return {
                 "id": run["id"],
                 "label": run.get("label") or "",
-                "score_version": version,
+                "score_version": (run.get("report") or {}).get("score_version"),
                 "privacy_score": run["privacy_score"],
                 "risk_index": run["risk_index"],
                 "leaked_secrets": run["leaked_secrets"],
@@ -1480,8 +1480,8 @@ def compare(
             }
 
         echo(json.dumps({
-            "run_a": _side(a, ver_a, total_a),
-            "run_b": _side(b, ver_b, total_b),
+            "run_a": _side(a, total_a),
+            "run_b": _side(b, total_b),
             "score_versions_differ": ver_a != ver_b,
             "diff": diff,
         }, indent=2))

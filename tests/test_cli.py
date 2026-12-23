@@ -390,7 +390,7 @@ def test_compare_warns_on_different_score_versions(tmp_path):
     assert json_res.exit_code == 0, json_res.output
     document = json.loads(json_res.stdout)
     assert document["score_versions_differ"] is True
-    assert document["run_a"]["score_version"] == "unknown"
+    assert document["run_a"]["score_version"] is None
     assert document["run_b"]["score_version"] == "1.0"
     assert json_res.stderr == ""
 
