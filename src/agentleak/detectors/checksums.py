@@ -431,6 +431,6 @@ __all__ = [
     "IBAN_LENGTHS", "au_tfn", "base62", "be_national_number", "br_cnpj", "br_cpf",
     "ca_sin", "card_network", "ch_ahv", "compact", "crc32_token", "de_steuer_id", "fr_nir",
     "iban", "in_aadhaar", "iso7064_mod97", "it_codice_fiscale", "luhn", "nl_bsn",
-    "payment_card", "pl_pesel", "se_personnummer", "uk_nhs",
+    "payment_card", "pl_pesel", "pt_nif", "se_personnummer", "uk_nhs",
     "us_ssn", "verhoeff",
 ]
