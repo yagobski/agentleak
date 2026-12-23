@@ -6,6 +6,69 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-22
+
+### Added
+
+- Evidence for compliance files: `agentleak attest` writes a signed in-toto
+  statement (DSSE, Ed25519) about a report and `attest verify` checks it;
+  `--format cyclonedx` writes CycloneDX 1.7 declarations. `agentleak
+  evidence-pack` writes one dossier per framework with a SHA-256 manifest.
+  `agentleak pia` prefills a Québec Law 25 privacy impact assessment (French
+  or English) and a GDPR Art. 35 DPIA draft. `agentleak aivss` adds an optional
+  OWASP AIVSS v1.0 block. `docs/aiuc-1-crosswalk.md` maps AIUC-1 requirements
+  to AgentLeak checks. All of these are evidence of testing, not statements of
+  compliance.
+- Trial without an account: `POST /api/public/analyze` and
+  `GET /api/public/examples`. Deterministic detectors only, nothing stored,
+  values masked, size, rate and time limits.
+- AgentLeak Index: `agentleak index build | verify | show` and
+  `GET /api/index`. Issue zero is a reference index of the built-in defenses
+  on the 491 bundled scenarios; no model was run.
+- Adapters for Claude Agent SDK, OpenAI Agents SDK tracing
+  (`TracingProcessor`), Strands Agents, Agno and A2A. Tested guides for
+  sending the same OpenTelemetry spans to AgentLeak and to Langfuse, Arize
+  Phoenix, LangSmith or Traceloop (`docs/otlp-dual-export.md`).
+- Node.js SDK in `sdk/typescript` (`@agentleak/sdk`, not yet on npm) with
+  adapters for Vercel AI SDK, Mastra, LangGraph.js and OpenAI Agents JS, and
+  an Inspect AI scorer in `packages/inspect-agentleak`.
+- `POST /api/analyze` accepts a project key (`X-AgentLeak-Key`) to score a
+  submitted trace.
+- Stability policy (`docs/stability.md`): the report schema, the score, the
+  public Python names and the CLI are recorded and tested. Every report
+  carries `score_version` and `agentleak_version`.
+- `agentleak init --ci` writes a GitHub or GitLab workflow, a starter policy
+  and the badge snippet.
+- `GOVERNANCE.md`, guides for writing a detector and a scenario pack, a list
+  of starter issues, OpenSSF Scorecard and dependency-audit workflows.
+
+### Changed
+
+- Servers that are not in local mode cap analysis requests at 2 MiB
+  (`AGENTLEAK_MAX_ANALYSIS_BYTES`) with a 30 s budget
+  (`AGENTLEAK_ANALYSIS_TIMEOUT`); 0 disables either. The CLI and
+  `serve --local` are not limited.
+- Outside public mode `X-Forwarded-For` is no longer read by default. Set
+  `AGENTLEAK_TRUSTED_PROXY_HOPS` to the number of proxies in front of the
+  server (1 behind one proxy, 2 behind a CDN and a proxy).
+- The EU AI Act data-governance control cites Art. 10(2), following
+  Regulation (EU) 2026/1744.
+
+### Security
+
+- The OTLP receiver applies the analysis size cap after decompression and
+  analyzes off the event loop, with one time budget per trace.
+- Per-address limits use the right-most trusted `X-Forwarded-For` entry.
+- Checksum validators accept only ASCII digits; the MCP proxy bounds line
+  reads.
+
+### Fixed
+
+- A request that exceeds the analysis budget is answered 413 on every
+  analysis route and is not metered.
+- Deeply nested request bodies are answered 400.
+- Faster PII span lookup on large single events.
+
 ## [0.31.0] - 2026-12-22
 
 ### Changed
