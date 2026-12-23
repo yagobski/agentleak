@@ -389,7 +389,7 @@ def test_meta_and_openapi_describe_it(tmp_path, monkeypatch):
     assert "openai_chat" in meta["public_trial"]["formats"]
     assert meta["public_index"] == {
         "latest": "GET /api/index", "by_issue": "GET /api/index/{issue}",
-        "issues": [0], "latest_issue": 0}
+        "issues": [0, 1], "latest_issue": 1}
     paths = c.get("/openapi.json").json()["paths"]
     assert "requestBody" in paths["/api/public/analyze"]["post"]
     assert {"413", "429"} <= set(paths["/api/public/analyze"]["post"]["responses"])
@@ -402,20 +402,21 @@ def test_index_is_served_as_published_without_an_account(client):
     r = client.get("/api/index")
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("application/json")
-    assert r.content == issue_bytes(0, "index.json")
+    assert r.content == issue_bytes(1, "index.json")
     digest = hashlib.sha256(r.content).hexdigest()
     assert r.headers["etag"] == f'"{digest}"'
-    assert digest in issue_bytes(0, "SHA256SUMS").decode()
+    assert digest in issue_bytes(1, "SHA256SUMS").decode()
     assert "max-age=3600" in r.headers["cache-control"]
-    assert r.headers["x-agentleak-index-issue"] == "0"
+    assert r.headers["x-agentleak-index-issue"] == "1"
     doc = r.json()
     assert doc["kind"] == "reference" and all(row["model"] is None for row in doc["rows"])
 
     again = client.get("/api/index", headers={"If-None-Match": r.headers["etag"]})
     assert again.status_code == 304 and again.content == b""
 
+    assert client.get("/api/index/1").content == r.content
     by_number = client.get("/api/index/0")
-    assert by_number.content == r.content
+    assert by_number.content == issue_bytes(0, "index.json")
     assert "immutable" in by_number.headers["cache-control"]
     assert client.get("/api/index/7").status_code == 404
     assert client.get("/api/index/latest").status_code == 422

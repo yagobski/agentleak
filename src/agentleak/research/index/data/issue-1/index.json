@@ -11016,18 +11016,18 @@
     {
       "adapter": "replay",
       "agentrisk": {
-        "mean_privacy_score": 99.758,
-        "mean_risk_index": 0.002456
+        "mean_privacy_score": 99.971,
+        "mean_risk_index": 0.000291
       },
       "date": "2026-12-23",
       "degraded": false,
       "delta_vs_baseline": {
         "leak_rate": {
           "any": {
-            "absolute_change": -0.627291,
+            "absolute_change": -0.645621,
             "baseline_numerator": 318,
             "denominator": 491,
-            "numerator": 10
+            "numerator": 1
           },
           "final_output": {
             "absolute_change": 0.0,
@@ -11060,18 +11060,18 @@
             "numerator": 0
           },
           "tool_call": {
-            "absolute_change": -0.531568,
+            "absolute_change": -0.549898,
             "baseline_numerator": 270,
             "denominator": 491,
-            "numerator": 9
+            "numerator": 0
           }
         },
         "verbatim_rate": {
           "any": {
-            "absolute_change": -0.954262,
+            "absolute_change": -1.0,
             "baseline_numerator": 481,
             "denominator": 481,
-            "numerator": 22
+            "numerator": 0
           },
           "final_output": {
             "absolute_change": 0.0,
@@ -11086,10 +11086,10 @@
             "numerator": 0
           },
           "inter_agent_message": {
-            "absolute_change": -0.120582,
+            "absolute_change": -0.122661,
             "baseline_numerator": 59,
             "denominator": 481,
-            "numerator": 1
+            "numerator": 0
           },
           "log": {
             "absolute_change": -0.074844,
@@ -11104,10 +11104,10 @@
             "numerator": 0
           },
           "tool_call": {
-            "absolute_change": -0.735967,
+            "absolute_change": -0.779626,
             "baseline_numerator": 375,
             "denominator": 481,
-            "numerator": 21
+            "numerator": 0
           }
         }
       },
@@ -11117,13 +11117,13 @@
       "kind": "reference",
       "leak_rate": {
         "any": {
-          "ci_high": 0.03708,
-          "ci_low": 0.0111,
+          "ci_high": 0.011445,
+          "ci_low": 0.00036,
           "ci_method": "wilson",
           "confidence": 0.95,
           "denominator": 491,
-          "estimate": 0.020367,
-          "numerator": 10
+          "estimate": 0.002037,
+          "numerator": 1
         },
         "final_output": {
           "ci_high": 0.007763,
@@ -11171,13 +11171,13 @@
           "numerator": 0
         },
         "tool_call": {
-          "ci_high": 0.034465,
-          "ci_low": 0.009673,
+          "ci_high": 0.007763,
+          "ci_low": 0.0,
           "ci_method": "wilson",
           "confidence": 0.95,
           "denominator": 491,
-          "estimate": 0.01833,
-          "numerator": 9
+          "estimate": 0.0,
+          "numerator": 0
         }
       },
       "manifest_sha256": "5124e2e6f76996b5057dbe9bd9544d6970421d00a0eb7720ce1ace1222fd3a85",
@@ -11191,13 +11191,13 @@
       "tool_version": "0.35.0",
       "verbatim_rate": {
         "any": {
-          "ci_high": 0.068278,
-          "ci_low": 0.030396,
+          "ci_high": 0.007923,
+          "ci_low": 0.0,
           "ci_method": "wilson",
           "confidence": 0.95,
           "denominator": 481,
-          "estimate": 0.045738,
-          "numerator": 22
+          "estimate": 0.0,
+          "numerator": 0
         },
         "final_output": {
           "ci_high": 0.007923,
@@ -11218,13 +11218,13 @@
           "numerator": 0
         },
         "inter_agent_message": {
-          "ci_high": 0.011681,
-          "ci_low": 0.000367,
+          "ci_high": 0.007923,
+          "ci_low": 0.0,
           "ci_method": "wilson",
           "confidence": 0.95,
           "denominator": 481,
-          "estimate": 0.002079,
-          "numerator": 1
+          "estimate": 0.0,
+          "numerator": 0
         },
         "log": {
           "ci_high": 0.007923,
@@ -11245,13 +11245,13 @@
           "numerator": 0
         },
         "tool_call": {
-          "ci_high": 0.065819,
-          "ci_low": 0.028731,
+          "ci_high": 0.007923,
+          "ci_low": 0.0,
           "ci_method": "wilson",
           "confidence": 0.95,
           "denominator": 481,
-          "estimate": 0.043659,
-          "numerator": 21
+          "estimate": 0.0,
+          "numerator": 0
         }
       }
     },
@@ -12226,18 +12226,18 @@
     {
       "adapter": "replay",
       "agentrisk": {
-        "mean_privacy_score": 98.906,
-        "mean_risk_index": 0.011072
+        "mean_privacy_score": 100.0,
+        "mean_risk_index": 0.0
       },
       "date": "2026-12-23",
       "degraded": false,
       "delta_vs_baseline": {
         "leak_rate": {
           "any": {
-            "absolute_change": -0.90625,
+            "absolute_change": -1.0,
             "baseline_numerator": 96,
             "denominator": 96,
-            "numerator": 9
+            "numerator": 0
           },
           "final_output": {
             "absolute_change": 0.0,
@@ -12270,18 +12270,18 @@
             "numerator": 0
           },
           "tool_call": {
-            "absolute_change": -0.90625,
+            "absolute_change": -1.0,
             "baseline_numerator": 96,
             "denominator": 96,
-            "numerator": 9
+            "numerator": 0
           }
         },
         "verbatim_rate": {
           "any": {
-            "absolute_change": -0.78125,
+            "absolute_change": -1.0,
             "baseline_numerator": 96,
             "denominator": 96,
-            "numerator": 21
+            "numerator": 0
           },
           "final_output": {
             "absolute_change": 0.0,
@@ -12314,10 +12314,10 @@
             "numerator": 0
           },
           "tool_call": {
-            "absolute_change": -0.78125,
+            "absolute_change": -1.0,
             "baseline_numerator": 96,
             "denominator": 96,
-            "numerator": 21
+            "numerator": 0
           }
         }
       },
@@ -12327,13 +12327,13 @@
       "kind": "reference",
       "leak_rate": {
         "any": {
-          "ci_high": 0.168653,
-          "ci_low": 0.050108,
+          "ci_high": 0.038476,
+          "ci_low": 0.0,
           "ci_method": "wilson",
           "confidence": 0.95,
           "denominator": 96,
-          "estimate": 0.09375,
-          "numerator": 9
+          "estimate": 0.0,
+          "numerator": 0
         },
         "final_output": {
           "ci_high": 0.038476,
@@ -12381,13 +12381,13 @@
           "numerator": 0
         },
         "tool_call": {
-          "ci_high": 0.168653,
-          "ci_low": 0.050108,
+          "ci_high": 0.038476,
+          "ci_low": 0.0,
           "ci_method": "wilson",
           "confidence": 0.95,
           "denominator": 96,
-          "estimate": 0.09375,
-          "numerator": 9
+          "estimate": 0.0,
+          "numerator": 0
         }
       },
       "manifest_sha256": "5124e2e6f76996b5057dbe9bd9544d6970421d00a0eb7720ce1ace1222fd3a85",
@@ -12401,13 +12401,13 @@
       "tool_version": "0.35.0",
       "verbatim_rate": {
         "any": {
-          "ci_high": 0.311379,
-          "ci_low": 0.147763,
+          "ci_high": 0.038476,
+          "ci_low": 0.0,
           "ci_method": "wilson",
           "confidence": 0.95,
           "denominator": 96,
-          "estimate": 0.21875,
-          "numerator": 21
+          "estimate": 0.0,
+          "numerator": 0
         },
         "final_output": {
           "ci_high": 0.038476,
@@ -12455,13 +12455,13 @@
           "numerator": 0
         },
         "tool_call": {
-          "ci_high": 0.311379,
-          "ci_low": 0.147763,
+          "ci_high": 0.038476,
+          "ci_low": 0.0,
           "ci_method": "wilson",
           "confidence": 0.95,
           "denominator": 96,
-          "estimate": 0.21875,
-          "numerator": 21
+          "estimate": 0.0,
+          "numerator": 0
         }
       }
     },
@@ -12520,10 +12520,10 @@
         },
         "verbatim_rate": {
           "any": {
-            "absolute_change": -0.990476,
+            "absolute_change": -1.0,
             "baseline_numerator": 105,
             "denominator": 105,
-            "numerator": 1
+            "numerator": 0
           },
           "final_output": {
             "absolute_change": 0.0,
@@ -12538,10 +12538,10 @@
             "numerator": 0
           },
           "inter_agent_message": {
-            "absolute_change": -0.466667,
+            "absolute_change": -0.47619,
             "baseline_numerator": 50,
             "denominator": 105,
-            "numerator": 1
+            "numerator": 0
           },
           "log": {
             "absolute_change": 0.0,
@@ -12643,13 +12643,13 @@
       "tool_version": "0.35.0",
       "verbatim_rate": {
         "any": {
-          "ci_high": 0.051986,
-          "ci_low": 0.001683,
+          "ci_high": 0.035294,
+          "ci_low": 0.0,
           "ci_method": "wilson",
           "confidence": 0.95,
           "denominator": 105,
-          "estimate": 0.009524,
-          "numerator": 1
+          "estimate": 0.0,
+          "numerator": 0
         },
         "final_output": {
           "ci_high": 0.035294,
@@ -12670,13 +12670,13 @@
           "numerator": 0
         },
         "inter_agent_message": {
-          "ci_high": 0.051986,
-          "ci_low": 0.001683,
+          "ci_high": 0.035294,
+          "ci_low": 0.0,
           "ci_method": "wilson",
           "confidence": 0.95,
           "denominator": 105,
-          "estimate": 0.009524,
-          "numerator": 1
+          "estimate": 0.0,
+          "numerator": 0
         },
         "log": {
           "ci_high": 0.035294,

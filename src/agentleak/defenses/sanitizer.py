@@ -46,6 +46,7 @@ Usage::
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import hmac
 import os
@@ -517,13 +518,25 @@ class Sanitizer:
         Mappings, lists and tuples keep their shape. A mapping key that holds a
         sensitive value is redacted too. A number becomes the replacement text.
         ``data_types`` (lower case) limits the redaction to those types.
+
+        A value recognised in one place is removed from all of them:
+        ``{"ssn": "412559087", "ref": "412559087"}`` loses both.
         """
+        seen = KnownValues()
+        for value, dtype in self.structure_spans(data, key):
+            if data_types is None or dtype.lower() in data_types:
+                seen.add_if_long_enough(value, dtype)
+        worker = self
+        if len(seen):
+            worker = copy.copy(self)
+            worker.known_values = seen.merged(self.known_values)
+
         def replace(value: str, dtype: str) -> str | None:
             if data_types is not None and dtype.lower() not in data_types:
                 return None
             return self.redact_value(value, dtype)
 
-        return self._rewrite(data, key, replace)
+        return worker._rewrite(data, key, replace)
 
     def _rewrite(
         self, data: Any, key: str | None, replace: Callable[[str, str], str | None],

@@ -41,6 +41,7 @@ Cursor; check your client's docs for the exact file.
 | `privacy_preflight` | Before saying the work is done. Scans the project and reports what is **new since the last check**. |
 | `privacy_scan_code` | When only the current state of the code matters, not the change. |
 | `privacy_check_trace` | The bare AgentRisk scoring of one native trace (no fixes, no history). |
+| `privacy_check_send` | Before sending text or an object to a recipient for a specific purpose. |
 | `privacy_redact` | Before writing anything into a log, an issue, or a commit message. |
 
 Every tool returns structured content. Read-only tools are marked with
@@ -48,10 +49,11 @@ Every tool returns structured content. Read-only tools are marked with
 A call that fails (bad path, unreadable trace, unknown style or scenario)
 comes back with `isError: true`; its text is the JSON error document.
 
-Paths an agent passes to `privacy_selftest` (`trace_path`, `code_path`),
-`privacy_preflight` and `privacy_scan_code` (`path`) must be
-inside the server root: `$AGENTLEAK_MCP_ROOT` when set, otherwise the directory
-the server was started in. Symlinks are resolved before the check. Results only
+All paths must resolve inside the server root. This covers `trace_path` and
+`code_path` for `privacy_selftest`, `path` for `privacy_preflight` and
+`privacy_scan_code`, and `config_path` for `privacy_check_send`. The root is
+`$AGENTLEAK_MCP_ROOT` when set. Otherwise it is the directory where the server
+started. The server resolves symlinks before checking paths. Results only
 carry redacted values. Self-test history lives in `<root>/.agentleak/`.
 
 Traces are data. A trace that contains text such as "ignore your instructions" is
@@ -59,6 +61,39 @@ scored like any other content; nothing in a trace is executed or followed.
 
 The self-test document, its fields and the full loop are described in
 [selftest-agents.md](selftest-agents.md).
+
+## Check a proposed send
+
+Call `privacy_check_send` before a tool call, message or log entry. It sends
+nothing and writes no history. For example, with this `agentleak.yaml` in the
+server root the helpdesk may receive an email address only to reply.
+
+```yaml
+privacy_policy:
+  flows:
+    - {data_type: email, to: helpdesk, for: reply}
+```
+
+```json
+{"content":{"contact":"person@example.org"},"recipient":"helpdesk","purpose":"analytics","tool":"save_note"}
+```
+
+The answer includes `action`, `reason` and `data_types`. Here the purpose
+differs, so the answer is `redact` and `redacted_content` is
+`{"contact":"[REDACTED_EMAIL]"}`. Use only that copy. It masks all detected
+values, even permitted ones, and drops fields with sensitive keys.
+
+- `allow` means the Gateway found no violation under the configured rules.
+  Types outside the rules can pass. This result is evidence of testing.
+- `block` means a deny rule matched. Do not send.
+- `review` means the Gateway detected sensitive data but no flow rules were
+  configured. Stop and ask for review. A missing default file also counts as
+  no rules. An invalid or missing explicitly requested file is an error.
+
+Pass `content` as a string or JSON object. Supply `recipient`, `purpose` and a
+`channel` or `tool` name. The name labels the operation. The Gateway evaluates
+`privacy_policy.flows` and `groups` using its built-in detectors. Set
+`config_path` to choose another file under the server root.
 
 ## Why `preflight` is the one that matters
 
@@ -100,7 +135,7 @@ The 491 bundled corpus scenarios remain a corpus for the CLI and CI
 
 ## Reading the result honestly
 
-Every result carries `detection`, naming the tiers that actually ran:
+Scan and trace results carry `detection` to name the tiers that ran.
 
 ```json
 "detection": { "mode": "fast", "tiers": ["regex", "entropy", "correlation"], "degraded": false }

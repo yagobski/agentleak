@@ -54,6 +54,20 @@ def test_the_gateway_leaves_ordinary_numbers_and_permitted_types():
     assert decision.arguments == {"ssn": "[REDACTED_SSN]", "email": "alice@example.com"}
 
 
+def test_a_copy_of_a_recognised_value_goes_too():
+    call = {"ssn": SSN, "ref": SSN, "note": f"see {SSN}", "n": 7}
+    decision = Gateway(flows=RULES).check(call, recipient="ads")
+    assert decision.arguments == {
+        "ssn": "[REDACTED_SSN]", "ref": "[REDACTED_SSN]", "note": "see [REDACTED_SSN]", "n": 7}
+
+
+def test_a_copy_of_a_permitted_value_stays():
+    rules = [{"data_type": "ssn", "to": "ads"}, {"data_type": "email", "to": "crm"}]
+    call = {"ssn": SSN, "ref": SSN, "email": "alice@example.com"}
+    assert Gateway(flows=rules).check(call, recipient="ads").arguments == {
+        "ssn": SSN, "ref": SSN, "email": "[REDACTED_EMAIL]"}
+
+
 def test_sanitize_dict_reaches_every_depth_and_keeps_the_shape():
     data = {"a": [{"ssn": "412-55-9087"}, ["alice@example.com"]], "b": ("bob@example.com", 1)}
     assert Sanitizer().sanitize_dict(data) == {
@@ -103,6 +117,12 @@ def test_an_encoded_known_value_goes_whole():
 def test_overlapping_known_values_leave_no_tail():
     s = Sanitizer(known_values={"a": "lives alone since March", "b": "since March with a cat"})
     assert s.sanitize("lives alone since March with a cat.") == "[REDACTED_A]."
+
+
+def test_the_punctuation_at_the_edge_of_a_value_goes_with_it():
+    s = Sanitizer(known_values={"p": "+1 123-456-7890"}, detectors=[])
+    assert s.sanitize("tel +1 123-456-7890.") == "tel [REDACTED_P]."
+    assert s.sanitize("tel 11234567890") == "tel [REDACTED_P]"
 
 
 def test_many_values_are_split_over_several_expressions():

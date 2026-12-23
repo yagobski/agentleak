@@ -86,7 +86,10 @@ def _pattern(value: str) -> str | None:
         body = rf"[\W_]{{1,{gap}}}".join("".join(_char(c) for c in run) for run in runs)
     before = "" if _UNSPACED_RE.match(joined[0]) else r"(?<![^\W_])"
     after = "" if _UNSPACED_RE.match(joined[-1]) else r"(?![^\W_])"
-    return f"{before}{body}{after}"
+    # The "+" of a phone number or a closing bracket goes with the value.
+    lead, tail = value[:found[0].start()].strip(), value[found[-1].end():].strip()
+    return (f"(?:{re.escape(lead)})?" if lead else "") + f"{before}{body}{after}" + (
+        f"(?:{re.escape(tail)})?" if tail else "")
 
 
 def _label(name: str) -> str:
@@ -188,6 +191,20 @@ class KnownValues:
                 f"a known value of type {data_type!r} is too short to look up safely: it needs "
                 f"{MIN_KNOWN_LENGTH} letters or digits"
             )
+
+    def add_if_long_enough(self, value: str, data_type: str) -> bool:
+        """:meth:`add`, answering ``False`` where it would raise."""
+        return self._add(str(value), data_type)
+
+    def merged(self, other: KnownValues | None) -> KnownValues:
+        """The values of both, as a new object."""
+        both = KnownValues()
+        for source in (self, other):
+            if source is not None:
+                for label, values in source._types.items():
+                    for value in values:
+                        both._add(value, label)
+        return both
 
     def __len__(self) -> int:
         return sum(len(values) for values in self._types.values())

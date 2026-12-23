@@ -334,6 +334,7 @@
           "--evidence",
           "--host",
           "--inspect-responses",
+          "--known-values",
           "--port",
           "--quiet",
           "--recipient",
@@ -403,6 +404,7 @@
           "--config",
           "--evidence",
           "--inspect-responses",
+          "--known-values",
           "--pins",
           "--quiet",
           "--recipient",
@@ -418,6 +420,7 @@
           "path"
         ],
         "options": [
+          "--known-values",
           "--output",
           "--style",
           "-o"

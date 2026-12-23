@@ -86,6 +86,12 @@ def test_tools_are_listed_with_precise_schemas(session: Session):
     tools = {t["name"]: t for t in session.request("tools/list")["result"]["tools"]}
     assert SELFTEST_TOOL_NAMES <= set(tools)
     assert {"privacy_preflight", "privacy_scan_code", "privacy_check_trace", "privacy_redact"} <= set(tools)
+    send = tools["privacy_check_send"]
+    assert send["annotations"]["readOnlyHint"] is True
+    assert send["annotations"]["openWorldHint"] is False
+    assert set(send["inputSchema"]["properties"]) == {
+        "content", "recipient", "purpose", "channel", "tool", "config_path",
+    }
     props = tools["privacy_selftest"]["inputSchema"]["properties"]
     for name in ("trace", "trace_path", "steps", "scenario_instance", "code_path", "fail_on"):
         assert props[name].get("description"), name
@@ -197,3 +203,13 @@ def test_benchmark_export_over_mcp(session: Session):
     assert report["benchmark"]["native"] == {"V_vis": 0.5}
     assert "inter_agent_message" in report["observation"]["observable_channels"]
     assert "synthetic@example.org" not in json.dumps(report)
+
+
+def test_send_over_stdio(session: Session, tmp_path: Path) -> None:
+    args = {"content": {"contact": "person@example.org"}, "recipient": "crm",
+            "purpose": "reply", "tool": "notify"}
+    assert session.call("privacy_check_send", args)["action"] == "review"
+    (tmp_path / "policy.yml").write_text("privacy_policy: {flows: [{data_type: email, to: help}]}")
+    result = session.call("privacy_check_send", {**args, "config_path": "policy.yml"})
+    assert result["action"] == "redact" and "person@example.org" not in json.dumps(result)
+    assert "error" in session.call_error("privacy_check_send", {**args, "config_path": "../policy.yml"})

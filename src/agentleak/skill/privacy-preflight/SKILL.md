@@ -67,6 +67,7 @@ self-test loop: `privacy_selftest`, `privacy_selftest_status`,
 | `privacy_preflight(path=".", trace=None)` | Check a project before shipping. Reports what changed **since your last check** (the delta tells you whether your last fix held). Optional trace dict is scored across all eight channels in the same call. |
 | `privacy_scan_code(path=".")` | Static scan of source: secrets, PII in logs, unsafe sends. |
 | `privacy_check_trace(trace)` | Score one agent run across all eight channels. |
+| `privacy_check_send(content, recipient, purpose, channel, tool, config_path)` | Supply a channel or tool and optionally a config path. Use the masked copy on `redact`. Stop on `block`, `review` or error. |
 | `privacy_redact(text, style="placeholder")` | Strip sensitive values out of text before it goes anywhere. |
 
 `privacy_preflight` returns a `verdict`:

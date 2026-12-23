@@ -664,7 +664,7 @@ def test_a_forged_forwarded_entry_opens_no_new_rate_limit_bucket(tmp_path, monke
 def test_index_rows_carry_the_score_version():
     from agentleak.research.index import load_issue
 
-    published = load_issue(0)
+    published = load_issue()
     assert published["score_version"] == SCORE_VERSION == "1.0"
     assert {row["score_version"] for row in published["rows"]} == {SCORE_VERSION}
     doc = (ROOT / "docs" / "index.md").read_text(encoding="utf-8")

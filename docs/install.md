@@ -53,6 +53,29 @@ working around it.
 
 ---
 
+## Official container image
+
+Starting with the next release, the official image will be available at
+`ghcr.io/yagobski/agentleak` for Linux on amd64 and arm64. Use `:latest`
+or pin a package version such as `:X.Y.Z` without the leading `v`.
+
+Run the CLI in a directory containing `trace.json` with this command.
+
+```bash
+docker run --rm -v "$PWD:/work" -w /work ghcr.io/yagobski/agentleak agentleak run --trace trace.json
+```
+
+The container runs as UID 10001. Give that user read access to the trace and
+write access to `reports/` in the mounted directory. On Linux you can add
+`--user "$(id -u):$(id -g)"` before the image name to use your own permissions.
+
+With no command, the image serves the app. This keeps the port local and
+persists the database in a Docker volume.
+
+```bash
+docker run --rm -p 127.0.0.1:8000:8000 -v agentleak-data:/data ghcr.io/yagobski/agentleak
+```
+
 ## Step 2 — Verify
 
 ```bash

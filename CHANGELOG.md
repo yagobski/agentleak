@@ -6,6 +6,8 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-23
+
 ### Security
 
 - The gateway (`agentleak proxy`, `agentleak llm-proxy`, the LiteLLM guardrail,
@@ -13,7 +15,8 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   happened when only the key made the value sensitive, as in
   `{"ssn": "412559087"}`, or when the value was itself a mapping key. Numbers
   (`{"card": 4111111111111111}`) and values in a list under a sensitive key were
-  not seen at all. Finding and removing now use one walk over the arguments.
+  not seen at all, and a copy of a removed value in another field stayed.
+  Finding and removing now use one walk over the arguments.
 - `Sanitizer.sanitize_dict` returned mappings and lists nested in a list
   unchanged. It now reaches every depth. The internal-channel guard uses it, so
   it had the same gap.
@@ -29,6 +32,21 @@ written by an earlier version can record as redacted a value that left.
   `llm-proxy` read them from a file (`--known-values`). The match is exact, not
   semantic. See docs/defenses.md.
 - `Sanitizer.sanitize_structure`: redact any nested structure.
+- `privacy_check_send`, an MCP tool: an agent asks whether it may send this
+  content to this recipient, for this purpose, before it sends. Sensitive
+  content with no flow rule configured returns `review`, not an approval.
+- `agentleak evidence-pack --lang fr` writes the index and the dossiers in
+  French. Text that comes from the control catalogue stays in English, and the
+  dossier says so.
+- `agentleak evidence-pack --export csv` adds one row per control, and
+  `--export oscal` an OSCAL 1.2.3 assessment-results document. A control
+  without finding is never reported as satisfied.
+- A container image, `ghcr.io/yagobski/agentleak`, for amd64 and arm64, with
+  provenance and an SBOM.
+- Issue 1 of the reference index, with a subject for known values. Issue 0 stays
+  published and describes 0.31.0.
+- `scripts/adoption_metrics.py`, for maintainers: public usage numbers. The
+  engine still sends no telemetry.
 
 ## [0.34.1] - 2026-12-23
 
@@ -37,16 +55,6 @@ written by an earlier version can record as redacted a value that left.
 - The web app has a refreshed design: a white and indigo light theme, a matching
   dark theme, larger controls, settings in tabs and menus that adapt to phones.
 - The theme menu offers System, Light and Dark everywhere, sign-in page included.
-
-### Added
-
-- `agentleak evidence-pack --lang fr` writes the index and the Markdown and
-  HTML dossiers in French. Each dossier identifies the catalogue text that
-  remains in English.
-- `agentleak evidence-pack --export csv` adds `controls.csv` to the manifest.
-- `agentleak evidence-pack --export oscal` adds an OSCAL 1.2.3 assessment-results
-  document. A control without finding is never reported as satisfied.
-  The file lists each selected control and its supporting evidence of testing.
 
 ## [0.34.0] - 2026-12-23
 
