@@ -222,6 +222,29 @@ def test_pii_ipv4_version_string_not_flagged():
     assert "ip_address" in _types(d, "client connected from 203.0.113.42")
 
 
+def test_pii_oid_is_not_an_ip_address():
+    d = PIIDetector()
+    for oid in ("1.3.6.1.2.1.1.5.0", ".1.3.6.1.2.1.1.5.0", "1.3.6.1.4", "2.5.29.17.1",
+                "1.3.6.1.4.1.311.21.7", "1.2.840.113549.1.1.11", "1.3.6.1.25623.1.0"):
+        assert "ip_address" not in _types(d, f"snmpwalk {oid} finished"), oid
+        assert "ip_address" not in _types(d, f"the OID is {oid}."), oid
+
+
+def test_pii_ipv4_next_to_punctuation_is_still_found():
+    for text in (
+        "The server is 203.0.113.7.",
+        "Servers: 203.0.113.7, 203.0.113.8",
+        "http://203.0.113.7:8080/path",
+        "10.0.0.1/24",
+        "client=203.0.113.7;",
+        "203.0.113.7...",
+        "Step 2. 203.0.113.7 answered",
+        "IP 203.0.113.7.51234 > 198.51.100.4.8080: Flags [S]",  # tcpdump: address.port
+    ):
+        values = [m.matched_value for m in PIIDetector().detect(text) if m.data_type == "ip_address"]
+        assert values and all(v.count(".") == 3 for v in values), text
+
+
 def test_pii_ipv6_does_not_match_clock_time():
     d = PIIDetector()
     assert "ip_address" not in _types(d, "the meeting is at 12:34:56 today")
