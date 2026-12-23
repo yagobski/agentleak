@@ -208,6 +208,21 @@ def test_an_envelope_without_signature_is_rejected(report_path: Path, keys: tupl
         verify(envelope, load_public_key(keys[1]))
 
 
+def test_a_key_that_is_not_ed25519_is_refused(report_path: Path, tmp_path: Path):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    path = tmp_path / "ec.pem"
+    path.write_bytes(key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption(),
+    ))
+    with pytest.raises(EnvelopeError, match="not an Ed25519"):
+        sign(statement_bytes(build_statement(report_path)), path)
+    result = runner.invoke(app, ["attest", str(report_path), "--sign-key", str(path)])
+    assert result.exit_code == 2
+
+
 def test_url_safe_base64_is_accepted(report_path: Path, keys: tuple[Path, Path]):
     envelope = _signed(report_path, keys[0])
     for field in ("payload",):

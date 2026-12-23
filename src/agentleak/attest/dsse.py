@@ -40,9 +40,9 @@ def pae(payload_type: str, payload: bytes) -> bytes:
 
 
 def _private_key(path: str | os.PathLike[str]) -> Any:
-    signing._ed25519()  # the install hint, when the extra is missing
+    ed25519 = signing._ed25519()  # raises with the install hint when the extra is missing
     key = signing._serialization().load_pem_private_key(Path(path).read_bytes(), password=None)
-    if not hasattr(key, "sign") or type(key).__name__.find("Ed25519") < 0:
+    if not isinstance(key, ed25519.Ed25519PrivateKey):
         raise EnvelopeError("the signing key is not an Ed25519 private key")
     return key
 
