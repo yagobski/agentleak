@@ -175,6 +175,29 @@ def test_report_missing_input_errors():
     assert result.exit_code == 2
 
 
+def test_report_warns_on_stderr_for_different_or_missing_score_version(tmp_path):
+    from agentleak.core.versions import SCORE_VERSION
+
+    base = {"privacy_score": 50, "verdict": "High risk", "findings": [], "channel_risks": []}
+    same_path = tmp_path / "same.json"
+    same_path.write_text(json.dumps({**base, "score_version": SCORE_VERSION}), encoding="utf-8")
+    same = runner.invoke(app, ["report", "--input", str(same_path), "--format", "markdown"])
+    assert same.exit_code == 0, same.output
+    assert "score_version" not in same.stderr
+
+    old_path = tmp_path / "old.json"
+    old_path.write_text(json.dumps({**base, "score_version": "0.9"}), encoding="utf-8")
+    old = runner.invoke(app, ["report", "--input", str(old_path), "--format", "markdown"])
+    assert old.exit_code == 0, old.output
+    assert "0.9" in old.stderr and SCORE_VERSION in old.stderr
+
+    missing_path = tmp_path / "missing.json"
+    missing_path.write_text(json.dumps(base), encoding="utf-8")
+    missing = runner.invoke(app, ["report", "--input", str(missing_path), "--format", "markdown"])
+    assert missing.exit_code == 0, missing.output
+    assert "unknown" in missing.stderr and SCORE_VERSION in missing.stderr
+
+
 # ---------------------------------------------------------------------------
 # history & compare commands
 # ---------------------------------------------------------------------------

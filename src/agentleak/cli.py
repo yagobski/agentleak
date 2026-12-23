@@ -1070,6 +1070,18 @@ def report(
         secho(f"✗ {exc}", fg=typer.colors.RED)
         raise typer.Exit(code=2) from exc
 
+    from .core.versions import SCORE_VERSION
+
+    stored_version = data.get("score_version")
+    if stored_version != SCORE_VERSION:
+        label = stored_version if stored_version else "unknown"
+        secho(
+            f"Note: report was produced with score_version {label} "
+            f"(current is {SCORE_VERSION}).",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
+
     out_dir = output or os.path.dirname(os.path.abspath(input))
     basename = os.path.splitext(os.path.basename(input))[0]
     os.makedirs(out_dir, exist_ok=True)
