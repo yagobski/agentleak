@@ -386,6 +386,43 @@ def ch_ahv(value: str) -> bool:
     return (10 - (total % 10)) % 10 == int(d[12])
 
 
+# Singapore NRIC/FIN. The seven digits are weighted left to right; T and G
+# add 4 to the sum, M adds 3, and the remainder modulo 11 indexes the series'
+# check-letter table. The M table differs from F/G at one position (J for M).
+_SG_WEIGHTS = (2, 7, 6, 5, 4, 3, 2)
+_SG_SERIES: dict[str, tuple[int, str]] = {
+    "S": (0, "JZIHGFEDCBA"),
+    "T": (4, "JZIHGFEDCBA"),
+    "F": (0, "XWUTRQPNMLK"),
+    "G": (4, "XWUTRQPNMLK"),
+    "M": (3, "XWUTRQPNJLK"),
+}
+
+
+def sg_nric_fin(value: str) -> bool:
+    """Singapore NRIC/FIN (ICA): one prefix letter, seven digits and one check
+    letter.
+
+    ICA publishes the format and the prefixes: S/T are NRICs of citizens and
+    permanent residents, F/G/M are FINs of foreigners. ICA has not published
+    the check-letter algorithm. The modulo-11 rule used here is the one in
+    public use, documented by Ngiam Shih Tung, "Fun with numbers" (2003):
+    weights 2,7,6,5,4,3,2 over the digits, 4 added for T and G (3 for M), and
+    the remainder indexes ``JZIHGFEDCBA`` for S/T or ``XWUTRQPNMLK`` for F/G
+    (``XWUTRQPNJLK`` for M). A match means well formed, not issued.
+    """
+    raw = compact(value).upper()
+    if len(raw) != 9 or raw[0] not in _SG_SERIES or not _is_digits(raw[1:8]):
+        return False
+    if not raw[8].isalpha():
+        return False
+    offset, letters = _SG_SERIES[raw[0]]
+    total = offset + sum(
+        int(c) * w for c, w in zip(raw[1:8], _SG_WEIGHTS, strict=True)
+    )
+    return letters[total % 11] == raw[8]
+
+
 # ---------------------------------------------------------------------------
 # Token checksums
 # ---------------------------------------------------------------------------
@@ -415,6 +452,6 @@ __all__ = [
     "IBAN_LENGTHS", "au_tfn", "base62", "be_national_number", "br_cnpj", "br_cpf",
     "ca_sin", "card_network", "ch_ahv", "compact", "crc32_token", "de_steuer_id", "fr_nir",
     "iban", "in_aadhaar", "iso7064_mod97", "it_codice_fiscale", "luhn", "nl_bsn",
-    "payment_card", "pl_pesel", "se_personnummer", "uk_nhs",
+    "payment_card", "pl_pesel", "se_personnummer", "sg_nric_fin", "uk_nhs",
     "us_ssn", "verhoeff",
 ]

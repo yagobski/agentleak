@@ -163,6 +163,14 @@ RULES: tuple[IdRule, ...] = (
         hints=("ahv", "avs", "oasi", "sozialversicherung"),
     ),
     IdRule(
+        "sg_nric_fin", "SG", "Singapore NRIC/FIN", "national_id",
+        _kw(r"nric|fin|identity card|ic(?:[ _-]?(?:number|no\.?))?|"
+            r"national id(?:entity)?(?: number)?",
+            r"[STFGM]\d{7}[A-Z]"),
+        cs.sg_nric_fin, 0.9, keyword_gated=True,
+        hints=('nric', 'fin', 'identity', 'ic'),
+    ),
+    IdRule(
         "us_ssn_labelled", "US", "social security number", "ssn",
         _kw(r"ssn|social[ _]security(?:[ _](?:number|no))?", r"\d{9}"),
         cs.us_ssn, 0.85, keyword_gated=True,

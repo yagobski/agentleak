@@ -31,6 +31,7 @@ VALID = [
     (cs.fr_nir, "1 85 05 78 006 084 91"),
     (cs.be_national_number, "85.07.30-033.28"),
     (cs.in_aadhaar, "234567890124"),
+    (cs.sg_nric_fin, "S1234567D"),
     (cs.iban, "FR76 3000 6000 0112 3456 7890 189"),
     (cs.iban, "DE89370400440532013000"),
     (cs.iban, "GB82WEST12345698765432"),
@@ -95,6 +96,8 @@ def test_github_token_checksum() -> None:
         ("CNPJ 11.222.333/0001-81", "br_cnpj"),
         ("Aadhaar 2345 6789 0124", "in_aadhaar"),
         ("TFN 123 456 782", "au_tfn"),
+        ("NRIC S1234567D", "sg_nric_fin"),
+        ("FIN: M1234567K", "sg_nric_fin"),
         ("SSN 123456789", "us_ssn_labelled"),
     ],
 )
@@ -112,6 +115,8 @@ def test_each_rule_fires_on_its_format(text, rule) -> None:
         "NHS number 943 476 5918",             # label, wrong check digit
         "CPF 529.982.247-26",                  # shape, wrong check digit
         "RSSMRA85T10A562T is a code",          # shape, wrong control letter
+        "NRIC S1234567E",                      # label, wrong check letter
+        "S1234567D",                          # shape, no label
     ],
 )
 def test_no_rule_fires_without_label_or_check_digit(text) -> None:
