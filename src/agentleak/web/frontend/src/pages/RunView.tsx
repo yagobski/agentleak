@@ -71,10 +71,8 @@ export function RunView() {
 
   return (
     <div className="min-w-0">
-      <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border pb-3 text-[12px] text-muted-foreground">
-        <span>
-          Run <span className="font-mono text-foreground">{run.id}</span>
-        </span>
+      <h1 className="break-all text-2xl font-semibold tracking-tight sm:text-[28px]">Run {run.id}</h1>
+      <div className="mb-5 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 break-all text-sm text-muted-foreground">
         {project && (
           <span>
             in{" "}

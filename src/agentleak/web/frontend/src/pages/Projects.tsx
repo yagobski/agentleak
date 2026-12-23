@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
-import { Bot, Plus } from "lucide-react"
+import { Bot, Plus, Search } from "lucide-react"
 import { toast } from "sonner"
 import { api, type Project } from "@/lib/api"
 import { agentLabel } from "@/lib/agents"
@@ -28,7 +28,7 @@ import { VerdictLabel } from "@/features/Chips"
 import { formatStamp } from "@/features/RunsTable"
 import type { LeaderboardEntry } from "@/lib/api"
 
-function NewProjectDialog({ onCreated }: { onCreated: (p: Project) => void }) {
+export function NewProjectDialog({ onCreated }: { onCreated: (p: Project) => void }) {
   const agentTypes = useAgentTypes()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState("")
@@ -67,13 +67,13 @@ function NewProjectDialog({ onCreated }: { onCreated: (p: Project) => void }) {
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label>Name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="support-bot" autoFocus />
+            <Label htmlFor="project-name">Name</Label>
+            <Input id="project-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="support-bot" autoFocus />
           </div>
           <div className="space-y-1.5">
-            <Label>Agent framework</Label>
+            <Label htmlFor="project-framework">Agent framework</Label>
             <Select value={agentType} onValueChange={setAgentType}>
-              <SelectTrigger>
+              <SelectTrigger id="project-framework">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -86,8 +86,8 @@ function NewProjectDialog({ onCreated }: { onCreated: (p: Project) => void }) {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Purpose and privacy boundary <span className="text-muted-foreground">(recommended)</span></Label>
-            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-[72px]" placeholder="What does this agent do, and which data must it never expose?" />
+            <Label htmlFor="project-purpose">Purpose and privacy boundary <span className="text-muted-foreground">(recommended)</span></Label>
+            <Textarea id="project-purpose" value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-[72px]" placeholder="What does this agent do, and which data must it never expose?" />
           </div>
         </div>
         <div className="flex justify-end gap-2">
@@ -104,6 +104,7 @@ function NewProjectDialog({ onCreated }: { onCreated: (p: Project) => void }) {
 }
 
 export function Projects() {
+  const [query, setQuery] = useState("")
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
   const nav = useNavigate()
@@ -121,7 +122,7 @@ export function Projects() {
       header: "Project",
       value: (p) => p.name,
       cell: (p) => (
-        <div className="min-w-[10rem] max-w-[26rem]">
+        <div className="max-w-[38vw] sm:max-w-[26rem]">
           <Link to={`/projects/${p.id}`} className="block truncate underline decoration-border underline-offset-2 hover:decoration-foreground" title={p.name} onClick={(e) => e.stopPropagation()}>
             {p.name}
           </Link>
@@ -142,7 +143,7 @@ export function Projects() {
       value: (p) => latest(p.id)?.verdict ?? "",
       cell: (p) => (latest(p.id) ? <VerdictLabel verdict={latest(p.id)!.verdict} /> : <span className="text-[12px] text-muted-foreground">no run yet</span>),
     },
-    { id: "risk_index", header: "Latest RI", value: (p) => latest(p.id)?.risk_index ?? null, align: "right", cell: (p) => <span className="font-mono text-[12px]">{latest(p.id)?.risk_index.toFixed(3) ?? "–"}</span> },
+    { id: "risk_index", header: "Risk Index", hideBelow: "sm", value: (p) => latest(p.id)?.risk_index ?? null, align: "right", cell: (p) => <span className="font-mono text-[12px]">{latest(p.id)?.risk_index.toFixed(3) ?? "–"}</span> },
     { id: "updated", header: "Updated", value: (p) => p.updated_at, hideBelow: "md", cell: (p) => <span className="font-mono text-[11px] text-muted-foreground">{formatStamp(p.updated_at)}</span> },
   ]
 
@@ -150,8 +151,8 @@ export function Projects() {
     <div className="min-w-0">
       <PageHeader
         title="Projects"
-        description="A workspace for one agent or multi-agent system: policy, integrations, tests and evidence over time."
-        actions={<NewProjectDialog onCreated={(p) => nav(`/projects/${p.id}`)} />}
+        description="Manage agents, connect integrations and track test results."
+        actions={projects.length > 0 && <NewProjectDialog onCreated={(p) => nav(`/projects/${p.id}`)} />}
       />
 
       {loading ? (
@@ -178,7 +179,15 @@ export function Projects() {
           <DataTable
             caption="Projects"
             columns={columns}
-            rows={projects}
+            toolbar={
+              <div className="relative w-full sm:max-w-xs">
+                <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
+                <Input data-shortcut="search" aria-label="Search projects" placeholder="Search projects" value={query}
+                  onChange={e => setQuery(e.target.value)} className="pl-9" />
+              </div>
+            }
+            empty="No projects match your search."
+            rows={projects.filter(p => [p.name, p.description, agentLabel(p.agent_type)].join(" ").toLowerCase().includes(query.trim().toLowerCase()))}
             rowKey={(p) => p.id}
             initialSort={{ id: "updated", dir: "desc" }}
             exportName="projects"

@@ -112,21 +112,26 @@ export function Admin() {
       header: "Account",
       value: (u) => u.email,
       cell: (u) => (
-        <span className="block max-w-[18rem] truncate" title={u.email}>
+        <span className="block max-w-[18rem] break-all" title={u.email}>
           <span className={u.disabled ? "text-muted-foreground line-through" : undefined}>{u.email}</span>
           {self(u) && <span className="ml-1.5 text-[11px] text-muted-foreground">(you)</span>}
+          <span className="mt-1 block text-xs text-muted-foreground sm:hidden">
+            {u.is_admin ? "Admin" : "Member"} · {u.disabled ? "Disabled" : "Active"}<br />
+            {u.project_count} projects · {u.run_count} runs
+          </span>
         </span>
       ),
     },
-    { id: "role", header: "Role", value: (u) => (u.is_admin ? "admin" : "member"), cell: (u) => <span className="text-[12px]">{u.is_admin ? "admin" : "member"}</span> },
+    { id: "role", header: "Role", hideBelow: "sm", value: (u) => (u.is_admin ? "admin" : "member"), cell: (u) => <span className="text-[12px]">{u.is_admin ? "admin" : "member"}</span> },
     {
       id: "state",
       header: "State",
+      hideBelow: "sm",
       value: (u) => (u.disabled ? "disabled" : "active"),
       cell: (u) => <span className={u.disabled ? "text-[12px] font-medium text-sev-l4" : "text-[12px] text-muted-foreground"}>{u.disabled ? "disabled" : "active"}</span>,
     },
-    { id: "projects", header: "Projects", value: (u) => u.project_count, align: "right", cell: (u) => num(u.project_count) },
-    { id: "runs", header: "Runs", value: (u) => u.run_count, align: "right", cell: (u) => num(u.run_count) },
+    { id: "projects", header: "Projects", hideBelow: "sm", value: (u) => u.project_count, align: "right", cell: (u) => num(u.project_count) },
+    { id: "runs", header: "Runs", hideBelow: "sm", value: (u) => u.run_count, align: "right", cell: (u) => num(u.run_count) },
     {
       id: "joined",
       header: "Joined",
@@ -148,7 +153,7 @@ export function Admin() {
             <Button
               size="sm"
               variant="outline"
-              className="h-7 px-2 text-[12px]"
+              className="h-9 px-2 text-[12px]"
               aria-label={`${u.is_admin ? "Remove admin role from" : "Make admin"} ${u.email}`}
               onClick={() => update(u, { is_admin: !u.is_admin }, u.is_admin ? `${u.email} is no longer an admin` : `${u.email} is now an admin`)}
             >
@@ -157,13 +162,13 @@ export function Admin() {
             <Button
               size="sm"
               variant="outline"
-              className="h-7 px-2 text-[12px]"
+              className="h-9 px-2 text-[12px]"
               aria-label={`${u.disabled ? "Enable" : "Disable"} ${u.email}`}
               onClick={() => update(u, { disabled: !u.disabled }, u.disabled ? `${u.email} enabled` : `${u.email} disabled; its sessions are revoked`)}
             >
               {u.disabled ? "Enable" : "Disable"}
             </Button>
-            <Button size="sm" variant="ghost" className="h-7 px-2 text-[12px] text-sev-l4 hover:text-sev-l4" aria-label={`Delete ${u.email}`} onClick={() => setToDelete(u)}>
+            <Button size="sm" variant="ghost" className="h-9 px-2 text-[12px] text-sev-l4 hover:text-sev-l4" aria-label={`Delete ${u.email}`} onClick={() => setToDelete(u)}>
               Delete
             </Button>
           </span>
@@ -172,13 +177,13 @@ export function Admin() {
   ]
 
   const runColumns: Column<RunSummary>[] = [
-    { id: "run", header: "Run", value: (r) => r.id, cell: (r) => <span className="font-mono text-[12px]">{r.id}</span> },
+    { id: "run", header: "Run", value: (r) => r.id, cell: (r) => <span className="break-all font-mono text-[12px]">{r.id}</span> },
     { id: "verdict", header: "Verdict", value: (r) => r.verdict, cell: (r) => <VerdictLabel verdict={r.verdict} /> },
     { id: "ri", header: "RI", value: (r) => r.risk_index, align: "right", cell: (r) => <span className="font-mono text-[12px]">{r.risk_index.toFixed(3)}</span> },
     { id: "leaked", header: "Leaked", value: (r) => r.leaked_secrets, align: "right", hideBelow: "sm", cell: (r) => num(r.leaked_secrets) },
     { id: "gate", header: "Gate", value: (r) => (r.blocked ? "blocked" : "passed"), hideBelow: "sm", cell: (r) => <span className={r.blocked ? "text-[12px] font-medium text-sev-l4" : "text-[12px] text-muted-foreground"}>{r.blocked ? "blocked" : "passed"}</span> },
     { id: "source", header: "Source", value: (r) => r.source, hideBelow: "md", cell: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.source}</span> },
-    { id: "stored", header: "Stored", value: (r) => r.created_at, cell: (r) => <span className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">{formatStamp(r.created_at)}</span> },
+    { id: "stored", header: "Stored", hideBelow: "sm", value: (r) => r.created_at, cell: (r) => <span className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">{formatStamp(r.created_at)}</span> },
   ]
 
   const projectColumns: Column<AdminProjectUsage>[] = [
@@ -196,7 +201,7 @@ export function Admin() {
     },
     { id: "scans", header: "Code scans", value: (p) => p.scan_count, align: "right", hideBelow: "md", cell: (p) => num(p.scan_count) },
     { id: "api", header: "Agent API", value: (p) => p.api_call_count, align: "right", hideBelow: "md", cell: (p) => num(p.api_call_count) },
-    { id: "last_run", header: "Last run", value: (p) => p.last_run_at ?? 0, hideBelow: "lg", cell: (p) => <span className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">{p.last_run_at ? formatStamp(p.last_run_at) : "never"}</span> },
+    { id: "last_run", header: "Last run", value: (p) => p.last_run_at ?? 0, hideBelow: "xl", cell: (p) => <span className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">{p.last_run_at ? formatStamp(p.last_run_at) : "never"}</span> },
   ]
 
   const endpointColumns: Column<AdminEndpointUsage>[] = [
@@ -207,11 +212,11 @@ export function Admin() {
   ]
 
   const dayColumns: Column<AdminDailyUsage>[] = [
-    { id: "date", header: "Day (UTC)", value: (d) => d.date, cell: (d) => <span className="font-mono text-[12px]">{d.date}</span> },
+    { id: "date", header: "Day", value: (d) => d.date, cell: (d) => <span className="font-mono text-[12px]">{d.date}</span> },
     { id: "runs", header: "Runs", value: (d) => d.runs, align: "right", cell: (d) => num(d.runs) },
     { id: "blocked", header: "Blocked", value: (d) => d.blocked_runs, align: "right", cell: (d) => num(d.blocked_runs) },
-    { id: "api", header: "Agent API calls", value: (d) => d.api_calls, align: "right", cell: (d) => num(d.api_calls) },
-    { id: "scans", header: "Code scans", value: (d) => d.code_scans, align: "right", cell: (d) => num(d.code_scans) },
+    { id: "api", header: "API calls", value: (d) => d.api_calls, align: "right", cell: (d) => num(d.api_calls) },
+    { id: "scans", header: "Scans", value: (d) => d.code_scans, align: "right", cell: (d) => num(d.code_scans) },
   ]
 
   const auditColumns: Column<AuditLogEntry>[] = [
@@ -226,7 +231,7 @@ export function Admin() {
   const header = (
     <PageHeader
       title="Administration"
-      description="Accounts, usage and operations across every account on this deployment. Aggregate metadata only: no report, value or trace is shown here."
+      description="Manage access and review usage across accounts. Reports and traces stay in each workspace."
       actions={
         <Button variant="outline" size="sm" onClick={reload} disabled={refreshing}>
           <RefreshCw className={refreshing ? "animate-spin motion-reduce:animate-none" : undefined} /> Refresh
@@ -291,7 +296,7 @@ export function Admin() {
         />
       </Section>
 
-      <div className="grid min-w-0 gap-5 xl:grid-cols-2">
+      <div className="grid min-w-0 gap-5 min-[1680px]:grid-cols-2">
         <Section title="Recent runs" description="The 15 latest runs of every account. Runs open only from their owner's workspace.">
           <DataTable caption="Recent runs, all accounts" columns={runColumns} rows={o?.recent_runs ?? []} rowKey={(r) => r.id} initialSort={{ id: "stored", dir: "desc" }} empty="No run stored yet." />
         </Section>
@@ -313,7 +318,7 @@ export function Admin() {
         />
       </Section>
 
-      <div className="grid min-w-0 gap-5 xl:grid-cols-2">
+      <div className="grid min-w-0 gap-5 min-[1680px]:grid-cols-2">
         <Section title="Agent API endpoints">
           <DataTable caption="Agent API calls per endpoint" columns={endpointColumns} rows={usage?.endpoints ?? []} rowKey={(e) => e.endpoint} initialSort={{ id: "count", dir: "desc" }} empty="No agent API call yet." />
         </Section>

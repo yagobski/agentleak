@@ -18,7 +18,7 @@ export interface Column<T> {
   align?: "left" | "right"
   className?: string
   /** Hide on narrow screens (still exported). */
-  hideBelow?: "sm" | "md" | "lg"
+  hideBelow?: keyof typeof HIDE
   sortable?: boolean
   exportable?: boolean
   /** Exported but never displayed (for example a rationale or a timestamp). */
@@ -27,7 +27,13 @@ export interface Column<T> {
 
 export type SortState = { id: string; dir: "asc" | "desc" } | null
 
-const HIDE: Record<string, string> = { sm: "hidden sm:table-cell", md: "hidden md:table-cell", lg: "hidden lg:table-cell" }
+const HIDE = {
+  sm: "hidden sm:table-cell",
+  md: "hidden md:table-cell",
+  lg: "hidden lg:table-cell",
+  xl: "hidden xl:table-cell",
+  "2xl": "hidden 2xl:table-cell",
+}
 
 function compare(a: Cell, b: Cell): number {
   if (a === b) return 0
@@ -168,8 +174,8 @@ export function DataTable<T>({
     <div className="min-w-0">
       {(toolbar || exportName) && (
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{toolbar}</div>
-          <span className="text-[11px] tnum text-muted-foreground" aria-live="polite">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full">{toolbar}</div>
+          <span className="text-xs tnum text-muted-foreground max-sm:mr-auto" aria-live="polite">
             {manual
               ? `${manual.total} row${manual.total === 1 ? "" : "s"}${manual.busy ? ", loading" : ""}`
               : sorted.length === rows.length

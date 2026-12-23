@@ -13,7 +13,7 @@ import { TooltipProvider } from "./components/ui/tooltip"
 import { Toaster } from "./components/ui/sonner"
 import { AuthProvider, useAuth } from "./lib/auth"
 import { useExtensionPages } from "./lib/meta"
-import { applyTheme, THEME_KEY } from "./lib/theme"
+import { applyTheme } from "./lib/theme"
 import { AppShell } from "./layout/AppShell"
 import { Admin } from "./pages/Admin"
 import { Analyze } from "./pages/Analyze"
@@ -31,21 +31,9 @@ import { Login } from "./pages/Login"
 import { Settings } from "./pages/Settings"
 import { Welcome } from "./pages/Welcome"
 
-// Apply the saved theme before first paint. Dark is the default so the
-// product matches the marketing site; one-time migration flips accounts the
-// old "warm light" migration had pinned to light.
-// Guarded because this module is also imported by the build-time prerender.
-// Testing `window` rather than `localStorage`: Node defines a global
-// localStorage that throws on use, so a typeof check on it passes and then
-// blows up at the first getItem.
-if (typeof window !== "undefined") {
-  if (!localStorage.getItem("agentleak-dark-ui-v1")) {
-    // "system" was always the reader's own choice; "light" may be the old default.
-    if (localStorage.getItem(THEME_KEY) !== "system") localStorage.setItem(THEME_KEY, "dark")
-    localStorage.setItem("agentleak-dark-ui-v1", "1")
-  }
-  applyTheme()
-}
+// Apply the saved theme before first paint. Guarded because this module is also
+// imported by the build-time prerender.
+if (typeof window !== "undefined") applyTheme()
 
 function ScrollToRoute() {
   const { hash, pathname } = useLocation()
@@ -58,7 +46,7 @@ function ScrollToRoute() {
       if (!target) return false
       window.scrollTo({
         // A section under the sticky header sets scroll-margin-top to stay visible.
-        top: target.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(target).scrollMarginTop) || 0),
+        top: target.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(target).scrollMarginTop) || 80),
         left: 0,
         behavior: "auto",
       })
