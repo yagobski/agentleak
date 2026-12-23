@@ -6,8 +6,8 @@ Three things, none of which overwrites an existing file unless ``force`` is
 set (and a trace is never overwritten at all):
 
 * the CI definition: ``.github/workflows/agentleak.yml`` for GitHub Actions,
-  using this project's own Action, or ``.gitlab/agentleak.gitlab-ci.yml`` for
-  GitLab CI;
+  using this project's own Action, ``.gitlab/agentleak.gitlab-ci.yml`` for
+  GitLab CI, or a ``Jenkinsfile`` for Jenkins;
 * a starter policy, ``agentleak.yaml``, with a release threshold;
 * a sample trace at ``traces/agent_trace.json`` so that the first pipeline
   runs. It is a clean sample: until it is replaced by a trace captured from
@@ -28,7 +28,7 @@ from pathlib import Path
 from . import __version__
 from .core.config import DEFAULT_CONFIG_YAML
 
-PROVIDERS = ("github", "gitlab")
+PROVIDERS = ("github", "gitlab", "jenkins")
 
 #: Score under which the starter policy fails a build.
 STARTER_FAIL_UNDER = 80
@@ -215,11 +215,50 @@ agentleak-privacy-gate:
 """
 
 
+def jenkins_ci(*, working_directory: str = ".", version: str = __version__) -> str:
+    pin = f"agentleak=={version}" if _RELEASE_RE.match(version) else "agentleak"
+    prefix = "" if working_directory in ("", ".") else working_directory.rstrip("/") + "/"
+    in_subdir = working_directory not in ("", ".")
+    open_dir = f"        dir({json.dumps(working_directory)}) {{\n" if in_subdir else ""
+    close_dir = "        }\n" if in_subdir else ""
+    indent = "          " if in_subdir else "        "
+    return f"""\
+# Written by `agentleak init --ci --ci-provider jenkins` (AgentLeak {version}).
+# Guide: {DOCS_URL}
+#
+# The gate analyzes {prefix}{TRACE_RELATIVE}. As written by `init --ci` that
+# file is a clean sample, so this pipeline passes without testing your agent.
+# Produce the trace from your agent's tests in an earlier stage, or commit one
+# captured from a test run.
+pipeline {{
+  agent {{ docker {{ image 'python:3.12-slim' }} }}
+  stages {{
+    stage('AgentLeak privacy gate') {{
+      steps {{
+{open_dir}{indent}sh 'pip install --quiet "{pin}"'
+{indent}sh 'agentleak run --trace {TRACE_RELATIVE} --config {CONFIG_NAME} --fail-under {STARTER_FAIL_UNDER} --format json,markdown --output agentleak-reports'
+{close_dir}      }}
+    }}
+  }}
+  post {{
+    always {{
+      archiveArtifacts artifacts: '{prefix}agentleak-reports/**', allowEmptyArchive: true
+    }}
+  }}
+}}
+"""
+
+
 def badge_markdown(provider: str, slug: str) -> str:
     if provider == "gitlab":
         project = slug or "GROUP/PROJECT"
         base = f"https://gitlab.com/{project}"
         return f"[![pipeline]({base}/badges/main/pipeline.svg)]({base}/-/pipelines)"
+    if provider == "jenkins":
+        return (
+            "[![AgentLeak privacy gate](JENKINS_URL/buildStatus/icon?job=JOB)]"
+            "(JENKINS_URL/job/JOB/)"
+        )
     repo = slug or "OWNER/REPO"
     url = f"https://github.com/{repo}/actions/workflows/agentleak.yml"
     return f"[![AgentLeak privacy gate]({url}/badge.svg)]({url})"
@@ -256,10 +295,14 @@ def scaffold_ci(root: str | os.PathLike[str], *, provider: str = "github",
         target = ci_root / ".github" / "workflows" / "agentleak.yml"
         text = github_workflow(working_directory=workdir)
         host = "github.com"
-    else:
+    elif provider == "gitlab":
         target = ci_root / ".gitlab" / "agentleak.gitlab-ci.yml"
         text = gitlab_ci(working_directory=workdir)
         host = "gitlab.com"
+    else:
+        target = ci_root / "Jenkinsfile"
+        text = jenkins_ci(working_directory=workdir)
+        host = ""
     _write(target, text, force=force, result=result)
 
     _write(project / CONFIG_NAME, starter_policy_yaml(), force=force, result=result)
@@ -277,9 +320,13 @@ def scaffold_ci(root: str | os.PathLike[str], *, provider: str = "github",
         _write(trace_path, json.dumps(sample, indent=2) + "\n", force=False, result=result)
         result.sample_trace = True
 
-    slug = remote_slug(git_root, host)
+    slug = remote_slug(git_root, host) if host else ""
     result.badge = badge_markdown(provider, slug)
-    if not slug:
+    if provider == "jenkins":
+        result.notes.append(
+            "Replace JENKINS_URL and JOB in the badge with your Jenkins job's URL."
+        )
+    elif not slug:
         placeholder = "GROUP/PROJECT" if provider == "gitlab" else "OWNER/REPO"
         result.notes.append(f"Replace {placeholder} in the badge with your repository.")
     if provider == "gitlab":
@@ -363,6 +410,7 @@ __all__ = [
     "find_git_root",
     "github_workflow",
     "gitlab_ci",
+    "jenkins_ci",
     "remote_slug",
     "run_init_ci",
     "scaffold_ci",

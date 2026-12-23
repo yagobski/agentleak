@@ -21,6 +21,7 @@ from agentleak.ci_scaffold import (
     badge_markdown,
     github_workflow,
     gitlab_ci,
+    jenkins_ci,
     remote_slug,
     scaffold_ci,
     starter_policy_yaml,
@@ -238,10 +239,40 @@ def test_gitlab_job_in_a_subdirectory_changes_directory(tmp_path):
     assert job["artifacts"]["paths"] == ["services/agent/agentleak-reports/"]
 
 
+def test_jenkins_provider_writes_a_pipeline(tmp_path):
+    result = runner.invoke(app, ["init", str(tmp_path), "--ci", "--ci-provider", "jenkins"])
+    assert result.exit_code == 0, result.output
+    path = tmp_path / "Jenkinsfile"
+    text = path.read_text()
+    assert not (tmp_path / ".github").exists()
+    assert not (tmp_path / ".gitlab").exists()
+    assert f'pip install --quiet "agentleak=={__version__}"' in text
+    assert f"--fail-under {STARTER_FAIL_UNDER}" in text and "--trace traces/agent_trace.json" in text
+    assert "--config agentleak.yaml" in text
+    assert "archiveArtifacts artifacts: 'agentleak-reports/**'" in text
+    flat = " ".join(result.output.split())
+    assert "JENKINS_URL" in flat and "job=JOB" in flat
+
+
+def test_jenkins_pipeline_in_a_subdirectory_changes_directory(tmp_path):
+    text = jenkins_ci(working_directory="services/agent")
+    assert 'dir("services/agent") {' in text
+    assert "archiveArtifacts artifacts: 'services/agent/agentleak-reports/**'" in text
+
+
+def test_jenkins_pipeline_is_kept_without_force(tmp_path):
+    path = tmp_path / "Jenkinsfile"
+    path.write_text("// mine\n", encoding="utf-8")
+    result = scaffold_ci(tmp_path, provider="jenkins")
+    assert path in result.kept and path.read_text() == "// mine\n"
+    scaffold_ci(tmp_path, provider="jenkins", force=True)
+    assert "AgentLeak privacy gate" in path.read_text()
+
+
 def test_unknown_provider_is_a_usage_error_and_writes_nothing(tmp_path):
-    result = runner.invoke(app, ["init", str(tmp_path / "p"), "--ci", "--ci-provider", "jenkins"])
+    result = runner.invoke(app, ["init", str(tmp_path / "p"), "--ci", "--ci-provider", "travis"])
     assert result.exit_code == 2
-    assert "github, gitlab" in result.output
+    assert "github, gitlab, jenkins" in result.output
     assert not (tmp_path / "p" / "agentleak.yaml").exists()
     with pytest.raises(ValueError):
-        scaffold_ci(tmp_path, provider="jenkins")
+        scaffold_ci(tmp_path, provider="travis")
