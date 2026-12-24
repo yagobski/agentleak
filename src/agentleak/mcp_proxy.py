@@ -325,17 +325,20 @@ class McpProxy:
             bufsize=1,
         )
         assert server.stdin and server.stdout
+        server_stdin = server.stdin
+        server_stdout = server.stdout
         self._note(f"proxying {' '.join(self.command)} as recipient '{self.recipient}'")
 
         max_line = max_line_from_env()
         oversize: list[str] = []
+        done = threading.Event()
 
         def pump_server_to_client() -> None:
             # Server -> client passes through untouched unless responses are
             # inspected or tokens need restoring; even then only messages that
             # parse are rewritten, and the rest cross byte for byte.
             try:
-                for line in iter_bounded_lines(server.stdout, max_line):  # type: ignore[arg-type]
+                for line in iter_bounded_lines(server_stdout, max_line):  # type: ignore[arg-type]
                     if self._rewrites_responses and line.strip():
                         try:
                             message = json.loads(line)
@@ -351,34 +354,48 @@ class McpProxy:
                 server.terminate()
             except (BrokenPipeError, ValueError):
                 pass
+            finally:
+                done.set()
+
+        def pump_client_to_server() -> None:
+            try:
+                for line in iter_bounded_lines(stdin, max_line):
+                    if done.is_set():
+                        break
+                    stripped = line.strip()
+                    if not stripped:
+                        continue
+                    try:
+                        message = json.loads(stripped)
+                    except json.JSONDecodeError:
+                        # Not ours to interpret. Forward it and let the server say so.
+                        server_stdin.write(line)
+                        server_stdin.flush()
+                        continue
+
+                    forward, reply = self.handle_request(message)
+                    if reply is not None:
+                        stdout.write(json.dumps(reply) + "\n")
+                        stdout.flush()
+                        continue
+                    if forward is not None:
+                        server_stdin.write(json.dumps(forward) + "\n")
+                        server_stdin.flush()
+            except LineTooLong as exc:
+                oversize.append(f"client sent a {exc}")
+            except (BrokenPipeError, OSError, ValueError):
+                pass
+            finally:
+                done.set()
 
         reader = threading.Thread(target=pump_server_to_client, daemon=True)
+        writer = threading.Thread(target=pump_client_to_server, daemon=True)
         reader.start()
+        writer.start()
 
         try:
-            for line in iter_bounded_lines(stdin, max_line):
-                stripped = line.strip()
-                if not stripped:
-                    continue
-                try:
-                    message = json.loads(stripped)
-                except json.JSONDecodeError:
-                    # Not ours to interpret. Forward it and let the server say so.
-                    server.stdin.write(line)
-                    server.stdin.flush()
-                    continue
-
-                forward, reply = self.handle_request(message)
-                if reply is not None:
-                    stdout.write(json.dumps(reply) + "\n")
-                    stdout.flush()
-                    continue
-                if forward is not None:
-                    server.stdin.write(json.dumps(forward) + "\n")
-                    server.stdin.flush()
-        except LineTooLong as exc:
-            oversize.append(f"client sent a {exc}")
-        except (BrokenPipeError, KeyboardInterrupt):
+            done.wait()
+        except KeyboardInterrupt:
             pass
         finally:
             try:

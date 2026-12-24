@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import io
+import os
 import subprocess
 import sys
 import textwrap
@@ -79,8 +80,6 @@ _SERVER = textwrap.dedent("""
 def _proxy(tmp_path, requests: str, limit: str) -> subprocess.CompletedProcess:
     server = tmp_path / "server.py"
     server.write_text(_SERVER)
-    import os
-
     env = {**os.environ, MAX_LINE_ENV: limit}
     return subprocess.run(  # noqa: S603
         [sys.executable, "-m", "agentleak", "proxy", "--quiet", "--", sys.executable, str(server)],
@@ -105,3 +104,39 @@ def test_proxy_still_relays_ordinary_lines(tmp_path):
     done = _proxy(tmp_path, '{"jsonrpc":"2.0","id":7,"method":"ping"}\n', "4096")
     assert done.returncode == 0, done.stderr
     assert '"id": 7' in done.stdout or '"id":7' in done.stdout
+
+
+def test_proxy_exits_promptly_after_oversize_server_line_with_open_stdin(tmp_path):
+    server = tmp_path / "server.py"
+    server.write_text(_SERVER)
+    env = {**os.environ, MAX_LINE_ENV: "4096"}
+    proc = subprocess.Popen(  # noqa: S603
+        [sys.executable, "-m", "agentleak", "proxy", "--quiet", "--", sys.executable, str(server)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+    )
+    assert proc.stdin and proc.stdout and proc.stderr
+    try:
+        proc.stdin.write('{"jsonrpc":"2.0","id":1,"method":"flood"}\n')
+        proc.stdin.flush()
+        # Keep proc.stdin open: the proxy must exit on its own once the server
+        # sends an oversize line.
+        returncode = proc.wait(timeout=5)
+        stderr = proc.stderr.read()
+        stdout = proc.stdout.read()
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=5)
+        pytest.fail("proxy hung waiting on open client stdin after oversize server line")
+    finally:
+        for stream in (proc.stdin, proc.stdout, proc.stderr):
+            try:
+                stream.close()
+            except Exception:  # noqa: BLE001
+                pass
+    assert returncode != 0
+    assert "session stopped" in stderr
+    assert "x" * 5000 not in stdout
