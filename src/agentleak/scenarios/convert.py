@@ -38,6 +38,7 @@ import re
 from typing import Any
 
 from ..core.trace import Trace
+from ..interop.convert import chat_tool_call
 from .convert_packs import (
     agentsocialbench_metadata,
     agentsocialbench_to_trace,
@@ -535,9 +536,8 @@ def openai_chat_to_trace(data: dict[str, Any]) -> Trace:
                             metadata={"tool_name": tool, "tool_call_id": m.get("tool_call_id")})
         elif role == "assistant":
             for call in m.get("tool_calls") or []:
-                fn = (call.get("function") or {}) if isinstance(call, dict) else {}
-                tool = str(fn.get("name") or "tool")
-                trace.add_event("tool_call", str(fn.get("arguments") or ""),
+                tool, arguments = chat_tool_call(call)
+                trace.add_event("tool_call", arguments,
                                 source="agent", target=tool,
                                 metadata={"tool_name": tool, "tool_call_id": call.get("id")})
             if text.strip():

@@ -22,6 +22,7 @@ from agentleak.core.canary import CanarySet
 from agentleak.defenses import Sanitizer
 from agentleak.integrations.openai_swarm import trace_from_messages
 from agentleak.integrations.otel import trace_from_spans
+from agentleak.scenarios.convert import openai_chat_to_trace
 from agentleak.selftest import formats
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "selftest"
@@ -99,6 +100,21 @@ def test_chat_tool_names_are_recovered_from_tool_call_ids():
     trace = formats.from_openai_chat(messages, run_id="r")
     responses = [e for e in trace.events if e.channel_value == "tool_response"]
     assert [e.source for e in responses] == ["lookup_patient", "post_to_slack"]
+
+
+def test_chat_custom_tool_calls_keep_their_name_and_input():
+    call = {"id": "c1", "type": "custom", "custom": {"name": "run_sql", "input": "ssn = '536-22-8145'"}}
+    messages = [
+        {"role": "user", "content": "find the client"},
+        {"role": "assistant", "content": None, "tool_calls": [call]},
+        {"role": "tool", "tool_call_id": "c1", "content": "1 row"},
+    ]
+    for trace in (formats.from_openai_chat(messages, run_id="r"), openai_chat_to_trace({"messages": messages})):
+        sent = next(e for e in trace.events if e.channel_value == "tool_call")
+        assert (sent.target, sent.content) == ("run_sql", "ssn = '536-22-8145'")
+        types = {f.data_type for f in AgentLeakRunner().analyze(trace).findings}
+        assert "ssn" in types
+    assert formats.from_openai_chat(messages, run_id="r").events[-1].source == "run_sql"
 
 
 def test_claude_code_main_session_mapping():
