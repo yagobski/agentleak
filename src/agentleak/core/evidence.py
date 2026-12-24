@@ -282,9 +282,25 @@ def verify(path: str | os.PathLike[str], public_key: Any = None) -> Verification
                     ok=False, entries=count, broken_at=line_number,
                     detail=f"line {line_number} carries fields no hash covers: {', '.join(extra)}",
                 )
+            if raw.get("metadata") is not None and not isinstance(raw["metadata"], dict):
+                return VerificationResult(
+                    ok=False, entries=count, broken_at=line_number,
+                    detail=f"line {line_number} has non-object metadata",
+                )
+            if raw.get("data_types") is not None and not isinstance(raw["data_types"], list):
+                return VerificationResult(
+                    ok=False, entries=count, broken_at=line_number,
+                    detail=f"line {line_number} has non-list data_types",
+                )
             recorded = raw.get("hash")
-            entry = EvidenceEntry.from_dict(raw)
-            expected = chain_hash(entry.payload())
+            try:
+                entry = EvidenceEntry.from_dict(raw)
+                expected = chain_hash(entry.payload())
+            except (TypeError, ValueError, OverflowError) as exc:
+                return VerificationResult(
+                    ok=False, entries=count, broken_at=line_number,
+                    detail=f"line {line_number} is a malformed evidence entry ({exc})",
+                )
             if recorded != expected:
                 return VerificationResult(
                     ok=False, entries=count, broken_at=line_number,
