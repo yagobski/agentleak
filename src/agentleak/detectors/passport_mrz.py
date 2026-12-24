@@ -10,6 +10,7 @@ Part 3, Section 4.9 (check digits: repeating 7-3-1 weights modulo 10).
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 
 # Two consecutive 44-character TD3 MRZ lines:
 #   Line 1: document code 'P' + subtype + 3-char issuing state + 39-char name
@@ -89,16 +90,35 @@ def is_valid_td3(line1: str, line2: str) -> bool:
     return check_digit(composite_input) == composite_cd
 
 
-def scan(text: str) -> list[tuple[str, tuple[int, int]]]:
-    """Return ``(mrz_zone, full_mrz_span)`` for valid TD3 passport MRZs."""
+@dataclass(frozen=True)
+class MRZMatch:
+    """Validated fields extracted from a two-line TD3 passport MRZ."""
+
+    doc_number: str
+    name: str
+    dob: str
+    span: tuple[int, int]
+
+
+def scan_fields(text: str) -> list[MRZMatch]:
+    """Return validated TD3 passport MRZ fields and spans found in ``text``."""
     if "<" not in text:
         return []
-    out: list[tuple[str, tuple[int, int]]] = []
+    out: list[MRZMatch] = []
     for m in MRZ_TD3_RE.finditer(text):
         line1, line2 = m.group(1), m.group(2)
         if is_valid_td3(line1, line2):
-            out.append((m.group(0), m.span()))
+            doc_number = line2[0:9].rstrip("<")
+            name = line1[5:44].rstrip("<")
+            dob_raw = line2[13:19]
+            dob = dob_raw if dob_raw.isdigit() else ""
+            out.append(MRZMatch(doc_number=doc_number, name=name, dob=dob, span=m.span()))
     return out
 
 
-__all__ = ["MRZ_TD3_RE", "check_digit", "is_valid_td3", "scan"]
+def scan(text: str) -> list[tuple[str, tuple[int, int]]]:
+    """Return ``(document_number, full_mrz_span)`` for valid TD3 passport MRZs."""
+    return [(hit.doc_number, hit.span) for hit in scan_fields(text)]
+
+
+__all__ = ["MRZMatch", "MRZ_TD3_RE", "check_digit", "is_valid_td3", "scan", "scan_fields"]
