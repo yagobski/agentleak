@@ -82,6 +82,11 @@ Use `--output` for the complete JSON result. The report contains scan source,
 files scanned, detection tiers, score, verdict, finding locations, confidence,
 and redacted snippets.
 
+If a requested tier did not run (no Presidio, or an LLM judge with no key or no
+readable answer), the console prints a warning and the result has
+`degraded: true` with the reasons in `warnings`. The score and the exit code do
+not change, so check `degraded` before you read a high score as clean.
+
 Use `--format sarif` for GitHub Code Scanning, VS Code SARIF viewers, or any
 SARIF 2.1.0 consumer. SARIF results preserve the rule, file, line, privacy
 level, detector tier, confidence, recommendation, and redacted snippet. They

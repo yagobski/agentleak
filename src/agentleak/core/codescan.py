@@ -410,6 +410,14 @@ class CodeScanResult:
     detection_mode: str = "fast"
     tiers: list[str] = field(default_factory=lambda: ["regex"])
     generated_at: float = field(default_factory=time.time)
+    #: Requested detection tiers that did not run, or ran only on some files.
+    warnings: list[str] = field(default_factory=list)
+
+    @property
+    def degraded(self) -> bool:
+        """True when a requested tier did not run: the score may miss findings
+        and must not be read as a clean bill of health."""
+        return bool(self.warnings)
 
     @property
     def score(self) -> int:
@@ -457,7 +465,13 @@ class CodeScanResult:
             "source_type": self.source_type,
             "source_ref": self.source_ref,
             "generated_at": self.generated_at,
-            "detection": {"mode": self.detection_mode, "tiers": list(self.tiers)},
+            "detection": {
+                "mode": self.detection_mode,
+                "tiers": list(self.tiers),
+                "degraded": self.degraded,
+            },
+            "degraded": self.degraded,
+            "warnings": list(self.warnings),
             "score": self.score,
             "verdict": self.verdict,
             "summary": self.summary(),
@@ -538,6 +552,8 @@ class CodeScanResult:
                         "privacyScore": self.score,
                         "verdict": self.verdict,
                         "detectionMode": self.detection_mode,
+                        "degraded": self.degraded,
+                        "warnings": list(self.warnings),
                     },
                     "results": results,
                 }
@@ -901,6 +917,7 @@ class CodeScanner:
             detection_mode=self.pipeline.mode.value,
             tiers=self.pipeline.finding_tiers + ["deobfuscation", "entropy", "correlation"],
         )
+        judge_failures = self.pipeline.judge_failures
         for path, content in list(files.items())[:MAX_FILES]:
             if (skip_filter and not _is_scannable(path)) or not isinstance(content, str):
                 result.files_skipped += 1
@@ -911,6 +928,7 @@ class CodeScanner:
             result.files_scanned += 1
             result.findings.extend(self.scan_text(path, content))
         result.findings.sort(key=lambda f: (-f.level, f.file, f.line))
+        result.warnings = list(self.warnings) + self.pipeline.judge_warnings(judge_failures)
         return result
 
 
