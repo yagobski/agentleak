@@ -160,6 +160,8 @@ _CODE_SCAN_SCHEMA: dict[str, Any] = {
         "source_ref": {"type": "string"},
         "score": {"type": "integer", "minimum": 0, "maximum": 100},
         "verdict": {"enum": ["Pass", "Conditional pass", "High risk", "Fail"]},
+        "degraded": {"type": "boolean"},
+        "warnings": {"type": "array", "items": {"type": "string"}},
         "summary": {"type": "object"},
         "findings": {
             "type": "array",

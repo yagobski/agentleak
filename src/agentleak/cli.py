@@ -513,6 +513,14 @@ def scan(
         f"  files scanned: {summary['files_scanned']} · findings: {summary['total_findings']}"
         f" · levels: {summary['level_profile']}"
     )
+    if result.warnings:
+        secho(
+            "⚠ degraded scan — a requested detection tier did not run on every "
+            "file; score may under-report leakage.",
+            fg=typer.colors.BRIGHT_YELLOW, bold=True,
+        )
+        for w in result.warnings:
+            secho(f"  · {w}", fg=typer.colors.BRIGHT_YELLOW)
     for f in result.findings[:25]:
         echo(f"  [L{f.level}] {f.file}:{f.line} {f.rule} ({f.data_type}, {f.tier})")
         echo(f"        {f.snippet}")

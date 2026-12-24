@@ -1191,6 +1191,11 @@
           "kind": "POSITIONAL_OR_KEYWORD",
           "name": "generated_at",
           "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "warnings",
+          "required": false
         }
       ]
     },
