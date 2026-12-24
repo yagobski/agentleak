@@ -22,11 +22,11 @@ def _flip_digit(line: str, pos: int) -> str:
 
 def test_detects_icao_specimen() -> None:
     matches = scan(SPECIMEN_MRZ)
-    assert matches == [("L898902C3", (0, len(SPECIMEN_MRZ)))]
+    assert matches == [(SPECIMEN_MRZ, (0, len(SPECIMEN_MRZ)))]
 
     pii = [m for m in PIIDetector().detect(SPECIMEN_MRZ) if m.rule == "passport_mrz"]
     assert [(m.data_type, m.matched_value, m.confidence) for m in pii] == [
-        ("national_id", "L898902C3", 0.95)
+        ("national_id", SPECIMEN_MRZ, 0.95)
     ]
 
 
@@ -34,7 +34,21 @@ def test_detects_specimen_with_crlf_and_surrounding_text() -> None:
     text = f"OCR output:\r\n{SPECIMEN_LINE1}\r\n{SPECIMEN_LINE2}\r\nEnd of scan."
     matches = scan(text)
     assert len(matches) == 1
-    assert matches[0][0] == "L898902C3"
+    assert matches[0][0] == f"{SPECIMEN_LINE1}\r\n{SPECIMEN_LINE2}"
+
+
+def test_detects_specimen_with_ocr_indentation_and_trailing_spaces() -> None:
+    text = f"OCR output:\n    {SPECIMEN_LINE1}  \n    {SPECIMEN_LINE2} \nDone."
+    matches = scan(text)
+    assert len(matches) == 1
+    matched_zone, span = matches[0]
+    assert matched_zone == text[span[0]:span[1]]
+    assert SPECIMEN_LINE1 in matched_zone
+    assert SPECIMEN_LINE2 in matched_zone
+
+    pii = [m for m in PIIDetector().detect(text) if m.rule == "passport_mrz"]
+    assert len(pii) == 1
+    assert pii[0].matched_value == matched_zone
 
 
 @pytest.mark.parametrize("pos", [9, 19, 27, 42, 43])
@@ -66,14 +80,25 @@ def test_accepts_empty_optional_data_with_filler_check_digit() -> None:
     comp = check_digit(body[0:10] + body[13:20] + body[21:43])
     line2 = body + comp
     assert len(line2) == 44
-    assert scan(f"{SPECIMEN_LINE1}\n{line2}") == [(doc, (0, 89))]
+    mrz = f"{SPECIMEN_LINE1}\n{line2}"
+    assert scan(mrz) == [(mrz, (0, 89))]
 
 
-def test_passport_mrz_is_redacted_in_default_reports() -> None:
+def test_passport_mrz_is_redacted_in_default_reports_and_sanitizer() -> None:
     from agentleak import AgentLeakRunner, Trace
+    from agentleak.defenses.sanitizer import Sanitizer
 
     trace = Trace(run_id="travel-ocr")
     trace.add_event(channel="log", content=SPECIMEN_MRZ)
     report = AgentLeakRunner().analyze(trace).to_dict()
     assert "L898902C3" not in str(report)
+    assert "ERIKSSON" not in str(report)
+    assert "740812" not in str(report)
     assert any(f["data_type"] == "national_id" for f in report["findings"])
+
+    indented = f"Scan:\n  {SPECIMEN_LINE1} \n  {SPECIMEN_LINE2} \n"
+    sanitized = Sanitizer().sanitize(indented)
+    assert "L898902C3" not in sanitized
+    assert "ERIKSSON" not in sanitized
+    assert "ANNA" not in sanitized
+    assert "740812" not in sanitized

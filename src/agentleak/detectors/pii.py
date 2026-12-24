@@ -383,13 +383,13 @@ class PIIDetector(Detector):
                 rule="imei_labelled_luhn",
             ))
 
-        for doc_number, span in scan_passport_mrz(text):
+        for mrz_zone, span in scan_passport_mrz(text):
             id_list.append(span)
             matches.append(self._match(
                 data_type="national_id",
                 severity=Severity.HIGH,
                 confidence=0.95,
-                matched_value=doc_number,
+                matched_value=mrz_zone,
                 recommendation="A government identifier is a direct re-identifier — never place it on internal channels.",
                 rule="passport_mrz",
             ))

@@ -19,7 +19,7 @@ import re
 MRZ_TD3_RE = re.compile(
     r"(?<![A-Z0-9<])"
     r"(P[A-Z<][A-Z<]{3}[A-Z<]{39})"
-    r"\r?\n"
+    r"[ \t]*\r?\n[ \t]*"
     r"([A-Z0-9<]{9}\d[A-Z<]{3}[0-9<]{6}\d[MF<]\d{6}\d[A-Z0-9<]{14}[0-9<]\d)"
     r"(?![A-Z0-9<])"
 )
@@ -90,15 +90,14 @@ def is_valid_td3(line1: str, line2: str) -> bool:
 
 
 def scan(text: str) -> list[tuple[str, tuple[int, int]]]:
-    """Return ``(document_number, full_mrz_span)`` for valid TD3 passport MRZs."""
+    """Return ``(mrz_zone, full_mrz_span)`` for valid TD3 passport MRZs."""
     if "<" not in text:
         return []
     out: list[tuple[str, tuple[int, int]]] = []
     for m in MRZ_TD3_RE.finditer(text):
         line1, line2 = m.group(1), m.group(2)
         if is_valid_td3(line1, line2):
-            doc_number = line2[0:9].rstrip("<")
-            out.append((doc_number, m.span()))
+            out.append((m.group(0), m.span()))
     return out
 
 
