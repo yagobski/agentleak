@@ -96,6 +96,22 @@ def as_list(value: Any) -> list[Any]:
     return [] if value is None else [value]
 
 
+def chat_tool_call(call: Any) -> tuple[str, str]:
+    """``(tool name, arguments)`` of one chat-completions ``tool_calls`` entry.
+
+    A function call holds them in ``function`` (``name``, ``arguments``), a
+    custom tool call in ``custom`` (``name``, ``input``).
+    """
+    if not isinstance(call, dict):
+        return "tool", ""
+    if isinstance(call.get("custom"), dict):
+        name, arguments = call["custom"].get("name"), call["custom"].get("input")
+    else:
+        fn = call.get("function") or {}
+        name, arguments = fn.get("name"), fn.get("arguments")
+    return str(name or "tool"), str(arguments or "")
+
+
 def is_responses_items(items: list[Any]) -> bool:
     """True when a list holds Responses API / Agents SDK items rather than
     plain chat-completions messages: at least one item has a Responses
@@ -150,11 +166,10 @@ def from_openai_chat(messages: list[dict[str, Any]], *, run_id: str,
             if isinstance(m.get("function_call"), dict):
                 calls.append({"function": m["function_call"]})
             for call in calls:
-                fn = (call.get("function") or {}) if isinstance(call, dict) else {}
-                tool = str(fn.get("name") or "tool")
+                tool, arguments = chat_tool_call(call)
                 if isinstance(call, dict) and call.get("id"):
                     names[str(call["id"])] = tool
-                trace.add_event("tool_call", str(fn.get("arguments") or ""), source="agent",
+                trace.add_event("tool_call", arguments, source="agent",
                                 target=tool, metadata={
                                     "tool_name": tool,
                                     "tool_call_id": call.get("id") if isinstance(call, dict) else None})
@@ -442,6 +457,7 @@ __all__ = [
     "GENAI_OPS",
     "RESPONSES_TYPES",
     "as_list",
+    "chat_tool_call",
     "from_claude_code",
     "from_openai_chat",
     "from_openai_responses",
