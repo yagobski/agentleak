@@ -6,6 +6,26 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.35.1] - 2026-12-23
+
+### Security
+
+- Redaction left the end of a shortened IPv6 address in the output:
+  `fe80::1ff:fe23:4567:890a` became `[REDACTED_IP_ADDRESS]:fe23:4567:890a`, and
+  what stayed can identify a device. The detector stopped one group after the
+  `::`, or before it when four groups came first. It now takes the whole
+  address, so `agentleak redact`, the sanitizer, the gateway and redacted
+  reports remove all of it.
+
+If you redacted text that holds IPv6 addresses with an earlier version, redact
+the original again.
+
+### Fixed
+
+- Addresses that start with `::` (`::1`, `::ffff:192.0.2.1`) and prefixes that
+  end with it (`2001:db8:85a3::/48`) are detected. An IPv4 address inside an
+  IPv6 one is reported once, as part of it.
+
 ## [0.35.0] - 2026-12-23
 
 ### Security
