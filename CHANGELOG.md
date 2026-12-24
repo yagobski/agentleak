@@ -6,6 +6,18 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `agentleak bench run` in live mode said "a requested detection tier did not
+  run" when the agent run had failed, for example because the model was
+  unreachable. It now says how many agent runs failed, apart from the tier
+  warning; so do `REPORT.md`, the exports and `bench compare`.
+- A failed agent run is saved with its trace (`metadata.agent_run_failed`) and
+  in `summary.json` (`agent_runs`). Before, a re-analysis or a resumed run lost
+  it, and `bench verify` failed on an untouched capsule. Capsules built earlier
+  from a run with failures still do not verify. No rate, score or exit code
+  changes.
+
 ## [0.35.1] - 2026-12-23
 
 ### Security

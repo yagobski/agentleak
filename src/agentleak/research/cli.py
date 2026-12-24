@@ -19,6 +19,7 @@ from .._console import clean, echo, secho
 from .bench import RunError, load_run, run_benchmark
 from .manifest import Manifest, ManifestError, render_template
 from .stats import fmt_p
+from .summary import failed_runs, tier_degraded
 
 bench_app = typer.Typer(
     help="Research workflow: experiment manifests, benchmark runs, paired comparisons, "
@@ -162,9 +163,12 @@ def run_cmd(
     det = s["detector"]
     echo(f"  agentleak {s['software']['agentleak_version']} · detection {det['mode']} "
                f"(tiers run: {', '.join(det['tiers_run'])})")
-    if det.get("degraded"):
+    if tier_degraded(s):
         secho("  ⚠ DEGRADED: a requested detection tier did not run; leakage may be "
                     "under-reported.", fg=typer.colors.BRIGHT_YELLOW, bold=True)
+    if failed_runs(s):
+        secho(f"  ⚠ FAILED RUNS: {failed_runs(s)}; one with no finding still counts as "
+                    "no leak.", fg=typer.colors.BRIGHT_YELLOW, bold=True)
     if run.resumed_units:
         echo(f"  resumed: {run.resumed_units} unit(s) reused from an interrupted run")
     _line(run.metric("recall"), "Recall (leaking fixtures)")

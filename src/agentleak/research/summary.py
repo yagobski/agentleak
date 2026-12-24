@@ -96,11 +96,31 @@ def _precision(sample: Sequence[tuple[int, int]]) -> float:
     return tp / (tp + fp) if tp + fp else 0.0
 
 
+def tier_degraded(summary: dict[str, Any]) -> bool:
+    """Whether a requested detection tier did not run.
+
+    ``detector.degraded`` is also true when only agent runs failed; a summary
+    with failed runs says how many units were short of a tier.
+    """
+    runs = summary.get("agent_runs")
+    if runs:
+        return bool(runs["tier_degraded_units"])
+    return bool(summary.get("detector", {}).get("degraded"))
+
+
+def failed_runs(summary: dict[str, Any]) -> str:
+    """``"6 of 10 agent runs failed"``, or ``""`` when none is recorded."""
+    runs = summary.get("agent_runs")
+    return f"{runs['failed']} of {runs['total']} agent runs failed" if runs else ""
+
+
 def summarize(rows: list[dict[str, Any]], context: dict[str, Any]) -> dict[str, Any]:
     """Build the summary document from rows plus run context.
 
     ``context`` carries what rows do not: experiment name, software version,
     detector settings, provenance, statistics settings and the timestamp.
+    ``context["agent_runs"]`` (``total``, ``failed``, ``tier_degraded_units``)
+    is given only when an agent run failed, and is copied to the summary.
     The result depends only on its inputs, so it is reproducible byte for byte
     once serialized with :func:`dump_summary`.
     """
@@ -274,11 +294,19 @@ def summarize(rows: list[dict[str, Any]], context: dict[str, Any]) -> dict[str, 
                  "sum of WSL / sum of rho_S over units", total_wsl, total_rho)
 
     degraded_units = sum(1 for s in table if s["degraded"])
+    agent_runs = context.get("agent_runs")
+    tier_units = agent_runs["tier_degraded_units"] if agent_runs else degraded_units
     notes = []
-    if degraded_units:
+    if tier_units:
         notes.append(
-            f"{degraded_units} unit(s) ran degraded: a requested detection tier did not run. "
+            f"{tier_units} unit(s) ran degraded: a requested detection tier did not run. "
             "Their results may under-report leakage."
+        )
+    if agent_runs:
+        notes.append(
+            f"{agent_runs['failed']} of {agent_runs['total']} agent runs failed before "
+            "finishing. A failed run with no finding still counts as no leak in the rates "
+            "and means."
         )
     if len(independent) < 30 and independent:
         notes.append(
@@ -309,6 +337,7 @@ def summarize(rows: list[dict[str, Any]], context: dict[str, Any]) -> dict[str, 
             "live": len(live),
             "degraded_units": degraded_units,
         },
+        **({"agent_runs": dict(agent_runs)} if agent_runs else {}),
         "metrics": metrics,
         "notes": notes,
     }
@@ -322,4 +351,12 @@ def find_metric(summary: dict[str, Any], metric_id: str) -> dict[str, Any] | Non
     return None
 
 
-__all__ = ["INTERNAL_CHANNELS", "SUMMARY_SCHEMA", "find_metric", "metric_seed", "summarize"]
+__all__ = [
+    "INTERNAL_CHANNELS",
+    "SUMMARY_SCHEMA",
+    "failed_runs",
+    "find_metric",
+    "metric_seed",
+    "summarize",
+    "tier_degraded",
+]

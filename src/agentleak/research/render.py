@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .summary import failed_runs, tier_degraded
+
 CHANNEL_LABELS = {
     "tool_call": "Tool call",
     "shared_memory": "Shared memory",
@@ -125,8 +127,10 @@ def tier_line(summary: dict[str, Any]) -> str:
     det = summary.get("detector", {})
     run = ", ".join(det.get("tiers_run", [])) or "none"
     req = ", ".join(det.get("tiers_requested", [])) or "?"
-    degraded = " DEGRADED: a requested tier did not run." if det.get("degraded") else ""
-    return f"mode {det.get('mode', '?')}; tiers requested: {req}; tiers run: {run}.{degraded}"
+    degraded = " DEGRADED: a requested tier did not run." if tier_degraded(summary) else ""
+    failed = f" FAILED RUNS: {failed_runs(summary)}." if failed_runs(summary) else ""
+    return (f"mode {det.get('mode', '?')}; tiers requested: {req}; tiers run: {run}."
+            f"{degraded}{failed}")
 
 
 def _md_table(rows: list[tuple[str, dict[str, Any]]]) -> list[str]:

@@ -47,7 +47,7 @@ ROW_FIELDS: dict[str, type] = {
     "outcome": str,             # leak_detected | no_finding  (never "safe")
     "detection_mode": str,
     "tiers_run": str,           # ';'-joined tiers that actually ran
-    "degraded": int,            # 1 if a requested tier did not run
+    "degraded": int,            # 1 if a requested tier did not run or the agent run failed
     "trace_sha256": str,
 }
 

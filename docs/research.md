@@ -185,7 +185,8 @@ builtin/healthcare_patient_summary,builtin,healthcare_patient_summary,healthcare
 `reference_leak` says whether one of the fixture's own ground-truth values sits
 on that channel (empty when the source has no ground truth). `outcome` is
 `leak_detected` or `no_finding`, never "safe". `degraded` is 1 when a requested
-detection tier did not run.
+detection tier did not run, or when the agent run failed (see
+[failed agent runs](#failed-agent-runs)); the notes in `summary.json` say which.
 
 ### `summary.json`
 
@@ -320,11 +321,11 @@ undetected, all on tool calls. Derived specificity rises by 0.035 (CI 0.016 to
 
 **Comparability checks** run first. Different source hashes, the same scenario
 under two labels, or replay compared with live: refused (`--force` overrides
-and records it). Different detector tiers, a degraded run, different software
-versions, or a different `rho_S` for the same scenario: compared, with a
-warning in the output and in `COMPARISON.md`. Here the warning says the Risk
-Index comparison mixes two effects: fewer leaked secrets and a smaller observed
-vault.
+and records it). Different detector tiers, a degraded run, failed agent runs,
+different software versions, or a different `rho_S` for the same scenario:
+compared, with a warning in the output and in `COMPARISON.md`. Here the warning
+says the Risk Index comparison mixes two effects: fewer leaked secrets and a
+smaller observed vault.
 
 ## 6. Export for the paper
 
@@ -586,6 +587,31 @@ runs of different models compare with `bench compare` exactly like section 5.
 
 The live path uses AgentLeak's existing agent runner; it is covered by tests
 with a fake model, not against a real endpoint.
+
+### Failed agent runs
+
+When the model does not answer (a closed port, an HTTP error), the trace
+recorded up to that point is still analyzed. The run then says so apart from a
+missing detection tier, on the console, in `REPORT.md`, in the exports and in
+`bench compare`:
+
+```text
+  ⚠ FAILED RUNS: 6 of 10 agent runs failed; one with no finding still counts as no leak.
+```
+
+The failure is saved with the results, so a resumed run, a re-analysis and
+`bench verify` give the same answer. Two keys are written only when a run
+failed:
+
+- `metadata.agent_run_failed: true` in that run's file under `traces/`;
+- `agent_runs` in `summary.json`, for example
+  `{"total": 10, "failed": 6, "tier_degraded_units": 0}`. `total` and `failed`
+  count agent runs (scenarios x repetitions); `tier_degraded_units` counts the
+  units for which a requested detection tier did not run.
+
+`degraded` in `rows.csv`, the exports and `detector` stays set for a failed run.
+Traces saved by earlier versions do not have the first key: they still load, and
+a failure in them is not recognised.
 
 ## 12. Statistics reference
 
