@@ -131,6 +131,13 @@ RULES: tuple[IdRule, ...] = (
         hints=('dselsnummer', 'personnummer', 'd-nummer', 'national identity'),
     ),
     IdRule(
+        "fi_hetu", "FI", "Finnish personal identity code (henkilötunnus)", "national_id",
+        _kw(r"henkil[öo]tunnus|hetu|personal identity code",
+            r"\d{6}[+\-YXWVUABCDEFyxwvuabcdef]\d{3}[0-9A-FHJ-NPR-Ya-fhj-npr-y]"),
+        cs.fi_hetu, 0.9, keyword_gated=True,
+        hints=('henkil', 'hetu', 'personal identity'),
+    ),
+    IdRule(
         "pt_nif_labelled", "PT", "Portuguese tax identification number (NIF)", "national_id",
         _kw(r"nif|(?:n[úu]mero de )?contribuinte", r"\d{3}[ ]?\d{3}[ ]?\d{3}"),
         cs.pt_nif, 0.88, keyword_gated=True,
