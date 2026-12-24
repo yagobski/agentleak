@@ -98,12 +98,24 @@ IP_RE = re.compile(
     r"(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b"
     r"(?!\.\d+\.\d)"
 )
-# IPv6 in expanded/partly-compressed form. Requires at least four groups so we
-# never mistake a clock time (12:34:56) for an address; precision over recall.
+# IPv6, whole: what the pattern leaves out stays readable after redaction.
+# The compressed form comes first, or "a:b:c:d::e:f" would stop at the "::".
+# Without a "::" it takes four groups, so a clock time (12:34:56) is not an
+# address. The last group can carry an IPv4 address ("::ffff:192.0.2.1").
+# Look-aheads are bounded by the length of an address: unbounded, a long run of
+# "a:a:a:" took quadratic time.
+_H = r"[A-Fa-f0-9]{1,4}"
+_H_LAST = _H + r"(?:(?:\.\d{1,3}){3})?\b"
 IPV6_RE = re.compile(
-    r"\b(?:[A-Fa-f0-9]{1,4}:){3,7}[A-Fa-f0-9]{1,4}\b"
-    r"|\b(?:[A-Fa-f0-9]{1,4}:){1,6}:[A-Fa-f0-9]{1,4}\b"
+    rf"\b(?:{_H}:){{1,6}}:(?:{_H}:){{0,5}}{_H_LAST}"
+    # "::1", or two groups and more. Not after a name ("std::add"), and not a
+    # Python slice ("rows[::1]").
+    rf"|(?<![\w:])(?<![\w\])]\[)::(?:1\b(?![:.]\w)|(?=[A-Fa-f:]{{0,29}}\d)(?:{_H}:){{1,6}}{_H_LAST})"
+    # A prefix: "2001:db8:85a3::/48".
+    rf"|\b(?=[A-Fa-f0-9:]{{0,34}}[A-Fa-f0-9]{{3}})(?=[A-Fa-f:]{{0,34}}\d)(?:{_H}:){{2,7}}:(?![\w:])"
+    rf"|\b(?:{_H}:){{3,7}}{_H_LAST}"
 )
+_IPV4_IN_IPV6_RE = re.compile(rf"(?:(?:{_H}:)+:|(?<![\w:])::)(?:{_H}:){{0,5}}$")
 # Six pairs of hex digits are a MAC address and sixteen are an MD5 fingerprint.
 # IPV6_RE accepts both shapes (the fingerprint as two addresses of eight groups).
 _MAC_OR_MD5_RE = re.compile(
@@ -504,6 +516,9 @@ class PIIDetector(Detector):
             # Skip "version 1.2.3.4" and "section 3.1.4.1" — not a client IP.
             before = text[max(0, m.start() - 32):m.start()]
             if _VERSION_PREFIX_RE.search(before) or _DOCUMENT_PREFIX_RE.search(before):
+                continue
+            # The end of "::ffff:192.0.2.1", reported below as one address.
+            if before.endswith(":") and _IPV4_IN_IPV6_RE.search(before):
                 continue
             matches.append(self._match(
                 data_type="ip_address", severity=Severity.LOW, confidence=0.6,

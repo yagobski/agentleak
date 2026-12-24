@@ -4,15 +4,20 @@
 
 from __future__ import annotations
 
+import ipaddress
+import random
+import time
+
 import pytest
 
 from agentleak.core.detector import Severity, redact
+from agentleak.defenses.sanitizer import Sanitizer
 from agentleak.detectors import build_detectors
 from agentleak.detectors.custom import CustomDetector, CustomRule
 from agentleak.detectors.finance import FinanceDetector
 from agentleak.detectors.healthcare import HealthcareDetector
 from agentleak.detectors.hr import HRDetector
-from agentleak.detectors.pii import PIIDetector
+from agentleak.detectors.pii import IPV6_RE, PIIDetector
 from agentleak.detectors.secrets import SecretsDetector
 
 
@@ -290,6 +295,63 @@ def test_pii_ipv6_is_found_next_to_mac_address(address):
     found = [m.matched_value for m in PIIDetector().detect(f"00:1A:2B:3C:4D:5E has {address}")
              if m.data_type == "ip_address"]
     assert found and all(value in address for value in found)
+
+
+def _ips(text):
+    return [m.matched_value for m in PIIDetector().detect(text) if m.data_type == "ip_address"]
+
+
+@pytest.mark.parametrize("address", [
+    "fe80::1ff:fe23:4567:890a",
+    "2001:db8:85a3::8a2e:370:7334",
+    "2001:db8:85a3:0:0:8a2e:370:7334",
+    "2001:db8:85a3:1::8a2e:370:7334",
+    "2001:db8:1:2:3:4::5",
+    "2001:DB8::A:B:C:D:E",
+    "2001:db8::1",
+    "::1",
+    "::8a2e:370:7334",
+    "::ffff:192.0.2.1",
+    "64:ff9b::192.0.2.33",
+    "2001:db8:85a3::",
+])
+@pytest.mark.parametrize("text", [
+    "from {}", "{}", "dst {}, ok", "http://[{}]:8080/", "addr={};", '{{"ip": "{}"}}', "{}/64", "ip:{}",
+])
+def test_pii_ipv6_is_found_and_redacted_whole(address, text):
+    if address.startswith("::") and text == "ip:{}":
+        pytest.skip("three colons in a row are not an address")
+    line = text.format(address)
+    assert _ips(line) == [address]
+    assert Sanitizer().sanitize(line) == text.format("[REDACTED_IP_ADDRESS]")
+
+
+def test_pii_every_compressed_ipv6_is_redacted_whole():
+    rng = random.Random(7)
+    for _ in range(2000):
+        groups = [rng.choice([0, 0, rng.randrange(1, 65536)]) for _ in range(8)]
+        groups[0] = rng.randrange(0x2000, 0x4000)
+        address = str(ipaddress.IPv6Address(":".join(f"{g:x}" for g in groups)))
+        if sum(bool(g) for g in groups) == 1:
+            continue  # one group and "::" is a prefix such as "2000::"
+        assert Sanitizer().sanitize(f"dst {address} ok") == "dst [REDACTED_IP_ADDRESS] ok", address
+
+
+@pytest.mark.parametrize("text", [
+    "rows[::2]", "rows[::1]", "x[:, ::2]", "std::add", "'1.5'::dec", "p::before", "tests/test_a.py::1",
+    "Add::", "at 12:34:56", "see ::", "2022-02-22:11:30:00",
+])
+def test_pii_double_colon_in_code_is_not_an_ipv6(text):
+    assert _ips(text) == []
+
+
+@pytest.mark.parametrize("unit", ["a:", "a::", "::", "1:", "abcd:", "::1.1.1"])
+def test_pii_ipv6_pattern_takes_linear_time(unit):
+    text = unit * (100_000 // len(unit))
+    start = time.perf_counter()
+    for _ in IPV6_RE.finditer(text):
+        pass
+    assert time.perf_counter() - start < 2
 
 
 def test_pii_detects_uk_nino():
