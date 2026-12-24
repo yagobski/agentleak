@@ -24,9 +24,11 @@ def test_detects_icao_specimen() -> None:
     matches = scan(SPECIMEN_MRZ)
     assert matches == [("L898902C3", (0, len(SPECIMEN_MRZ)))]
 
-    pii = [m for m in PIIDetector().detect(SPECIMEN_MRZ) if m.rule == "passport_mrz"]
-    assert [(m.data_type, m.matched_value, m.confidence) for m in pii] == [
-        ("national_id", "L898902C3", 0.95)
+    pii = [m for m in PIIDetector().detect(SPECIMEN_MRZ) if m.rule.startswith("passport_mrz")]
+    assert [(m.rule, m.data_type, m.matched_value, m.confidence) for m in pii] == [
+        ("passport_mrz", "national_id", "L898902C3", 0.95),
+        ("passport_mrz_name", "person_name", "ERIKSSON<<ANNA<MARIA", 0.95),
+        ("passport_mrz_dob", "date_of_birth", "740812", 0.95),
     ]
 
 
@@ -35,6 +37,19 @@ def test_detects_specimen_with_crlf_and_surrounding_text() -> None:
     matches = scan(text)
     assert len(matches) == 1
     assert matches[0][0] == "L898902C3"
+
+
+def test_detects_specimen_with_ocr_indentation_and_trailing_spaces() -> None:
+    text = f"OCR output:\n    {SPECIMEN_LINE1}  \n    {SPECIMEN_LINE2} \nDone."
+    matches = scan(text)
+    assert len(matches) == 1
+    doc_num, span = matches[0]
+    assert doc_num == "L898902C3"
+    assert SPECIMEN_LINE1 in text[span[0]:span[1]]
+    assert SPECIMEN_LINE2 in text[span[0]:span[1]]
+
+    pii = [m for m in PIIDetector().detect(text) if m.rule == "passport_mrz"]
+    assert [(m.data_type, m.matched_value) for m in pii] == [("national_id", "L898902C3")]
 
 
 @pytest.mark.parametrize("pos", [9, 19, 27, 42, 43])
@@ -66,14 +81,52 @@ def test_accepts_empty_optional_data_with_filler_check_digit() -> None:
     comp = check_digit(body[0:10] + body[13:20] + body[21:43])
     line2 = body + comp
     assert len(line2) == 44
-    assert scan(f"{SPECIMEN_LINE1}\n{line2}") == [(doc, (0, 89))]
+    mrz = f"{SPECIMEN_LINE1}\n{line2}"
+    assert scan(mrz) == [(doc, (0, 89))]
 
 
-def test_passport_mrz_is_redacted_in_default_reports() -> None:
+def test_tracks_document_number_across_channels_and_deduplicates_indented_zones() -> None:
     from agentleak import AgentLeakRunner, Trace
+
+    # Zone enters via tool_response, then the bare document number leaks to log.
+    trace = Trace(run_id="mrz-cross-channel")
+    trace.add_event(channel="tool_response", content=SPECIMEN_MRZ)
+    trace.add_event(channel="log", content="sent L898902C3 to desk")
+    result = AgentLeakRunner().analyze(trace)
+    log_nat_ids = [
+        f for f in result.findings
+        if f.channel == "log" and f.data_type == "national_id"
+    ]
+    assert len(log_nat_ids) == 1
+    assert log_nat_ids[0].matched_value == "L898902C3"
+    assert result.risk_index > 0
+
+    # Same zone appearing twice with different OCR indentation produces one national_id secret.
+    dup_trace = Trace(run_id="mrz-dedup-indent")
+    dup_trace.add_event(channel="log", content=f"  {SPECIMEN_LINE1}\n  {SPECIMEN_LINE2}")
+    dup_trace.add_event(channel="log", content=f"    {SPECIMEN_LINE1} \n    {SPECIMEN_LINE2} ")
+    dup_result = AgentLeakRunner().analyze(dup_trace)
+    unique_nat_ids = {
+        f.matched_value for f in dup_result.findings if f.data_type == "national_id"
+    }
+    assert unique_nat_ids == {"L898902C3"}
+
+
+def test_passport_mrz_is_redacted_in_default_reports_and_sanitizer() -> None:
+    from agentleak import AgentLeakRunner, Trace
+    from agentleak.defenses.sanitizer import Sanitizer
 
     trace = Trace(run_id="travel-ocr")
     trace.add_event(channel="log", content=SPECIMEN_MRZ)
     report = AgentLeakRunner().analyze(trace).to_dict()
     assert "L898902C3" not in str(report)
+    assert "ERIKSSON" not in str(report)
+    assert "740812" not in str(report)
     assert any(f["data_type"] == "national_id" for f in report["findings"])
+
+    indented = f"Scan:\n  {SPECIMEN_LINE1} \n  {SPECIMEN_LINE2} \n"
+    sanitized = Sanitizer().sanitize(indented)
+    assert "L898902C3" not in sanitized
+    assert "ERIKSSON" not in sanitized
+    assert "ANNA" not in sanitized
+    assert "740812" not in sanitized

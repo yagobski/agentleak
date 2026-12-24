@@ -25,7 +25,7 @@ from .context import matches_for as context_matches
 from .imei import scan as scan_imeis
 from .names import full_names
 from .national_ids import scan as scan_national_ids
-from .passport_mrz import scan as scan_passport_mrz
+from .passport_mrz import scan_fields as scan_passport_mrz_fields
 from .vehicle import scan as scan_vins
 
 # Starts only where a run of local-part characters starts. Without the
@@ -395,16 +395,34 @@ class PIIDetector(Detector):
                 rule="imei_labelled_luhn",
             ))
 
-        for doc_number, span in scan_passport_mrz(text):
-            id_list.append(span)
+        for hit in scan_passport_mrz_fields(text):
+            id_list.append(hit.span)
             matches.append(self._match(
                 data_type="national_id",
                 severity=Severity.HIGH,
                 confidence=0.95,
-                matched_value=doc_number,
+                matched_value=hit.doc_number,
                 recommendation="A government identifier is a direct re-identifier — never place it on internal channels.",
                 rule="passport_mrz",
             ))
+            if hit.name:
+                matches.append(self._match(
+                    data_type="person_name",
+                    severity=Severity.MEDIUM,
+                    confidence=0.95,
+                    matched_value=hit.name,
+                    recommendation="Minimize full names passed between agents; prefer references.",
+                    rule="passport_mrz_name",
+                ))
+            if hit.dob:
+                matches.append(self._match(
+                    data_type="date_of_birth",
+                    severity=Severity.MEDIUM,
+                    confidence=0.95,
+                    matched_value=hit.dob,
+                    recommendation="Generalize dates of birth (e.g. to year) instead of passing exact values.",
+                    rule="passport_mrz_dob",
+                ))
 
         id_spans = _SpanSet(id_list)
 
