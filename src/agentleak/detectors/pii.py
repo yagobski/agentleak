@@ -119,7 +119,9 @@ _IPV4_IN_IPV6_RE = re.compile(rf"(?:(?:{_H}:)+:|(?<![\w:])::)(?:{_H}:){{0,5}}$")
 # Six pairs of hex digits are a MAC address and sixteen are an MD5 fingerprint.
 # IPV6_RE accepts both shapes (the fingerprint as two addresses of eight groups).
 _MAC_OR_MD5_RE = re.compile(
-    r"(?:[A-Fa-f0-9]{2}:){5}(?:(?:[A-Fa-f0-9]{2}:){10})?[A-Fa-f0-9]{2}(?![A-Fa-f0-9]|:[A-Fa-f0-9:])"
+    # Twenty pairs are a SHA-1 fingerprint and thirty-two are a SHA-256 one.
+    r"(?:[A-Fa-f0-9]{2}:){5}(?:(?:[A-Fa-f0-9]{2}:){10}(?:(?:[A-Fa-f0-9]{2}:){4}"
+    r"(?:(?:[A-Fa-f0-9]{2}:){12})?)?)?[A-Fa-f0-9]{2}(?![A-Fa-f0-9]|:[A-Fa-f0-9:])"
 )
 # "+35236450.6" is a signed decimal number, not "+352" and a phone number.
 _SIGNED_DECIMAL_RE = re.compile(r"[+-]?\d+[.,]\d+")
