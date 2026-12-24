@@ -278,6 +278,19 @@ def test_pii_mac_address_and_md5_fingerprint_are_not_ip_addresses():
     assert "ip_address" not in _types(d, f"key {fingerprint}, comment laptop")
 
 
+def test_pii_sha1_and_sha256_fingerprints_are_not_ip_addresses():
+    # What `openssl x509 -fingerprint` prints.
+    sha1 = "2F:D4:E1:C6:7A:2D:28:FC:ED:84:9E:E1:BB:76:E7:39:1B:93:EB:12"
+    sha256 = (
+        "D7:A8:FB:B3:07:D7:80:94:69:CA:9A:BC:B0:08:2E:4F:"
+        "8D:56:51:E4:6D:3C:DB:76:2D:02:D0:BF:37:C9:E5:92"
+    )
+    for fingerprint in (sha1, sha256, sha256.lower()):
+        text = f"Fingerprint={fingerprint} from 2001:db8::1"
+        assert [m.matched_value for m in PIIDetector().detect(text)
+                if m.data_type == "ip_address"] == ["2001:db8::1"], text
+
+
 @pytest.mark.parametrize("address", [
     "2001:db8::1",
     "2001:0db8:85a3:0000:0000:8a2e:0370:7334",
