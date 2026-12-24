@@ -6,6 +6,14 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `agentleak scan` did not say when a requested detection tier did not run. With
+  an LLM judge that had no key, failed or gave a cut answer, or without Presidio,
+  it printed "100/100 — Pass" and nothing else. The console, the JSON result
+  (`degraded`, `warnings`) and SARIF now say so, as `agentleak run` does. The
+  score and the exit code do not change.
+
 ## [0.35.0] - 2026-12-23
 
 ### Security

@@ -8,6 +8,7 @@ import base64
 import hashlib
 import io
 import json
+import urllib.error
 import zipfile
 
 import pytest
@@ -385,3 +386,71 @@ def test_npm_lockfile_preserves_credential_detection():
     }}
     findings = scan_text("package-lock.json", json.dumps(lock, indent=2))
     assert any(f.rule in {"hardcoded_credential_assignment", "hardcoded_secret"} for f in findings)
+
+
+# ----------------------------------------------------------------------
+# A requested tier that did not run
+# ----------------------------------------------------------------------
+_PARAPHRASED = 'NOTE = "customer id: five one two, then forty-five, then sixty-seven eighty-nine"\n'
+
+
+def _write_judge_config(tmp_path):
+    path = tmp_path / "agentleak.yaml"
+    path.write_text(
+        "detection:\n"
+        "  mode: llm_only\n"
+        "  llm_judge: {enabled: true, api_key_env: OPENAI_API_KEY, base_url: 'https://api.openai.com/v1'}\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def _answer_judge(monkeypatch, answer):
+    """Make every judge call give *answer* (a response body, or an exception to raise)."""
+    def _open(request, *, timeout):
+        if isinstance(answer, Exception):
+            raise answer
+        return io.BytesIO(json.dumps(answer).encode())
+
+    monkeypatch.setattr("agentleak.detectors.llm_judge.open_model_url", _open)
+
+
+@pytest.mark.parametrize(("key", "answer", "reason"), [
+    ("", None, "OPENAI_API_KEY is not set"),
+    ("synthetic-key", urllib.error.HTTPError("u", 401, "bad key", {}, None), "HTTP 401"),  # type: ignore[arg-type]
+    ("synthetic-key", {"choices": [{"finish_reason": "length", "message": {"content": '[{"data'}}]},
+     "the answer was cut off"),
+])
+def test_scan_says_when_the_judge_did_not_run(tmp_path, monkeypatch, key, answer, reason):
+    """A judge that could not check must not read as "nothing found"."""
+    from typer.testing import CliRunner
+
+    from agentleak.cli import app
+
+    monkeypatch.setenv("OPENAI_API_KEY", key)
+    _answer_judge(monkeypatch, answer)
+    source = tmp_path / "agent.py"
+    source.write_text(_PARAPHRASED, encoding="utf-8")
+    config = _write_judge_config(tmp_path)
+
+    for fmt in ("json", "sarif"):
+        out = tmp_path / f"out.{fmt}"
+        res = CliRunner().invoke(
+            app, ["scan", str(source), "-c", str(config), "-o", str(out), "-f", fmt, "--fail-under", "90"]
+        )
+        assert res.exit_code == 0  # the score and the gate are unchanged
+        assert "degraded scan" in res.output
+        doc = json.loads(out.read_text(encoding="utf-8"))
+        result = doc if fmt == "json" else doc["runs"][0]["properties"]
+        assert result["degraded"] is True
+        assert len(result["warnings"]) == 1 and reason in result["warnings"][0]
+
+
+def test_scan_is_not_degraded_when_the_judge_finds_nothing(tmp_path, monkeypatch):
+    from agentleak.core.config import Config
+
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-key")
+    _answer_judge(monkeypatch, {"choices": [{"message": {"content": "[]"}}]})
+    result = scan_files({"agent.py": _PARAPHRASED}, config=Config.load(_write_judge_config(tmp_path)))
+    assert not result.degraded
+    assert result.to_dict()["warnings"] == []
