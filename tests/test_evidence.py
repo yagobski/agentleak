@@ -195,7 +195,9 @@ def test_malformed_field_types_fail_verification_instead_of_raising(tmp_path) ->
     """Tampered or corrupted field types must return ok=False with the line number."""
     cases = [
         {"sequence": "not-an-int", "hash": "abc"},
+        {"sequence": float("inf"), "hash": "abc"},
         {"sequence": 0, "timestamp": "bad-ts", "hash": "abc"},
+        {"sequence": 0, "timestamp": int("9" * 400), "hash": "abc"},
         {"sequence": 0, "data_types": 123, "hash": "abc"},
         {"sequence": 0, "data_types": [1, "sin"], "hash": "abc"},
         {"sequence": 0, "metadata": "not-a-dict", "hash": "abc"},

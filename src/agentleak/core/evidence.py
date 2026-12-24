@@ -296,7 +296,7 @@ def verify(path: str | os.PathLike[str], public_key: Any = None) -> Verification
             try:
                 entry = EvidenceEntry.from_dict(raw)
                 expected = chain_hash(entry.payload())
-            except (TypeError, ValueError) as exc:
+            except (TypeError, ValueError, OverflowError) as exc:
                 return VerificationResult(
                     ok=False, entries=count, broken_at=line_number,
                     detail=f"line {line_number} is a malformed evidence entry ({exc})",
