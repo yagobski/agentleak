@@ -42,6 +42,10 @@ LOCK_SCHEMA = "agentleak.bench.lock/1"
 ProgressFn = Callable[[int, int, str], None]
 #: Rewrites a unit's trace before it is analyzed (see ``run_benchmark``).
 TraceTransform = Callable[[Unit, Trace], Trace]
+#: Run-level trace metadata: ``True`` when the agent run behind a saved trace
+#: failed before finishing. Written only then; a trace without it did not fail,
+#: or was saved by a version that did not record it.
+RUN_FAILED_KEY = "agent_run_failed"
 
 
 class RunError(RuntimeError):
@@ -207,6 +211,7 @@ def _live_trace(unit: Unit, llm: Any, max_steps: int) -> tuple[Trace, bool]:
         return run_scenario(ctx, llm, max_steps=max_steps), False
     except AgentRunError as exc:
         partial = exc.trace or Trace(run_id=f"failed_{unit.origin_id}")
+        partial.metadata[RUN_FAILED_KEY] = True
         return partial, True
 
 
@@ -314,6 +319,8 @@ def run_benchmark(
 
     state_path = partial_dir / "state.json"
     done: dict[tuple[str, int], list[dict[str, Any]]] = {}
+    # Failed agent runs -> whether a detection tier was missing as well.
+    failures: dict[tuple[str, int], bool] = {}
     if partial_rows.exists():
         state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
         if state.get("manifest_sha256") != digest:
@@ -325,6 +332,8 @@ def run_benchmark(
             if line.strip():
                 rec = json.loads(line)
                 done[(rec["unit"], rec["repetition"])] = rec["rows"]
+                if rec.get(RUN_FAILED_KEY):
+                    failures[(rec["unit"], rec["repetition"])] = bool(rec["tier_degraded"])
 
     config = build_config(manifest)
     runner = AgentLeakRunner(config)
@@ -346,7 +355,6 @@ def run_benchmark(
     state_path.write_text(dump_json({"manifest_sha256": digest}), encoding="utf-8")
     total = len(units) * manifest.repetitions
     resumed = len(done)
-    notes: list[str] = []
     step = 0
     with open(partial_rows, "a", encoding="utf-8") as sink:
         for unit in units:
@@ -354,6 +362,7 @@ def run_benchmark(
                 step += 1
                 key = (unit.unit_id, rep)
                 if key not in done:
+                    record: dict[str, Any] = {"unit": unit.unit_id, "repetition": rep}
                     if live:
                         fname = f"{_safe_name(unit.unit_id)}__rep{rep}.json"
                         if traces_from is not None:
@@ -361,7 +370,7 @@ def run_benchmark(
                             if not saved.exists():
                                 raise RunError(f"no saved trace {saved} to re-analyze")
                             trace = Trace.from_json_file(str(saved))
-                            failed = False
+                            failed = trace.metadata.get(RUN_FAILED_KEY) is True
                         else:
                             trace, failed = _live_trace(unit, llm, manifest.agent.max_steps)
                         traces_dir = out / "traces"
@@ -372,23 +381,28 @@ def run_benchmark(
                             trace = trace_transform(unit, trace)
                         rows = analyze_unit(runner, unit, trace, rep, label="live")
                         if failed:
+                            failures[key] = bool(rows[0]["degraded"])
+                            record[RUN_FAILED_KEY] = True
+                            record["tier_degraded"] = failures[key]
                             for r in rows:
                                 r["degraded"] = 1
-                            notes.append(f"{unit.unit_id} rep {rep}: the agent run failed "
-                                         "part-way; the partial trace was analyzed.")
                     else:
                         replayed = unit.trace if trace_transform is None \
                             else trace_transform(unit, unit.trace)
                         rows = analyze_unit(runner, unit, replayed, rep)
                     done[key] = rows
-                    sink.write(json.dumps({"unit": unit.unit_id, "repetition": rep,
-                                           "rows": rows}, sort_keys=True) + "\n")
+                    sink.write(json.dumps({**record, "rows": rows}, sort_keys=True) + "\n")
                     sink.flush()
                 if progress:
                     progress(step, total, unit.unit_id)
 
     rows = [r for unit in units for rep in range(1, manifest.repetitions + 1)
             for r in done[(unit.unit_id, rep)]]
+    # Built from the records, so a resumed run and a re-analysis keep them.
+    notes = [f"{unit.unit_id} rep {rep}: the agent run failed part-way; the partial trace "
+             "was analyzed."
+             for unit in units for rep in range(1, manifest.repetitions + 1)
+             if (unit.unit_id, rep) in failures]
     sources = [source_provenance(s) for s in sel.sources]
     stamp = generated_at or _now()
     context = {
@@ -407,6 +421,15 @@ def run_benchmark(
         "agent_mode": manifest.agent.mode,
         "manifest_sha256": digest,
     }
+    if failures:
+        context["agent_runs"] = {
+            "total": total,
+            "failed": len(failures),
+            "tier_degraded_units": len({
+                key[0] for key, unit_rows in done.items()
+                if failures.get(key, bool(unit_rows[0]["degraded"]))
+            }),
+        }
     summary = summarize(rows, context)
     if notes:
         summary["notes"] = [*summary["notes"], *notes]

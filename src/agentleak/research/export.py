@@ -35,6 +35,7 @@ from .render import (
     tier_line,
 )
 from .rows import scenario_table
+from .summary import failed_runs
 
 FORMATS = ("latex", "markdown", "csv", "methods", "bibtex")
 
@@ -266,6 +267,9 @@ def methods_paragraph(run: BenchRun) -> str:
             f"{m.agent.temperature}, at most {m.agent.max_steps} steps), and every captured "
             "trace was analyzed."
         )
+        if failed_runs(s):
+            text.append(f"{failed_runs(s)} before finishing; what they recorded was analyzed "
+                        "and they stay in every denominator.")
     else:
         text.append(
             "Fixed traces were replayed and analyzed once each; no model was called."

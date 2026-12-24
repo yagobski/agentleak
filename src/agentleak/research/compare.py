@@ -26,7 +26,7 @@ from .bench import BenchRun, dump_json, load_run
 from .corpus import DISCLOSURE_CHANNELS
 from .render import CHANNEL_LABELS, provenance_line
 from .rows import scenario_table
-from .summary import metric_seed
+from .summary import failed_runs, metric_seed, tier_degraded
 
 COMPARISON_SCHEMA = "agentleak.bench.comparison/1"
 
@@ -89,12 +89,19 @@ def _checks(a: BenchRun, b: BenchRun, paired: list[str], only_a: int, only_b: in
             f"[{', '.join(tiers_b)}]: differences include the change of tier")
     else:
         add("detector_tiers", "ok", f"both ran {det_a.get('mode')} [{', '.join(tiers_a)}]")
-    if det_a.get("degraded") or det_b.get("degraded"):
-        which = " and ".join(n for n, d in (("A", det_a), ("B", det_b)) if d.get("degraded"))
+    failed = [f"run {n}: {failed_runs(r.summary)}" for n, r in (("A", a), ("B", b))
+              if failed_runs(r.summary)]
+    if tier_degraded(a.summary) or tier_degraded(b.summary):
+        which = " and ".join(n for n, r in (("A", a), ("B", b)) if tier_degraded(r.summary))
         add("degraded", "warn", f"run {which} is degraded: a requested tier did not run, "
             "so its leakage may be under-reported")
+    elif failed:
+        add("degraded", "ok", "every requested tier ran in both runs")
     else:
         add("degraded", "ok", "neither run is degraded")
+    if failed:
+        add("agent_runs", "warn", f"{'; '.join(failed)}. A failed run with no finding still "
+            "counts as no leak")
 
     va = a.summary.get("software", {}).get("agentleak_version")
     vb = b.summary.get("software", {}).get("agentleak_version")
