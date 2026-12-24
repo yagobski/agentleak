@@ -189,3 +189,22 @@ def test_entries_cut_off_the_end_are_caught_with_the_recorded_head(tmp_path) -> 
     path.write_text("\n".join(lines) + "\n")
     result = CliRunner().invoke(app, ["evidence", str(path), "--verify", "--expect-head", head[:12]])
     assert result.exit_code == 0, result.output
+
+
+def test_malformed_field_types_fail_verification_instead_of_raising(tmp_path) -> None:
+    """Tampered or corrupted field types must return ok=False with the line number."""
+    cases = [
+        {"sequence": "not-an-int", "hash": "abc"},
+        {"sequence": 0, "timestamp": "bad-ts", "hash": "abc"},
+        {"sequence": 0, "data_types": 123, "hash": "abc"},
+        {"sequence": 0, "data_types": [1, "sin"], "hash": "abc"},
+        {"sequence": 0, "metadata": "not-a-dict", "hash": "abc"},
+    ]
+    for idx, payload in enumerate(cases):
+        path = tmp_path / f"malformed_{idx}.jsonl"
+        path.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+        result = verify(path)
+        assert not result.ok
+        assert result.broken_at == 1
+        assert result.entries == 0
+
