@@ -93,7 +93,9 @@ exactly as before.
    the tiers that ran and whether detection was degraded.
 3. **Score.** RI, leaked/vault secrets, WSL/ρ_S and privacy score.
    *How this number is computed* expands the AgentRisk derivation from the
-   report's own `agentrisk` block (weights, per-level counts, sums).
+   report's own `agentrisk` block (weights, per-level counts, sums), ending with
+   the `score_version` and `agentleak_version` that produced it (absent on
+   reports written before those keys existed).
 4. **Trace.** Every event, sources (`user_input`, `tool_response`) marked apart
    from emissions. Selecting an event shows its findings, the leak path from
    where each value entered to where it left, and the payload, masked until you
