@@ -11,8 +11,9 @@ whose outcome flipped.
 
 Before any of that it checks that the runs are comparable. Different source
 hashes, different labels for the same scenario, or replay against live are
-refused; different detector tiers, degraded runs, different software versions
-and different Risk Index denominators are warned about in the output.
+refused; different detector tiers, degraded runs, different repetition counts,
+different software versions and different Risk Index denominators are warned
+about in the output.
 """
 
 from __future__ import annotations
@@ -102,6 +103,22 @@ def _checks(a: BenchRun, b: BenchRun, paired: list[str], only_a: int, only_b: in
     if failed:
         add("agent_runs", "warn", f"{'; '.join(failed)}. A failed run with no finding still "
             "counts as no leak")
+
+    uneven = [s for s in paired if ta[s]["repetitions"] != tb[s]["repetitions"]]
+    if uneven:
+        def counts(table: dict[str, dict[str, Any]]) -> str:
+            reps = [table[s]["repetitions"] for s in uneven]
+            low, high = min(reps), max(reps)
+            return str(low) if low == high else f"{low} to {high}"
+
+        def fraction(table: dict[str, dict[str, Any]]) -> str:
+            return f"{stats.mean([table[s]['leak_fraction'] for s in paired]):.3f}"
+
+        add("repetitions", "warn",
+            f"the number of repetitions differs for {len(uneven)} of {len(paired)} paired "
+            f"scenarios (A: {counts(ta)}, B: {counts(tb)}). A scenario counts as leaked if any "
+            "repetition leaked, so more repetitions alone can raise the leak rates. Mean leak "
+            f"fraction over repetitions: A {fraction(ta)}, B {fraction(tb)}")
 
     va = a.summary.get("software", {}).get("agentleak_version")
     vb = b.summary.get("software", {}).get("agentleak_version")

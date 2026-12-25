@@ -22,6 +22,11 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   it printed "100/100 — Pass" and nothing else. The console, the JSON result
   (`degraded`, `warnings`) and SARIF now say so, as `agentleak run` does. The
   score and the exit code do not change.
+- `agentleak bench compare` did not say when the two runs had different
+  `repetitions`. A scenario counts as leaked if any repetition leaked, so the
+  same agent can show a higher leak rate only because it ran more often. The
+  comparison now warns and gives the mean leak fraction of both runs. No rate,
+  test or exit code changes.
 
 ## [0.35.1] - 2026-12-23
 
