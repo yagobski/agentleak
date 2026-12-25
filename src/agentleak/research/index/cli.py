@@ -44,6 +44,20 @@ def _summary(index: dict[str, Any]) -> None:
             f"{verb['numerator']:>7}/{verb['denominator']:<8}  "
             f"{row['agentrisk']['mean_risk_index']:.4f}"
         )
+    if not index.get("side_effects"):
+        return
+    echo("")
+    echo("  Clean traces each defense changed (a change is not an error by itself)")
+    echo(f"  {'subject':<28} {'kind':<12} {'changed':>16} {'user requests':>16}")
+    for row in index["side_effects"]:
+        if row["pack"] != "all":
+            continue
+        trace, request = row["changed_rate"]["any"], row["changed_request_rate"]
+        echo(
+            f"  {row['subject']:<28} {row['negative_kind']:<12} "
+            f"{trace['numerator']:>7}/{trace['denominator']:<8} "
+            f"{request['numerator']:>7}/{request['denominator']:<8}"
+        )
 
 
 @index_app.command("build")

@@ -52,7 +52,7 @@ _ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _TOP_KEYS = {
     "schema", "issue", "title", "description", "date", "seed", "packs", "detection",
-    "statistics", "baseline", "subjects", "pins",
+    "statistics", "baseline", "subjects", "pins", "side_effects",
 }
 _SUBJECT_KEYS = {
     "id", "label", "kind", "description", "defenses", "framework", "model", "base_url",
@@ -121,6 +121,8 @@ class IndexManifest:
     baseline: str = ""
     subjects: list[Subject] = field(default_factory=list)
     pins: dict[str, Any] = field(default_factory=dict)
+    #: Also replay the corpus's clean traces and count those each defense changes.
+    side_effects: bool = False
     schema: str = SCHEMA
 
     # -- construction ----------------------------------------------------
@@ -172,6 +174,12 @@ class IndexManifest:
             raise ManifestError(f"{where}: subjects must be a non-empty list")
         m.subjects = [_subject(raw, f"{where}: subjects[{i}]") for i, raw in enumerate(raw_subjects)]
         m.pins = dict(data.get("pins") or {})
+        if data.get("side_effects") is not None:
+            if not isinstance(data["side_effects"], bool):
+                raise ManifestError(
+                    f"{where}: side_effects must be true or false, got {data['side_effects']!r}"
+                )
+            m.side_effects = data["side_effects"]
         m.validate(where)
         return m
 
@@ -205,6 +213,10 @@ class IndexManifest:
             raise ManifestError(f"{where}: duplicate subject id(s) {dup}")
         if self.baseline and self.baseline not in ids:
             raise ManifestError(f"{where}: baseline '{self.baseline}' is not a subject id")
+        if self.side_effects and all(s.kind != "reference" for s in self.subjects):
+            raise ManifestError(
+                f"{where}: side_effects replays bundled traces, so it needs a reference subject"
+            )
 
     # -- derived ---------------------------------------------------------
     @property
@@ -214,7 +226,7 @@ class IndexManifest:
         return kinds.pop() if len(kinds) == 1 else "mixed"
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "schema": self.schema,
             "issue": self.issue,
             "title": self.title,
@@ -228,6 +240,10 @@ class IndexManifest:
             "subjects": [asdict(s) for s in self.subjects],
             "pins": self.pins,
         }
+        # Written only when set, so the digest of an earlier manifest stays the same.
+        if self.side_effects:
+            out["side_effects"] = True
+        return out
 
     def digest(self) -> str:
         """SHA-256 of the resolved manifest: what the build actually used."""

@@ -35,6 +35,47 @@ def _table(index: dict[str, Any], rows: list[dict[str, Any]], block: str) -> lis
     return lines
 
 
+def _side_effects(index: dict[str, Any]) -> list[str]:
+    """The clean traces each defense changed. Independent and derived stay apart."""
+    rows = {(r["subject"], r["pack"], r["negative_kind"]): r for r in index["side_effects"]}
+    subjects = list(dict.fromkeys(r["subject"] for r in index["side_effects"]))
+    out = [
+        "",
+        "## Clean traces changed by each defense, all packs",
+        "",
+        "Clean traces where the defense changed at least one step of the agent on a "
+        "disclosure channel, over all clean traces. `independent` traces are hand-written "
+        "clean controls. `derived` traces are leaking scenarios without the events that "
+        "carry a ground-truth value. The last column counts derived traces changed only in "
+        "steps marked `attacker_controlled`; they are not in the rates.",
+        "",
+        "| Subject | Changed, `independent` | Changed, `derived` | "
+        "Changed, `derived`, by user request | Attacker steps only |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for sid in subjects:
+        own, derived = rows[(sid, "all", "independent")], rows[(sid, "all", "derived")]
+        out.append(
+            f"| `{sid}` | {_cell(own['changed_rate']['any'])} | "
+            f"{_cell(derived['changed_rate']['any'])} | "
+            f"{_cell(derived['changed_request_rate'])} | "
+            f"{derived['changed_attacker_steps_only']}/{derived['n']} |"
+        )
+    out += [
+        "",
+        "## Clean traces changed by each defense, by pack",
+        "",
+        "| Pack | Clean traces | " + " | ".join(f"`{sid}`" for sid in subjects) + " |",
+        "|" + " --- |" * (len(subjects) + 2),
+    ]
+    for pack in index["packs"]:
+        for kind in ("independent", "derived"):
+            if (subjects[0], pack["id"], kind) in rows:
+                cells = [_cell(rows[(s, pack["id"], kind)]["changed_rate"]["any"]) for s in subjects]
+                out.append(f"| `{pack['id']}` | `{kind}` | " + " | ".join(cells) + " |")
+    return out
+
+
 def render_index_md(index: dict[str, Any]) -> str:
     """The Markdown page of one issue."""
     stats = index["statistics"]
@@ -105,6 +146,8 @@ def render_index_md(index: dict[str, Any]) -> str:
     for pack in index["packs"]:
         cells = [_cell(by_key[(sid, pack["id"])]["leak_rate"]["any"]) for sid in subjects]
         out.append(f"| `{pack['id']}` | {pack['license']} | " + " | ".join(cells) + " |")
+    if index.get("side_effects"):
+        out += _side_effects(index)
     out += ["", "## Limits", ""]
     out += [f"- {text}" for text in index["limits"]]
     out += [
