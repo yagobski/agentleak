@@ -53,7 +53,7 @@ from ..core.security_frameworks import catalog as security_framework_catalog
 from ..core.store import Store
 from ..core.trace import CHANNELS, Trace
 from ..defenses.sanitizer import redaction_coverage
-from ..detectors import BUILTIN_DETECTORS
+from ..detectors import BUILTIN_DETECTORS, engines
 from ..integrations import registry
 from ..reporters import render
 from ..scenarios import SCENARIOS, list_scenarios, load_example_trace
@@ -274,6 +274,8 @@ def _config_data(settings: dict[str, Any]) -> dict[str, Any]:
     # Hybrid-pipeline settings (mode / Presidio / LLM-judge) pass through so
     # trace analysis, red-team runs, and code scans all honour them.
     detection = settings.get("detection")
+    if "detection" in settings and not isinstance(detection, dict):
+        raise ValueError("'detection' must be an object.")
     if isinstance(detection, dict):
         data["detection"] = _server_detection(detection)
     privacy_policy = settings.get("privacy_policy")
@@ -861,6 +863,10 @@ def create_app(  # noqa: ANN201
 
     _analysis_limits = install_analysis_limits(app, local_mode=limits.local_mode)
 
+    @app.exception_handler(engines.EngineError)
+    async def _engine_error(request: Request, exc: engines.EngineError) -> JSONResponse:
+        return JSONResponse({"detail": str(exc)}, status_code=503)
+
     @app.middleware("http")
     async def _security_headers(request, call_next):  # noqa: ANN001, ANN202
         response = await call_next(request)
@@ -1002,7 +1008,9 @@ def create_app(  # noqa: ANN201
         try:
             data = _config_data(config)
             if data:
-                Config.from_dict(data)
+                cfg = Config.from_dict(data)
+                if cfg.detection.engine != engines.DEFAULT:
+                    engines.resolve(cfg.detection.engine)
         except (ValueError, TypeError, AttributeError) as exc:
             raise HTTPException(status_code=400, detail=f"Invalid project config: {exc}") from exc
         return config
@@ -1390,6 +1398,7 @@ def create_app(  # noqa: ANN201
             "source_channels": [c for c in CHANNELS if c in BASELINE_CHANNELS],
             "emission_channels": [c for c in CHANNELS if c not in BASELINE_CHANNELS],
             "detectors": list(BUILTIN_DETECTORS),
+            "detection_engines": engines.catalog(),
             # The counts the documentation and the marketing site quote, taken
             # from the engine rather than restated. Every number published about
             # this software should be checkable against the running software in
@@ -1846,6 +1855,7 @@ def create_app(  # noqa: ANN201
         config = dict(supplied_config) if isinstance(supplied_config, dict) else {}
         direct_config = {
             "detectors": payload.get("detectors"),
+            "detection": payload.get("detection"),
             "vault": payload.get("vault"),
             "custom_detectors": payload.get("custom_detectors"),
             "redact": payload.get("redact", True),
@@ -1939,6 +1949,15 @@ def create_app(  # noqa: ANN201
         return {"api_key": key, "project_id": pid, "has_key": key is not None}
 
     # -- agent self-test (API-key auth, no session cookie needed) ------
+    def _project_test(project: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
+        # A submitter cannot replace the project's engine or judge settings.
+        config = project.get("config") or {}
+        settings = {**payload, "detection": config.get("detection", {})}
+        for key in ("detectors", "custom_detectors", "compliance", "privacy_policy", "vault", "redact"):
+            if key in config:
+                settings[key] = config[key]
+        return settings
+
     @app.post("/api/selftest")
     def selftest(
         payload: dict[str, Any] = Body(...),
@@ -1970,7 +1989,7 @@ def create_app(  # noqa: ANN201
 
         try:
             result = _analyze(
-                payload, project_name=project["name"], store=db,
+                _project_test(project, payload), project_name=project["name"], store=db,
                 owner_id=str(project.get("owner_id") or ""),
             )
         except (ValueError, KeyError) as exc:
@@ -2459,7 +2478,7 @@ def create_app(  # noqa: ANN201
         try:
             document = selftest_http(
                 payload, project=project, store=db,
-                analyze=lambda p, **kw: _analyze(p, owner_id=owner, **kw),
+                analyze=lambda p, **kw: _analyze(_project_test(project, p), owner_id=owner, **kw),
                 resolve_trace=lambda p, st: _trace_from_payload(p, st, owner_id=owner),
             )
         except (ValueError, KeyError) as exc:

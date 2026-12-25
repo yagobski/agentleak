@@ -66,7 +66,7 @@ export function DetectionBadge({ detection, className }: { detection?: Detection
         {detection.degraded
           ? "A requested tier did not run, so this result is weaker than the mode implies."
           : "Every requested tier ran."}{" "}
-        Detectors are deterministic patterns and dictionaries; data they do not recognise is not reported.
+        The report only covers data the selected detectors recognise.
       </TooltipContent>
     </Tooltip>
   )

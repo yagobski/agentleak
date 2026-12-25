@@ -6,6 +6,7 @@ import { Bot, Plus, Search } from "lucide-react"
 import { toast } from "sonner"
 import { api, type Project } from "@/lib/api"
 import { agentLabel } from "@/lib/agents"
+import { EngineSelect } from "@/features/EngineSelect"
 import { useAgentTypes } from "@/lib/hooks"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -33,6 +34,7 @@ export function NewProjectDialog({ onCreated }: { onCreated: (p: Project) => voi
   const [open, setOpen] = useState(false)
   const [name, setName] = useState("")
   const [agentType, setAgentType] = useState("generic")
+  const [engine, setEngine] = useState("agentleak")
   const [description, setDescription] = useState("")
   const [busy, setBusy] = useState(false)
 
@@ -40,11 +42,12 @@ export function NewProjectDialog({ onCreated }: { onCreated: (p: Project) => voi
     if (!name.trim()) return toast.error("Project name is required")
     setBusy(true)
     try {
-      const p = await api.createProject({ name: name.trim(), agent_type: agentType, description })
+      const p = await api.createProject({ name: name.trim(), agent_type: agentType, description, config: { detection: { engine } } })
       toast.success(`Created “${p.name}”`)
       setOpen(false)
       setName("")
       setDescription("")
+      setEngine("agentleak")
       onCreated(p)
     } catch (e) {
       toast.error((e as Error).message)
@@ -84,6 +87,10 @@ export function NewProjectDialog({ onCreated }: { onCreated: (p: Project) => voi
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="project-engine">PII detection engine</Label>
+            <EngineSelect id="project-engine" value={engine} onChange={setEngine} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="project-purpose">Purpose and privacy boundary <span className="text-muted-foreground">(recommended)</span></Label>

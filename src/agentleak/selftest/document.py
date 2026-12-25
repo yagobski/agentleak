@@ -233,7 +233,8 @@ def _detection(inputs: list[ScoredInput], code: dict[str, Any] | None,
         "code_tiers": code_tiers,
         "canary": canary,
         "llm_judge": "llm_judge" in tiers or "semantic" in tiers,
-        "deterministic_only": not ({"llm_judge", "semantic"} & set(tiers)),
+        "deterministic_only": not ({"llm_judge", "semantic"} & set(tiers))
+        and not any(t.startswith("pii:") for t in tiers + code_tiers),
         "degraded": degraded,
         "warnings": sorted(set(warnings)),
     }

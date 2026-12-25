@@ -177,7 +177,7 @@ class HybridPipeline:
                     if key in seen:
                         continue
                     seen.add(key)
-                    findings.append(_make_finding(raw, tier="regex"))
+                    findings.append(_make_finding(raw, tier=getattr(detector, "tier", "regex")))
 
         # A match inside a credential is part of that credential. A DSN's
         # URL-encoded password followed by its host reads as an email address;
@@ -278,7 +278,7 @@ class HybridPipeline:
     @property
     def finding_tiers(self) -> list[str]:
         """The active detection tiers as a list of strings (for metadata)."""
-        tiers = ["regex"]
+        tiers = list(dict.fromkeys(getattr(d, "tier", "regex") for d in self._tier1)) or ["regex"]
         if self.mode in (DetectionMode.STANDARD, DetectionMode.HYBRID) and self._presidio:
             tiers.append("presidio")
         if self.mode in (DetectionMode.HYBRID, DetectionMode.LLM_ONLY) and self._llm_judge:

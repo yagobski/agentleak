@@ -197,7 +197,7 @@ export function FindingsTable({
   if (!report.findings.length) {
     return (
       <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-        No finding from the enabled deterministic detectors (tiers that ran:{" "}
+        No finding from the enabled {report.detection?.engine ? "" : "deterministic "}detectors (tiers that ran:{" "}
         {report.detection?.tiers.join(", ") || "not recorded"}).
       </p>
     )

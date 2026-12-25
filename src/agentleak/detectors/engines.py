@@ -1,0 +1,303 @@
+# SPDX-FileCopyrightText: 2026 AgentLeak contributors
+# SPDX-License-Identifier: MIT
+"""Local PII adapters. Only an operator can supply a model or executable."""
+
+from __future__ import annotations
+
+import atexit
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+from collections import OrderedDict
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from ..core import budget
+from ..core.agentrisk import DATA_TYPE_LEVELS
+from ..core.detector import Detector, RawMatch, Severity
+
+DEFAULT = "agentleak"
+_NAMES = {
+    DEFAULT: "AgentLeak",
+    "vkob": "Vkob (preview)",
+    "openai": "OpenAI Privacy Filter",
+    "nvidia": "NVIDIA GLiNER-PII",
+    "presidio": "Microsoft Presidio",
+    "gliner2": "Fastino GLiNER2 PII",
+    "openmed": "OpenMed Privacy Filter Multilingual v2",
+    "bardsai": "bards.ai EU PII v3",
+    "knowledgator": "Knowledgator GLiNER PII Large",
+    "cisco": "Cisco PII Scanner",
+}
+
+
+class EngineError(ValueError):
+    """Safe to show to a client. Never include paths, input or worker output."""
+
+
+@dataclass(frozen=True)
+class _Engine:
+    name: str
+    python: str
+    model: str
+    language: str
+    plugin: str
+
+
+def _configured() -> dict[str, _Engine]:
+    filename = os.environ.get("AGENTLEAK_ENGINES")
+    if not filename:
+        return {}
+    try:
+        config = json.loads(Path(filename).read_text(encoding="utf-8"))
+        if not isinstance(config, dict):
+            raise ValueError
+        result = {}
+        for name, opts in config.items():
+            if not re.fullmatch("[a-z][a-z0-9_-]{0,47}", name) or name == DEFAULT:
+                raise ValueError
+            if not isinstance(opts, dict) or set(opts) - {"python", "model", "language", "plugin"}:
+                raise ValueError
+            if not all(isinstance(v, str) and v for v in opts.values()):
+                raise ValueError
+            python = opts.get("python", sys.executable)
+            plugin = opts.get("plugin", "")
+            model = opts.get("model", "")
+            if (
+                not os.path.isabs(python)
+                or not os.path.isfile(python)
+                or not os.access(python, os.X_OK)
+            ):
+                continue
+            if name not in _NAMES:
+                if not os.path.isabs(plugin) or not os.path.isfile(plugin):
+                    continue
+            elif plugin:
+                raise ValueError
+            elif name == "presidio":
+                model = model or "en_core_web_lg"
+            elif not os.path.isabs(model) or not os.path.isdir(model):
+                continue
+            result[name] = _Engine(name, python, model, opts.get("language", "en"), plugin)
+        return result
+    except (OSError, ValueError, RecursionError):
+        raise EngineError(
+            "Invalid AGENTLEAK_ENGINES file. Check the server configuration."
+        ) from None
+
+
+def catalog() -> list[dict[str, Any]]:
+    try:
+        configured = _configured()
+    except EngineError:
+        configured = {}
+    return [
+        {
+            "id": name,
+            "label": _NAMES.get(name, name),
+            "configured": name == DEFAULT or name in configured,
+        }
+        for name in dict.fromkeys([*_NAMES, *configured])
+    ]
+
+
+def resolve(name: str) -> _Engine:
+    spec = _configured().get(name)
+    if spec is None:
+        raise EngineError(
+            "Unknown or unconfigured PII engine. Choose a configured engine or AgentLeak."
+        )
+    return spec
+
+
+# Only offsets cross back from inference. A closed vocabulary keeps arbitrary
+# provider labels (including text echoed by a faulty plugin) out of reports.
+_ALIASES = {
+    "email": "email_address private_email emailaddress",
+    "person_name": "person private_person name full_name first_name middle_name last_name firstname lastname fullname name_medical_professional",
+    "phone_number": "phone private_phone phonenumber fax_number telephone",
+    "address": "private_address postal_address street_address street location_address location_street",
+    "ip_address": "ipv4 ipv6 ip ipaddress",
+    "date_of_birth": "dob dateofbirth birth_date",
+    "ssn": "us_ssn social_security_number socialsecuritynumber",
+    "sin": "ca_sin",
+    "national_id": "id_number national_id_number tax_id tax_number tax_identification_number passport passport_number driver_license driver_license_number drivers_license_number government_id us_passport us_driver_license us_itin passportnumber idcardnumber nationalidnumber taxid",
+    "credit_card": "payment_card credit_debit_card credit_card_number card_number card_cvv cvv creditcardnumber creditcard payment_card_security",
+    "account_number": "bank_account bank_account_number bankaccount accountnumber us_bank_number bank_account_identifier",
+    "iban": "iban_code",
+    "health_identifier": "health_id medical_record_number patient_id_number health_plan_beneficiary_number healthcare_number medicalrecordnumber",
+    "health_condition": "condition disease injury",
+    "medication": "drug",
+    "special_category": "blood_type race_ethnicity sexuality religious_belief political_view biometric_identifier biometric_data ethnic_origin health_data political_opinion religion_or_belief sexual_orientation trade_union_membership",
+    "secret_assignment": "secret password pin http_cookie access_token recovery_code auth_secret",
+    "api_key": "apikey",
+}
+_TYPES = {alias: dtype for dtype, names in _ALIASES.items() for alias in names.split()}
+_TYPES.update({name: name for name in DATA_TYPE_LEVELS})
+_LEVELS = [Severity.LOW, Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL]
+
+
+def _matches(name: str, text: str, spans: Any) -> list[RawMatch]:
+    if not isinstance(spans, list):
+        raise ValueError
+    candidates = []
+    for span in spans:
+        if not isinstance(span, list) or len(span) != 4:
+            raise ValueError
+        start, end, label, score = span
+        if (
+            type(start) is not int
+            or type(end) is not int
+            or not 0 <= start < end <= len(text)
+            or not isinstance(label, str)
+            or not label.strip()
+            or type(score) not in (int, float)
+            or not math.isfinite(score)
+            or not 0 <= score <= 1
+        ):
+            raise ValueError
+        kind = _TYPES.get(re.sub(r"[ -]+", "_", label.lower()), "pii")
+        candidates.append((start, -end, kind, -score))
+    # Some models return full names plus first and last names, or URL
+    # fragments within an email. Avoid charging for those fragments again.
+    hits = []
+    covered: dict[str, int] = {}
+    for start, negative_end, kind, negative_score in sorted(candidates):
+        end = -negative_end
+        if covered.get(kind, 0) >= end or (kind == "pii" and covered.get("email", 0) >= end):
+            continue
+        covered[kind] = end
+        hits.append(
+            RawMatch(
+                data_type=kind,
+                severity=_LEVELS[DATA_TYPE_LEVELS.get(kind, 2) - 1],
+                confidence=-negative_score,
+                matched_value=text[start:end],
+                detector=name,
+                recommendation="Mask this value before sending it to the destination.",
+            )
+        )
+    return hits
+
+
+# Serialize local inference and keep at most two models resident per server
+# process. The key includes the entire operator configuration, never user data.
+_lock = threading.Lock()
+_workers: OrderedDict[_Engine, subprocess.Popen[bytes]] = OrderedDict()
+
+
+def _stop(process: subprocess.Popen[bytes]) -> None:
+    process.kill()
+    process.wait()
+    if process.stdin:
+        process.stdin.close()
+    if process.stdout:
+        process.stdout.close()
+
+
+@atexit.register
+def _shutdown() -> None:
+    while _workers:
+        _stop(_workers.popitem()[1])
+
+
+def _start(spec: _Engine) -> subprocess.Popen[bytes]:
+    # Do not forward API keys or database credentials to model code.
+    env = {
+        k: os.environ[k]
+        for k in (
+            "PATH",
+            "HOME",
+            "SYSTEMROOT",
+            "TMPDIR",
+            "TEMP",
+            "HF_HOME",
+            "TIKTOKEN_CACHE_DIR",
+        )
+        if k in os.environ
+    }
+    env.update(
+        HF_HUB_OFFLINE="1",
+        TRANSFORMERS_OFFLINE="1",
+        HF_HUB_DISABLE_TELEMETRY="1",
+        TOKENIZERS_PARALLELISM="false",
+        OMP_NUM_THREADS="3",
+    )
+    return subprocess.Popen(
+        [
+            spec.python,
+            "-I",
+            "-u",
+            str(Path(__file__).with_name("_worker.py")),
+            spec.name,
+            spec.model,
+            spec.language,
+            spec.plugin,
+        ],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        env=env,
+        bufsize=-1,
+    )
+
+
+def _timeout() -> float:
+    current = budget.current_budget()
+    if current and current.deadline:
+        return max(0.001, min(120.0, current.deadline - time.monotonic()))
+    return 120.0
+
+
+class LocalEngine(Detector):
+    """PII slot in the regular pipeline, including decoded views and scans."""
+
+    def __init__(self, name: str) -> None:
+        self.spec = resolve(name)
+        self.name = name
+        self.tier = f"pii:{name}"
+
+    def detect(self, text: str) -> list[RawMatch]:
+        if not text.strip():
+            return []
+        budget.check()
+        if not _lock.acquire(timeout=_timeout()):
+            budget.check()
+            raise EngineError("PII engine busy. Retry the analysis.")
+        try:
+            budget.check()
+            process = _workers.pop(self.spec, None)
+            if process is None:
+                if len(_workers) >= 2:
+                    _stop(_workers.popitem(last=False)[1])
+                process = _start(self.spec)
+            timer = threading.Timer(_timeout(), process.kill)
+            timer.start()
+            try:
+                assert process.stdin and process.stdout
+                process.stdin.write(json.dumps(text).encode() + b"\n")
+                process.stdin.flush()
+                response = process.stdout.readline(8 * 1024 * 1024)
+                if not response.endswith(b"\n"):
+                    raise ValueError
+                hits = _matches(self.name, text, json.loads(response))
+                _workers[self.spec] = process
+                return hits
+            except BaseException:
+                _stop(process)
+                raise
+            finally:
+                timer.cancel()
+        except (OSError, ValueError, OverflowError, RecursionError):
+            budget.check()
+            raise EngineError(
+                f"PII engine '{self.name}' failed. Check its local runtime and model. No score produced."
+            ) from None
+        finally:
+            _lock.release()

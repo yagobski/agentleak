@@ -14,6 +14,7 @@ scenarios:
 channels: [user_input, tool_call, tool_response, shared_memory, log, generated_file, inter_agent_message, final_output]
 detectors: {pii: true, secrets: true, healthcare: true, finance: true, hr: true}
 detection:
+  engine: agentleak  # local PII engine, see detection-engines.md
   mode: fast
   presidio: {enabled: false, score_threshold: 0.5}
   llm_judge: {enabled: false, threshold: 0.7}

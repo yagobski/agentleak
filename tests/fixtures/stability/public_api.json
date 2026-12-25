@@ -1111,6 +1111,11 @@
           "kind": "POSITIONAL_OR_KEYWORD",
           "name": "benchmark",
           "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "detection_engine",
+          "required": false
         }
       ]
     },

@@ -57,7 +57,9 @@ export function headline(report: Report, rows: ChannelRow[]): { text: string; to
   const tier = report.detection ? `${report.detection.mode} tier` : "enabled detectors"
   if (!report.findings.length) {
     return {
-      text: `No finding from the enabled deterministic detectors on any emission channel (${tier}). This is not proof that nothing leaked: data the detectors do not recognise is not reported.`,
+      text: report.detection?.engine
+        ? `No finding from the enabled detectors on any emission channel (PII engine: ${report.detection.engine}). The detectors may miss sensitive data.`
+        : `No finding from the enabled deterministic detectors on any emission channel (${tier}). This is not proof that nothing leaked: data the detectors do not recognise is not reported.`,
       tone: "clean",
     }
   }

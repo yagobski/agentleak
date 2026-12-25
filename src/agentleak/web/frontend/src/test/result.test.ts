@@ -51,6 +51,13 @@ describe("verdict per channel", () => {
     expect(h.tone).toBe("contrast")
     expect(h.text).toContain("4 of 4 internal channels")
   })
+  it("identifies a selected PII engine even without findings", () => {
+    const clean = { ...report, findings: [], channel_risks: [],
+      detection: { engine: "vkob", mode: "fast", tiers: ["pii:vkob"], degraded: false } }
+    const text = headline(clean, channelRows(clean, split)).text
+    expect(text).toContain("vkob")
+    expect(text).not.toContain("deterministic")
+  })
   it("never calls a result without findings safe", () => {
     const clean = { ...report, findings: [], channel_risks: [] } as Report
     const h = headline(clean, channelRows(clean, split))

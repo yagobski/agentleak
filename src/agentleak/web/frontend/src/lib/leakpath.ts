@@ -80,7 +80,7 @@ export function leakPathsSvg(report: Report): string {
     `<text x="16" y="42" font-family="system-ui, sans-serif" font-size="11" fill="#555555">${esc(`${paths.length} secret(s) disclosed; values masked; tiers: ${report.detection?.tiers.join(", ") || "not recorded"}`)}</text>`,
   )
   if (!paths.length) {
-    out.push(`<text x="16" y="${top + 20}" fill="#555555">No leak path: no finding from the enabled deterministic detectors.</text>`)
+    out.push(`<text x="16" y="${top + 20}" fill="#555555">No leak path found by the enabled detectors.</text>`)
   }
   paths.forEach((p, row) => {
     const y = top + row * rowH

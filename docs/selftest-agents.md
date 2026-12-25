@@ -45,7 +45,7 @@ $ jq '{schema_version, passed, outcome, verdict, risk_index, privacy_score, tier
 {
   "schema_version": "1.1",
   "score_version": "1.0",
-  "agentleak_version": "0.36.0",
+  "agentleak_version": "0.37.0",
   "passed": false,
   "outcome": "fail",
   "verdict": "High risk",

@@ -143,6 +143,7 @@ class PresidioConfig(BaseModel):
 class DetectionConfig(BaseModel):
     """Controls the hybrid detection pipeline (Tiers 1–3)."""
 
+    engine: str = Field(default="agentleak", pattern=r"^[a-z][a-z0-9_-]{0,47}$")
     mode: str = "fast"  # fast | standard | hybrid | llm_only
     # Reversed, ROT13 and split-across-messages copies of values the trace
     # already exposed. Its cost grows with distinct secrets x events, so very
@@ -270,6 +271,15 @@ class Config(BaseModel):
     compliance: ComplianceConfig = Field(default_factory=ComplianceConfig)
 
     # ------------------------------------------------------------------
+    @model_validator(mode="after")
+    def _valid_engine(self) -> Config:
+        if self.detection.engine != "agentleak":
+            if not self.detectors.pii or self.detection.mode == "llm_only":
+                raise ValueError("A PII engine requires the PII detector and a mode other than llm_only.")
+            if self.detection.engine == "presidio" and self.detection.presidio.enabled:
+                raise ValueError("Select Presidio as the engine or the extra tier, not both.")
+        return self
+
     @classmethod
     def load(cls, path: str) -> Config:
         with open(path, encoding="utf-8") as fh:

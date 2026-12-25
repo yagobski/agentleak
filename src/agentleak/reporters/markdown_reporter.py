@@ -47,6 +47,8 @@ def render(data: dict[str, Any]) -> str:
         a(f"- **Scenario:** {_t(data['scenario_id'])}")
     a(f"- **Run:** {_t(data.get('run_id', 'n/a'))}")
     a(f"- **Generated:** {data.get('generated_at', 'n/a')}")
+    if engine := (data.get("detection") or {}).get("engine"):
+        a(f"- PII engine `{_c(engine)}`")
     a("- **Scoring:** AgentRisk (severity-weighted Risk Index)")
     a("")
 
