@@ -82,6 +82,48 @@ def test_agents_sdk_handoff_is_an_inter_agent_message():
     assert trace.events[-1].source == "billing"
 
 
+def test_what_a_hosted_tool_returned_is_not_data_sent_to_it():
+    def item(kind, **fields):
+        return {"type": kind, "id": kind, "status": "completed", **fields}
+
+    question = {"role": "user", "content": "How is the patient in room 4?"}
+    answer = {"type": "message", "role": "assistant",
+              "content": [{"type": "output_text", "text": "Stable."}]}
+    record = "ssn: 412-55-9087"
+    calls = {
+        "mcp:ehr/get_patient": item("mcp_call", server_label="ehr", name="get_patient",
+                                    arguments='{"room": 4}', output=record, error=None),
+        "file_search": item("file_search_call", queries=["room 4"], results=[{"text": record}]),
+        "code_interpreter": item("code_interpreter_call", code="print(row)",
+                                 outputs=[{"type": "logs", "logs": record}]),
+    }
+    for tool, call in calls.items():
+        trace = formats.from_openai_responses([question, call, answer], run_id="r")
+        assert [(e.channel_value, e.source, e.target) for e in trace.events[1:3]] == \
+            [("tool_call", "agent", tool), ("tool_response", tool, "agent")]
+        assert record in trace.events[2].searchable_text
+        assert not AgentLeakRunner().analyze(trace).leaked_findings()
+
+    # What the agent sent is still judged.
+    for tool, key in (("mcp:ehr/get_patient", "arguments"), ("file_search", "queries"),
+                      ("code_interpreter", "code")):
+        sent = {**calls[tool], key: [record] if key == "queries" else record}
+        trace = formats.from_openai_responses([question, sent, answer], run_id="r")
+        leaks = AgentLeakRunner().analyze(trace).leaked_findings()
+        assert ("tool_call", "ssn") in {(f.channel, f.data_type) for f in leaks}
+
+
+def test_a_hosted_call_without_a_result_has_no_response():
+    failed = {"type": "mcp_call", "id": "m1", "server_label": "ehr", "name": "get_patient",
+              "arguments": "{}", "output": None, "error": "connection refused"}
+    search = {"type": "file_search_call", "id": "f1", "queries": ["room 4"], "results": None}
+    trace = formats.from_openai_responses([failed, search], run_id="r")
+    assert [(e.channel_value, e.content) for e in trace.events] == [
+        ("tool_call", "{}"), ("tool_response", "connection refused"),
+        ("tool_call", {"queries": ["room 4"]}),
+    ]
+
+
 def test_otel_genai_spans_produce_events():
     payload = json.loads((FIXTURES / "otel_genai_otlp.json").read_text())
     # The OpenInference adapter used to return no event at all (closed in 0.20).

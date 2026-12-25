@@ -15,6 +15,16 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   attacker-controlled steps only are counted separately. Without the key, the files of
   an index do not change. See [docs/index.md](docs/index.md).
 
+### Fixed
+
+- In Responses API and Agents SDK items, what a hosted tool returned was read as
+  data the agent sent to it: the `output` of an `mcp_call`, the `results` of a
+  `file_search_call` and the `outputs` of a `code_interpreter_call` were part of
+  the tool call. A lookup that returned a social security number was a critical
+  finding. They are now a `tool_response`. An MCP call is named by its server and
+  tool (`mcp:ehr/get_patient`) instead of `mcp`. Scores of traces with these
+  items can go up.
+
 ## [0.36.0] - 2026-12-24
 
 ### Added
