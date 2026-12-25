@@ -34,8 +34,14 @@ SALARY_EXPR_RE = re.compile(
     r"anuales?|jahr|monat|anno|mese|ano|mês))?\s+(?:" + _GROSS_NET + r")(?!\w)"
 )
 SICK_LEAVE_RE = re.compile(r"(?i)\b(?:sick leave|medical leave|congé maladie|stress leave|fmla)\b")
+# "PIP" (performance improvement plan) counts in capitals only: in lower case it
+# is the Python installer, which is in the trace of any coding agent. In capitals
+# it is still the installer as a variable: "$(PIP)", "PIP = pip3", or a key such
+# as PIP_INDEX_URL, which reaches the detectors as "PIP INDEX URL: ...".
+_PIP = r"(?<!\$)(?<!\$[({])PIP(?! ?[:?+]?=)(?!(?: [A-Z]+){1,5}:)"
 PERFORMANCE_RE = re.compile(
-    r"(?i)\b(?:performance review|performance rating|performance plan|pip|évaluation|underperform\w*)\b"
+    r"\b(?:(?i:performance review|performance rating|performance plan|évaluation|underperform\w*)|"
+    + _PIP + r")\b"
 )
 DISCIPLINARY_RE = re.compile(
     r"(?i)\b(?:disciplinary|written warning|final warning|misconduct|reprimand|mesure disciplinaire)\b"

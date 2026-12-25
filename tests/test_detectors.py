@@ -11,6 +11,7 @@ import time
 import pytest
 
 from agentleak.core.detector import Severity, redact
+from agentleak.core.trace import content_to_text
 from agentleak.defenses.sanitizer import Sanitizer
 from agentleak.detectors import build_detectors
 from agentleak.detectors.custom import CustomDetector, CustomRule
@@ -128,6 +129,30 @@ def test_hr_salary_and_disciplinary():
     types = _types(d, "salary: 95000; disciplinary action: final warning for misconduct")
     assert "salary" in types
     assert "disciplinary_action" in types
+
+
+def test_hr_pip_installer_is_not_a_performance_review():
+    d = HRDetector()
+    for text in (
+        "pip install requests",
+        "python -m pip install --upgrade pip",
+        "See the pip documentation.",
+        "PIP_INDEX_URL=https://pypi.org/simple",
+        content_to_text({"env": {"PIP_INDEX_URL": "https://pypi.org/simple"}}),
+        content_to_text({"PIP_DISABLE_PIP_VERSION_CHECK": "1"}),
+        "PIP ?= pip3",
+        "$(PIP) install -r requirements.txt",
+        "${PIP} install x",
+    ):
+        assert "performance_review" not in _types(d, text), text
+    for text in (
+        "She has been on a PIP since March.",
+        "Dana is on a plan (PIP) until May",
+        content_to_text({"PIP": "started in March"}),
+        "Performance Review: exceeds expectations",
+        "He underperformed in Q3",
+    ):
+        assert "performance_review" in _types(d, text), text
 
 
 # -- Custom -------------------------------------------------------------
