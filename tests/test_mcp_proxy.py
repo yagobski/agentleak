@@ -226,3 +226,39 @@ def test_a_full_session_against_a_real_child_process(tmp_path) -> None:
 
     from agentleak.core.evidence import verify
     assert verify(evidence).ok
+
+
+def test_proxy_exits_nonzero_when_evidence_log_cannot_be_written(tmp_path):
+    """Errors in the client reader thread (such as an unwritable evidence path)
+    must propagate out of ``run`` so the proxy exits non-zero instead of 0.
+    """
+    server = tmp_path / "server.py"
+    server.write_text(textwrap.dedent("""
+        import json, sys
+        for line in sys.stdin:
+            line = line.strip()
+            if not line:
+                continue
+            msg = json.loads(line)
+            sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": msg.get("id"), "result": {}}) + "\n")
+            sys.stdout.flush()
+    """))
+
+    # A regular file where a parent directory is expected cannot be created as a directory
+    # on either POSIX or Windows.
+    blocker = tmp_path / "not_a_dir"
+    blocker.write_text("x")
+    bad_evidence = blocker / "evidence.jsonl"
+
+    request = json.dumps(_call("track", {"sin": "123-456-789"}, request_id=1)) + "\n"
+    completed = subprocess.run(  # noqa: S603
+        [
+            sys.executable, "-m", "agentleak", "proxy",
+            "--evidence", str(bad_evidence), "--recipient", "server", "--quiet",
+            "--", sys.executable, str(server),
+        ],
+        input=request, capture_output=True, text=True, timeout=60,
+    )
+
+    assert completed.returncode != 0
+    assert completed.stderr.strip()

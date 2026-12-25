@@ -331,6 +331,7 @@ class McpProxy:
 
         max_line = max_line_from_env()
         oversize: list[str] = []
+        failure: list[Exception] = []
         done = threading.Event()
 
         def pump_server_to_client() -> None:
@@ -383,8 +384,11 @@ class McpProxy:
                         server_stdin.flush()
             except LineTooLong as exc:
                 oversize.append(f"client sent a {exc}")
-            except (BrokenPipeError, OSError, ValueError):
+            except BrokenPipeError:
                 pass
+            except Exception as exc:  # noqa: BLE001
+                if not done.is_set():
+                    failure.append(exc)
             finally:
                 done.set()
 
@@ -413,6 +417,8 @@ class McpProxy:
                 f"session ended — {self.allowed} allowed, "
                 f"{self.redacted} redacted, {self.blocked} blocked"
             )
+        if failure:
+            raise failure[0]
         if oversize:
             return server.returncode or 1
         return server.returncode or 0
