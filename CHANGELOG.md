@@ -6,6 +6,8 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-24
+
 ### Added
 
 - The admin console has tabs: Overview with a chart of daily activity, Accounts,
@@ -17,9 +19,16 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   `/api/admin/usage` and `limit` on `/api/admin/audit-log`.
 - An extension page with `section="Administration"` is a tab of the admin
   console, shown to admins only.
+- Detectors for passport machine-readable zones (TD3), the Finnish personal
+  identity code and Airtable personal access tokens.
+- The run details show the score version and the AgentLeak version.
 
 ### Fixed
 
+- SHA-1 and SHA-256 fingerprints are no longer reported as IP addresses.
+- Importing chat-completions logs reads custom tool calls.
+- Checking an evidence file with malformed field types reports a verification
+  failure instead of raising an error.
 - The last admin who can sign in can no longer drop their role or delete their
   account when the only other admin is disabled.
 - `agentleak bench run` in live mode said "a requested detection tier did not
