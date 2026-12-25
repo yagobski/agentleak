@@ -99,7 +99,11 @@ def _finish(
 # code scan
 # ----------------------------------------------------------------------
 def code_summary(path: str, opts: SelftestOptions) -> dict[str, Any]:
-    """Static scan of the agent's own source, in the document's ``code_scan`` shape."""
+    """Static scan of the agent's own source, in the document's ``code_scan`` shape.
+
+    ``degraded`` and ``warnings`` say whether a requested tier did not run. The
+    document reports them in ``detection``, not in ``code_scan``.
+    """
     from ..core.codescan import scan_path
     from ..mcp_server import _code_findings
 
@@ -118,6 +122,8 @@ def code_summary(path: str, opts: SelftestOptions) -> dict[str, Any]:
         "files_scanned": result.files_scanned,
         "mode": result.detection_mode,
         "tiers": list(result.tiers),
+        "degraded": result.degraded,
+        "warnings": list(result.warnings),
         "findings": findings[:50],
         "findings_total": len(findings),
     }

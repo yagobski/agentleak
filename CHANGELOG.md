@@ -6,6 +6,14 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `agentleak selftest --code` now says when a requested detection tier did not run,
+  as `agentleak scan` does: `detection.degraded` and `detection.warnings` include the
+  code scan, and `next_steps` has the "detection tier did not run" entry. Both stayed
+  empty for a hybrid configuration with no judge and no Presidio. The document format,
+  `passed` and the exit code do not change.
+
 ## [0.37.0] - 2026-12-25
 
 ### Added

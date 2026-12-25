@@ -224,6 +224,8 @@ def _detection(inputs: list[ScoredInput], code: dict[str, Any] | None,
     code_tiers: list[str] = list((code or {}).get("tiers") or [])
     if code:
         modes.append(str(code.get("mode") or "fast"))
+        degraded = degraded or bool(code.get("degraded"))
+        warnings.extend(code.get("warnings") or [])
     if canary and "canary" not in tiers:
         tiers.append("canary")
     mode = modes[0] if modes and len(set(modes)) == 1 else ("mixed" if modes else "none")
@@ -516,7 +518,8 @@ def build_document(
             {"label": f.label, "format": None, "scenario_id": f.scenario_id, "error": f.reason}
             for f in failed
         ],
-        "code_scan": code,
+        # `degraded` and `warnings` are already in `detection`.
+        "code_scan": code and {k: v for k, v in code.items() if k not in ("degraded", "warnings")},
         "checks": checks,
         "scenarios": scenarios,
         "next_steps": next_steps,
