@@ -674,11 +674,13 @@ class Store:
             except OSError:
                 return 0
 
+        free: int | None = None
+        total: int | None = None
         try:
             disk = shutil.disk_usage(Path(self.path).resolve().parent)
             free, total = disk.free, disk.total
         except OSError:
-            free = total = None
+            pass
         with self._conn() as c:
             live = c.execute("SELECT COUNT(*) n FROM sessions WHERE expires_at > ?", (_now(),)).fetchone()["n"]
         return {
