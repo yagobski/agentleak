@@ -6,8 +6,22 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The admin console has tabs: Overview with a chart of daily activity, Accounts,
+  Projects, Runs, Audit log and System. An account opens with its quota,
+  projects, sessions and admin actions, and can be signed out everywhere.
+  Changes to an account ask first, and deleting one needs its email typed.
+- Admin API: `GET /api/admin/users/{id}`, `POST /api/admin/users/{id}/sign-out`,
+  `GET /api/admin/runs` and `GET /api/admin/system`; `days` on
+  `/api/admin/usage` and `limit` on `/api/admin/audit-log`.
+- An extension page with `section="Administration"` is a tab of the admin
+  console, shown to admins only.
+
 ### Fixed
 
+- The last admin who can sign in can no longer drop their role or delete their
+  account when the only other admin is disabled.
 - `agentleak bench run` in live mode said "a requested detection tier did not
   run" when the agent run had failed, for example because the model was
   unreachable. It now says how many agent runs failed, apart from the tier

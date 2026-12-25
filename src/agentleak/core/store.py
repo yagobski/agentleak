@@ -18,6 +18,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import sqlite3
 import time
 import uuid
@@ -485,23 +486,47 @@ class Store:
         }
 
     # -- admin console ---------------------------------------------------
-    def list_users(self) -> list[dict[str, Any]]:
-        """All accounts with per-user project/run counts (admin console)."""
+    def list_users(self, *, month_start: float | None = None) -> list[dict[str, Any]]:
+        """All accounts with their project, run and activity counts (admin console).
+
+        ``last_active_at`` is the latest sign-in still on record, stored run or
+        metered action. A signed-out session is deleted, so a visit that did
+        nothing else leaves no trace here. ``month_actions`` counts the
+        account's own metered actions since ``month_start`` (0 when omitted).
+        """
+        now = _now()
+        since = now if month_start is None else month_start
         with self._conn() as c:
-            rows = c.execute("SELECT * FROM users ORDER BY created_at ASC").fetchall()
-            users = [self._user_row(r) for r in rows]
-            for user in users:
-                agg = c.execute(
-                    "SELECT COUNT(*) n FROM projects WHERE owner_id=?", (user["id"],)
-                ).fetchone()
-                runs = c.execute(
-                    "SELECT COUNT(*) n FROM runs WHERE project_id IN"
-                    " (SELECT id FROM projects WHERE owner_id=?)",
-                    (user["id"],),
-                ).fetchone()
-                user["project_count"] = agg["n"] or 0
-                user["run_count"] = runs["n"] or 0
+            users = [self._user_row(r) for r in c.execute("SELECT * FROM users ORDER BY created_at ASC")]
+            projects = {r["o"]: r["n"] for r in c.execute(
+                "SELECT owner_id o, COUNT(*) n FROM projects GROUP BY owner_id")}
+            runs = {r["o"]: r for r in c.execute(
+                "SELECT p.owner_id o, COUNT(*) n, MAX(r.created_at) at FROM runs r"
+                " JOIN projects p ON p.id = r.project_id GROUP BY p.owner_id")}
+            meter = {r["o"]: r for r in c.execute(
+                "SELECT owner_id o, SUM(created_at >= ?) n, MAX(created_at) at FROM usage_meter GROUP BY owner_id",
+                (since,))}
+            sessions = {r["o"]: r for r in c.execute(
+                "SELECT user_id o, SUM(expires_at > ?) n, MAX(created_at) at FROM sessions GROUP BY user_id",
+                (now,))}
+        for user in users:
+            uid = user["id"]
+            seen = [t[uid]["at"] for t in (runs, meter, sessions) if uid in t and t[uid]["at"]]
+            user["project_count"] = projects.get(uid, 0)
+            user["run_count"] = runs[uid]["n"] if uid in runs else 0
+            user["month_actions"] = int(meter[uid]["n"] or 0) if uid in meter else 0
+            user["active_sessions"] = int(sessions[uid]["n"] or 0) if uid in sessions else 0
+            user["last_active_at"] = max(seen) if seen else None
         return users
+
+    def revoke_sessions(self, uid: str) -> int:
+        """Sign an account out everywhere; returns how many live sessions ended."""
+        with self._conn() as c:
+            live = c.execute(
+                "SELECT COUNT(*) n FROM sessions WHERE user_id=? AND expires_at > ?", (uid, _now())
+            ).fetchone()["n"]
+            c.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
+        return int(live)
 
     def set_user_flags(
         self, uid: str, *, is_admin: bool | None = None, disabled: bool | None = None
@@ -535,13 +560,40 @@ class Store:
             return c.execute("DELETE FROM users WHERE id=?", (uid,)).rowcount > 0
 
     def count_admins(self) -> int:
+        """Admins who can sign in: a disabled one cannot reopen the console."""
         with self._conn() as c:
-            return int(c.execute("SELECT COUNT(*) n FROM users WHERE is_admin=1").fetchone()["n"])
+            return int(c.execute(
+                "SELECT COUNT(*) n FROM users WHERE is_admin=1 AND COALESCE(disabled, 0)=0"
+            ).fetchone()["n"])
 
     def admin_overview(self) -> dict[str, Any]:
         """Platform-wide stats for the admin console (all users)."""
         since_24h = _now() - 86400
+        week, prior = _now() - 7 * 86400, _now() - 14 * 86400
         with self._conn() as c:
+            signups = c.execute(
+                "SELECT SUM(created_at >= ?) cur, SUM(created_at >= ? AND created_at < ?) prev FROM users",
+                (week, prior, week),
+            ).fetchone()
+            weekly = c.execute(
+                "SELECT SUM(created_at >= ?) cur, SUM(created_at < ?) prev,"
+                " SUM(blocked AND created_at >= ?) blocked FROM runs WHERE created_at >= ?",
+                (week, week, week, prior),
+            ).fetchone()
+            with_project = c.execute(
+                "SELECT COUNT(*) n FROM users WHERE id IN (SELECT owner_id FROM projects)"
+            ).fetchone()["n"]
+            with_run = c.execute(
+                "SELECT COUNT(*) n FROM users WHERE id IN"
+                " (SELECT p.owner_id FROM projects p JOIN runs r ON r.project_id = p.id)"
+            ).fetchone()["n"]
+            active = c.execute(
+                "SELECT COUNT(*) n FROM users WHERE id IN ("
+                " SELECT p.owner_id FROM projects p JOIN runs r ON r.project_id = p.id WHERE r.created_at >= ?"
+                " UNION SELECT owner_id FROM usage_meter WHERE created_at >= ?"
+                " UNION SELECT user_id FROM sessions WHERE created_at >= ?)",
+                (week, week, week),
+            ).fetchone()["n"]
             users = c.execute(
                 "SELECT COUNT(*) n, SUM(disabled) d, SUM(is_admin) a FROM users"
             ).fetchone()
@@ -582,9 +634,6 @@ class Store:
             redteam_runs = int(c.execute(
                 "SELECT COUNT(*) n FROM runs WHERE source LIKE 'redteam%'"
             ).fetchone()["n"])
-            recent = c.execute(
-                "SELECT * FROM runs ORDER BY created_at DESC LIMIT 15"
-            ).fetchall()
         return {
             "users": int(users["n"] or 0),
             "disabled_users": int(users["d"] or 0),
@@ -604,7 +653,40 @@ class Store:
             "code_scans_24h": scans_24h,
             "api_calls_total": api_total,
             "api_calls_24h": api_24h,
-            "recent_runs": [self._run_summary(r) for r in recent],
+            "week": {
+                "signups": int(signups["cur"] or 0),
+                "signups_before": int(signups["prev"] or 0),
+                "runs": int(weekly["cur"] or 0),
+                "runs_before": int(weekly["prev"] or 0),
+                "blocked_runs": int(weekly["blocked"] or 0),
+                "active_accounts": int(active),
+            },
+            "accounts_with_project": int(with_project),
+            "accounts_with_run": int(with_run),
+            "recent_runs": self.admin_runs(limit=15)[0],
+        }
+
+    def storage_stats(self) -> dict[str, Any]:
+        """Where the database is, its size, and the space left beside it."""
+        def size(path: str) -> int:
+            try:
+                return os.path.getsize(path)
+            except OSError:
+                return 0
+
+        try:
+            disk = shutil.disk_usage(Path(self.path).resolve().parent)
+            free, total = disk.free, disk.total
+        except OSError:
+            free = total = None
+        with self._conn() as c:
+            live = c.execute("SELECT COUNT(*) n FROM sessions WHERE expires_at > ?", (_now(),)).fetchone()["n"]
+        return {
+            "path": self.path,
+            "bytes": size(self.path) + size(self.path + "-wal"),
+            "disk_free_bytes": free,
+            "disk_total_bytes": total,
+            "active_sessions": int(live),
         }
 
     # -- agent API usage (monitoring / "consumption") --------------------
@@ -759,16 +841,18 @@ class Store:
                     latest[row["project_id"]] = run
         return latest
 
-    def admin_projects_usage(self, *, limit: int = 200) -> list[dict[str, Any]]:
+    def admin_projects_usage(
+        self, *, limit: int = 200, owner_id: str | None = None
+    ) -> list[dict[str, Any]]:
         """Per-project monitoring for the admin console: runs executed, agent
         API calls ("consumption"), code scans, results, and recency.
 
         Ordered by how active a project is (runs, then API calls) so the
-        busiest agents surface first.
+        busiest agents surface first. ``owner_id`` keeps one account's projects.
         """
         with self._conn() as c:
             rows = c.execute(
-                """
+                f"""
                 SELECT
                     p.id, p.name, p.owner_id, u.email AS owner_email,
                     (SELECT COUNT(*) FROM runs r WHERE r.project_id = p.id) AS run_count,
@@ -781,15 +865,17 @@ class Store:
                     (SELECT MAX(a.created_at) FROM api_usage a WHERE a.project_id = p.id) AS last_api_call_at
                 FROM projects p
                 LEFT JOIN users u ON u.id = p.owner_id
+                {"WHERE p.owner_id = ?" if owner_id is not None else ""}
                 ORDER BY run_count DESC, api_call_count DESC, p.updated_at DESC
                 LIMIT ?
                 """,
-                (limit,),
+                (limit,) if owner_id is None else (owner_id, limit),
             ).fetchall()
         return [
             {
                 "id": r["id"],
                 "name": r["name"],
+                "owner_id": r["owner_id"] or "",
                 "owner_email": r["owner_email"] or "",
                 "run_count": r["run_count"] or 0,
                 "blocked_runs": r["blocked_runs"] or 0,
@@ -804,10 +890,7 @@ class Store:
         ]
 
     def admin_daily_usage(self, *, days: int = 14) -> list[dict[str, Any]]:
-        """Daily run/API-call counts for the last ``days`` days (oldest first).
-
-        Powers a simple activity sparkline in the admin console.
-        """
+        """Daily run, API-call, scan and sign-up counts, oldest first (UTC days)."""
         cutoff = _now() - days * 86400
         with self._conn() as c:
             run_rows = c.execute(
@@ -825,6 +908,12 @@ class Store:
                 " WHERE created_at >= ? GROUP BY d",
                 (cutoff,),
             ).fetchall()
+            signup_rows = c.execute(
+                "SELECT date(created_at, 'unixepoch') d, COUNT(*) n FROM users"
+                " WHERE created_at >= ? GROUP BY d",
+                (cutoff,),
+            ).fetchall()
+        signups_by_day = {r["d"]: r["n"] for r in signup_rows}
         runs_by_day = {r["d"]: r["n"] for r in run_rows}
         blocked_by_day = {r["d"]: r["blocked"] or 0 for r in run_rows}
         api_by_day = {r["d"]: r["n"] for r in api_rows}
@@ -838,6 +927,7 @@ class Store:
                 "blocked_runs": blocked_by_day.get(d, 0),
                 "api_calls": api_by_day.get(d, 0),
                 "code_scans": scans_by_day.get(d, 0),
+                "signups": signups_by_day.get(d, 0),
             })
         return out
 
@@ -889,11 +979,18 @@ class Store:
                 ),
             )
 
-    def list_audit_log(self, *, limit: int = 200) -> list[dict[str, Any]]:
+    def list_audit_log(self, *, limit: int = 200, target_id: str | None = None) -> list[dict[str, Any]]:
+        """Admin actions, newest first; ``target_id`` keeps those on one account."""
         with self._conn() as c:
-            rows = c.execute(
-                "SELECT * FROM audit_log ORDER BY created_at DESC LIMIT ?", (limit,)
-            ).fetchall()
+            if target_id is None:
+                rows = c.execute(
+                    "SELECT * FROM audit_log ORDER BY created_at DESC LIMIT ?", (limit,)
+                ).fetchall()
+            else:
+                rows = c.execute(
+                    "SELECT * FROM audit_log WHERE target_id=? ORDER BY created_at DESC LIMIT ?",
+                    (target_id, limit),
+                ).fetchall()
         return [
             {
                 "id": r["id"],
@@ -1437,8 +1534,51 @@ class Store:
         direction, so a page boundary never repeats or skips a row. Callers
         validate every argument; ``sort`` is looked up in a whitelist here too.
         """
-        where = ["p.owner_id = ?"]
-        params: list[Any] = [owner_id]
+        return self._run_page(
+            ["p.owner_id = ?"], [owner_id], project_id=project_id, verdict=verdict, gate=gate,
+            source=source, since=since, until=until, q=q, sort=sort, direction=direction,
+            limit=limit, offset=offset,
+        )
+
+    def admin_runs(
+        self,
+        *,
+        verdict: str | None = None,
+        gate: str | None = None,
+        since: float | None = None,
+        q: str | None = None,
+        sort: str = "created_at",
+        direction: str = "desc",
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[dict[str, Any]], int]:
+        """Every account's runs, one page, with the owner's email (admin console).
+
+        Summaries only: a report stays in its owner's workspace.
+        """
+        return self._run_page(
+            ["1=1"], [], verdict=verdict, gate=gate, since=since, q=q, sort=sort,
+            direction=direction, limit=limit, offset=offset, with_owner=True,
+        )
+
+    def _run_page(
+        self,
+        where: list[str],
+        params: list[Any],
+        *,
+        project_id: str | None = None,
+        verdict: str | None = None,
+        gate: str | None = None,
+        source: str | None = None,
+        since: float | None = None,
+        until: float | None = None,
+        q: str | None = None,
+        sort: str = "created_at",
+        direction: str = "desc",
+        limit: int = 50,
+        offset: int = 0,
+        with_owner: bool = False,
+    ) -> tuple[list[dict[str, Any]], int]:
         if project_id:
             where.append("r.project_id = ?")
             params.append(project_id)
@@ -1461,20 +1601,25 @@ class Store:
             like = f"%{_like_escape(q)}%"
             where.append(
                 "(r.id LIKE ? ESCAPE '\\' OR r.agent_name LIKE ? ESCAPE '\\'"
-                " OR r.label LIKE ? ESCAPE '\\' OR p.name LIKE ? ESCAPE '\\')"
+                " OR r.label LIKE ? ESCAPE '\\' OR p.name LIKE ? ESCAPE '\\'"
+                + (" OR u.email LIKE ? ESCAPE '\\')" if with_owner else ")")
             )
-            params += [like, like, like, like]
+            params += [like] * (5 if with_owner else 4)
         col = RUN_SORT_COLUMNS.get(sort, "r.created_at")
         dir_sql = "ASC" if direction == "asc" else "DESC"
         clause = " AND ".join(where)
+        tables = "runs r JOIN projects p ON p.id = r.project_id"
+        if with_owner:
+            tables += " LEFT JOIN users u ON u.id = p.owner_id"
         with self._conn() as c:
             total = int(c.execute(
-                f"SELECT COUNT(*) n FROM runs r JOIN projects p ON p.id = r.project_id WHERE {clause}", params
+                f"SELECT COUNT(*) n FROM {tables} WHERE {clause}", params
             ).fetchone()["n"])
             rows = c.execute(
                 "SELECT r.id, r.project_id, r.created_at, r.source, r.agent_name, r.risk_index,"
                 " r.privacy_score, r.verdict, r.blocked, r.leaked, r.label, p.name AS project_name"
-                f" FROM runs r JOIN projects p ON p.id = r.project_id WHERE {clause}"
+                f"{', p.owner_id AS owner_id, u.email AS owner_email' if with_owner else ''}"
+                f" FROM {tables} WHERE {clause}"
                 f" ORDER BY {col} {dir_sql}, r.id {dir_sql} LIMIT ? OFFSET ?",
                 [*params, int(limit), int(offset)],
             ).fetchall()
@@ -1482,6 +1627,9 @@ class Store:
         for r in rows:
             item = self._run_summary(r)
             item["project_name"] = r["project_name"]
+            if with_owner:
+                item["owner_id"] = r["owner_id"] or ""
+                item["owner_email"] = r["owner_email"] or ""
             out.append(item)
         return out, total
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import time
 import uuid
 from pathlib import Path
 from typing import Any, cast
@@ -759,7 +760,7 @@ def create_app(  # noqa: ANN201
     else:
         _serve_ui = os.environ.get("AGENTLEAK_NO_UI", "0") != "1"
     try:
-        from fastapi import Body, Cookie, Depends, FastAPI, Header, HTTPException
+        from fastapi import Body, Cookie, Depends, FastAPI, Header, HTTPException, Query
         from fastapi.responses import (
             FileResponse,
             HTMLResponse,
@@ -789,6 +790,7 @@ def create_app(  # noqa: ANN201
     # environment. Local/self-hosted stays unlimited; AGENTLEAK_PUBLIC_MODE=1
     # turns on the free-for-agents hosted-service defaults.
     limits = Limits.from_env()
+    started_at = time.time()
     # Add-on packages (see web/extensions.py). A local, single-user workspace
     # loads none unless they are passed in explicitly.
     if extensions is None:
@@ -2029,11 +2031,47 @@ def create_app(  # noqa: ANN201
     @app.get("/api/admin/users")
     def admin_users(admin: dict[str, Any] = Depends(require_admin)) -> list[dict[str, Any]]:
         """Every account with its project/run counts (admin only)."""
-        return [
-            {**public_user(u), "disabled": u.get("disabled", False),
-             "project_count": u.get("project_count", 0), "run_count": u.get("run_count", 0)}
-            for u in db.list_users()
-        ]
+        return [_admin_user(u) for u in db.list_users(month_start=month_start())]
+
+    def _admin_user(user: dict[str, Any]) -> dict[str, Any]:
+        extra = ("project_count", "run_count", "month_actions", "active_sessions")
+        return {
+            **public_user(user), "disabled": user.get("disabled", False),
+            **{k: user.get(k, 0) for k in extra}, "last_active_at": user.get("last_active_at"),
+        }
+
+    @app.get("/api/admin/users/{uid}")
+    def admin_user_detail(uid: str, admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+        """One account: its counts, quota, projects and the admin actions on it.
+
+        Project names and run counts only. Reports, traces, keys and settings
+        stay in the account's own workspace.
+        """
+        user = next((u for u in db.list_users(month_start=month_start()) if u["id"] == uid), None)
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+        quota = _quota_status(uid)
+        # Admins are exempt from the quota (_enforce_quota): do not show a limit.
+        if user.get("is_admin"):
+            quota = {**quota, "limit": 0, "remaining": None, "resets_at": None, "unlimited": True}
+        if quota["unlimited"]:
+            quota["used"] = user["month_actions"]
+        return {
+            "user": _admin_user(user),
+            "quota": quota,
+            "projects": db.admin_projects_usage(owner_id=uid),
+            "audit": db.list_audit_log(limit=20, target_id=uid),
+        }
+
+    @app.post("/api/admin/users/{uid}/sign-out")
+    def admin_sign_out_user(uid: str, admin: dict[str, Any] = Depends(require_admin)) -> dict[str, int]:
+        """End every session of an account. Its project API keys keep working."""
+        target = db.get_user(uid)
+        if not target:
+            raise HTTPException(status_code=404, detail="User not found")
+        ended = db.revoke_sessions(uid)
+        db.log_admin_action(admin, "user.sign_out", target=target, detail=f"sessions={ended}")
+        return {"ended": ended}
 
     @app.patch("/api/admin/users/{uid}")
     def admin_update_user(
@@ -2086,18 +2124,78 @@ def create_app(  # noqa: ANN201
         return {"deleted": True}
 
     @app.get("/api/admin/audit-log")
-    def admin_audit_log(admin: dict[str, Any] = Depends(require_admin)) -> list[dict[str, Any]]:
+    def admin_audit_log(
+        limit: int = Query(200, ge=1, le=5000), admin: dict[str, Any] = Depends(require_admin)
+    ) -> list[dict[str, Any]]:
         """Immutable trail of admin actions (promotions, disables, deletions)."""
-        return db.list_audit_log()
+        return db.list_audit_log(limit=limit)
+
+    @app.get("/api/admin/runs")
+    def admin_runs(
+        verdict: str | None = Query(None, max_length=32),
+        gate: str | None = Query(None, max_length=16),
+        since: float | None = Query(None, ge=0, le=4_102_444_800),
+        q: str | None = Query(None, max_length=200),
+        sort: str = Query("created_at", max_length=32),
+        dir: str = Query("desc", max_length=4),  # noqa: A002 - query parameter name
+        limit: int = Query(50, ge=1, le=200),
+        offset: int = Query(0, ge=0, le=1_000_000),
+        admin: dict[str, Any] = Depends(require_admin),
+    ) -> dict[str, Any]:
+        """Summaries of every account's runs, filtered, sorted and paged."""
+        from ..core.store import RUN_SORT_COLUMNS
+        from .triage_api import VERDICTS
+
+        if verdict and verdict not in VERDICTS:
+            raise HTTPException(status_code=400, detail=f"'verdict' must be one of: {', '.join(VERDICTS)}.")
+        if gate and gate not in ("blocked", "passed"):
+            raise HTTPException(status_code=400, detail="'gate' must be 'blocked' or 'passed'.")
+        if sort not in RUN_SORT_COLUMNS:
+            raise HTTPException(status_code=400, detail=f"'sort' must be one of: {', '.join(RUN_SORT_COLUMNS)}.")
+        if dir not in ("asc", "desc"):
+            raise HTTPException(status_code=400, detail="'dir' must be 'asc' or 'desc'.")
+        items, total = db.admin_runs(
+            verdict=verdict, gate=gate, since=since, q=(q or "").strip() or None,
+            sort=sort, direction=dir, limit=limit, offset=offset,
+        )
+        return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+    @app.get("/api/admin/system")
+    def admin_system(admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+        """The running server: version, uptime, storage, limits, extensions.
+
+        Limits come from the environment and are shown, not edited. No secret
+        and no key is returned.
+        """
+        import platform
+
+        return {
+            "version": __version__,
+            "python": platform.python_version(),
+            "started_at": started_at,
+            "storage": db.storage_stats(),
+            "limits": {
+                "public_mode": limits.public_mode,
+                "local_mode": limits.local_mode,
+                "free_monthly_quota": limits.free_monthly_quota,
+                "register_per_ip_hour": limits.register_per_ip_hour,
+                "global_ip_per_minute": limits.global_ip_per_minute,
+                "force_byok": limits.force_byok,
+                "cookie_secure": limits.cookie_secure,
+            },
+            "extensions": [{"name": e.name, "version": e.version} for e in exts],
+        }
 
     @app.get("/api/admin/usage")
-    def admin_usage(admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    def admin_usage(
+        days: int = Query(14, ge=1, le=365), admin: dict[str, Any] = Depends(require_admin)
+    ) -> dict[str, Any]:
         """Per-project monitoring for the console: runs executed, agent API
-        calls ("consumption"), results, and a 14-day daily activity series.
+        calls ("consumption"), results, and a daily activity series (14 days by default).
         """
         return {
-            "projects": db.admin_projects_usage(),
-            "daily": db.admin_daily_usage(days=14),
+            "projects": db.admin_projects_usage(limit=5000),
+            "daily": db.admin_daily_usage(days=days),
             "endpoints": db.admin_endpoint_usage(),
         }
 

@@ -157,6 +157,11 @@ APP_PATHS = frozenset({
 })
 
 
+#: The ``section`` that makes a page a tab of the admin console. An engine
+#: without this name would show such a page in everyone's menu.
+ADMIN_SECTION = "Administration"
+
+
 def app_page(
     label: str,
     path: str,
@@ -173,7 +178,9 @@ def app_page(
     ``/app/reports``). ``module`` is a same-origin JavaScript module that
     exports ``mount(root, app)``, and ``style`` an optional stylesheet. The
     menu entry sits in the group named ``section`` (``Workspace`` or
-    ``Testing``), or in the lower menu. See docs/extensions.md.
+    ``Testing``), or in the lower menu. ``section=ADMIN_SECTION`` makes it a
+    tab of the admin console instead, shown to admins only; its routes still
+    have to depend on ``require_admin``. See docs/extensions.md.
     """
     name = path[1:]
     if not (path.startswith("/") and name and name.isascii() and name.replace("-", "").isalnum() and name == name.lower()):
@@ -327,6 +334,7 @@ class Extensions:
 
 
 __all__ = [
+    "ADMIN_SECTION",
     "ENTRY_POINT_GROUP",
     "Extension",
     "ExtensionContext",

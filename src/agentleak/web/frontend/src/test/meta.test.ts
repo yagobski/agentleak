@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 AgentLeak contributors
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from "vitest"
-import { extensionLinks, extensionPages } from "@/lib/meta"
+import { adminPages, extensionLinks, extensionPages, menuPages } from "@/lib/meta"
 import type { Meta } from "@/lib/api"
 
 describe("extensionLinks", () => {
@@ -44,5 +44,11 @@ describe("extensionPages", () => {
       if (bad) expect(read({ ...page, style: bad })).toEqual([])
     }
     expect(read({ ...page, path: "/a/b" }, { ...page, path: "reports" }, { ...page, label: " " }, null)).toEqual([])
+  })
+
+  it("keeps administration pages out of the menu everyone sees", () => {
+    const meta = { extensions: [{ name: "a", app_pages: [page, { ...page, path: "/plans", section: "Administration" }] }] } as unknown as Meta
+    expect(menuPages(meta).map((p) => p.path)).toEqual(["/reports"])
+    expect(adminPages(meta).map((p) => p.path)).toEqual(["/plans"])
   })
 })

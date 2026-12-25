@@ -42,6 +42,12 @@ export function extensionPages(meta: Meta | null): AppPage[] {
     )
 }
 
+/** The section name that makes an extension page a tab of the admin console. */
+const ADMIN_SECTION = "Administration"
+export const adminPages = (meta: Meta | null): AppPage[] => extensionPages(meta).filter((p) => p.section === ADMIN_SECTION)
+/** Extension pages every account sees: the menu and the app's routes. */
+export const menuPages = (meta: Meta | null): AppPage[] => extensionPages(meta).filter((p) => p.section !== ADMIN_SECTION)
+
 // /api/meta is static for the life of the server process: fetch it once and
 // share the promise, instead of every page re-requesting it.
 let pending: Promise<Meta> | null = null
@@ -74,7 +80,7 @@ export function useExtensionPages(): { pages: AppPage[]; settled: boolean } {
   useEffect(() => {
     let live = true
     loadMeta()
-      .then((m) => live && setState({ pages: extensionPages(m), settled: true }))
+      .then((m) => live && setState({ pages: menuPages(m), settled: true }))
       .catch(() => live && setState({ pages: [], settled: true }))
     return () => {
       live = false
