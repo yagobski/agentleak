@@ -321,11 +321,11 @@ undetected, all on tool calls. Derived specificity rises by 0.035 (CI 0.016 to
 
 **Comparability checks** run first. Different source hashes, the same scenario
 under two labels, or replay compared with live: refused (`--force` overrides
-and records it). Different detector tiers, a degraded run, failed agent runs,
-different software versions, or a different `rho_S` for the same scenario:
-compared, with a warning in the output and in `COMPARISON.md`. Here the warning
-says the Risk Index comparison mixes two effects: fewer leaked secrets and a
-smaller observed vault.
+and records it). Different detector tiers, a degraded run, failed agent runs, a
+different number of repetitions, different software versions, or a different
+`rho_S` for the same scenario: compared, with a warning in the output and in
+`COMPARISON.md`. Here the warning says the Risk Index comparison mixes two
+effects: fewer leaked secrets and a smaller observed vault.
 
 ## 6. Export for the paper
 
@@ -584,6 +584,10 @@ fraction across repetitions with a bootstrap interval, channel rates and the
 Risk Index. Every captured trace is saved under `traces/`, and `bench verify`
 re-analyzes those saved traces rather than calling the model again. Two live
 runs of different models compare with `bench compare` exactly like section 5.
+Give both the same `repetitions`: a scenario counts as leaked if any repetition
+leaked, so a model that leaks in one run out of five can show a leak rate of
+0.200 with 1 repetition and 1.000 with 5. When the counts differ, `compare`
+says so and prints the mean leak fraction of both runs.
 
 The live path uses AgentLeak's existing agent runner; it is covered by tests
 with a fake model, not against a real endpoint.
