@@ -40,6 +40,13 @@ RESPONSES_TYPES = frozenset({
     "custom_tool_call", "custom_tool_call_output", "mcp_call", "local_shell_call",
     "local_shell_call_output", "code_interpreter_call",
 })
+#: Hosted tools run on the provider's side, and the item of the call also holds
+#: what the tool returned: there is no separate ``*_output`` item.
+_RETURNED_KEYS = {
+    "mcp_call": ("output", "error"),
+    "file_search_call": ("results",),
+    "code_interpreter_call": ("outputs",),
+}
 #: ``gen_ai.operation.name`` values of the OpenTelemetry GenAI conventions.
 GENAI_OPS = frozenset({
     "chat", "text_completion", "generate_content", "execute_tool", "invoke_agent",
@@ -200,6 +207,8 @@ def from_openai_responses(items: list[dict[str, Any]], *, run_id: str,
       the last one -> final_output
     * other ``*_call`` items (web search, computer, shell, MCP) -> tool_call,
       their ``*_output`` -> tool_response
+    * what an MCP, file search or code interpreter call returned, which the call
+      item itself holds -> tool_response
     """
     trace = Trace(run_id=run_id, agent_name=agent_name)
     names: dict[str, str] = {}
@@ -244,11 +253,19 @@ def from_openai_responses(items: list[dict[str, Any]], *, run_id: str,
                             source=name, target=agent, metadata={"tool_name": name, "call_id": call_id})
         elif kind.endswith("_call"):
             name = kind.removesuffix("_call")
-            payload = {k: v for k, v in item.items() if k not in ("id", "status", "type")}
+            payload: Any = {k: v for k, v in item.items() if k not in ("id", "status", "type")}
+            returned = [payload.pop(k, None) for k in _RETURNED_KEYS.get(kind, ())]
+            if kind == "mcp_call":  # named as in agentleak.integrations.mcp
+                name = f"mcp:{item.get('server_label') or 'mcp'}/{item.get('name') or 'tool'}"
+                payload = item.get("arguments") or ""
             call_id = str(item.get("call_id") or item.get("id") or "")
             names[call_id] = name
-            trace.add_event("tool_call", payload, source=agent, target=name,
-                            metadata={"tool_name": name, "call_id": call_id})
+            metadata = {"tool_name": name, "call_id": call_id}
+            trace.add_event("tool_call", payload, source=agent, target=name, metadata=metadata)
+            for value in returned:
+                if value:
+                    trace.add_event("tool_response", value, source=name, target=agent,
+                                    metadata=dict(metadata))
         elif kind == "reasoning":
             text = text_of(item.get("summary")) or text_of(item.get("content"))
             if text.strip():
