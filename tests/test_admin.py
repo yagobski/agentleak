@@ -178,3 +178,114 @@ def test_audit_log_forbidden_for_members(app):
 def test_audit_log_empty_when_no_actions(app):
     admin = _register(TestClient(app), "owner@x.com")
     assert admin.get("/api/admin/audit-log").json() == []
+
+
+# -- account detail, sessions, runs, system -----------------------------------
+def _member_with_run(app):
+    admin = _register(TestClient(app), "owner@x.com")
+    member = _register(TestClient(app), "member@x.com")
+    uid = member.get("/api/auth/me").json()["id"]
+    pid = member.post("/api/projects", json={"name": "Member Bot"}).json()["id"]
+    run = member.post(f"/api/projects/{pid}/runs", json={"scenario_id": "healthcare_patient_summary"})
+    assert run.status_code == 200, run.text
+    return admin, member, uid, pid
+
+
+def test_users_carry_activity(app):
+    admin, _member, uid, _pid = _member_with_run(app)
+    row = next(u for u in admin.get("/api/admin/users").json() if u["id"] == uid)
+    assert (row["project_count"], row["run_count"], row["active_sessions"]) == (1, 1, 1)
+    assert row["month_actions"] == 1
+    assert row["last_active_at"] >= row["created_at"]
+
+
+def test_user_detail_shows_counts_but_no_report(app):
+    admin, _member, uid, pid = _member_with_run(app)
+    admin.patch(f"/api/admin/users/{uid}", json={"is_admin": True})
+    detail = admin.get(f"/api/admin/users/{uid}").json()
+    assert detail["user"]["email"] == "member@x.com"
+    assert [p["id"] for p in detail["projects"]] == [pid]
+    assert detail["quota"]["unlimited"] is True
+    assert detail["quota"]["used"] == 1
+    assert [e["action"] for e in detail["audit"]] == ["user.update"]
+    text = str(detail)
+    assert "findings" not in text and "password" not in text
+    assert admin.get("/api/admin/users/usr_missing").status_code == 404
+
+
+def test_detail_reports_the_quota_that_is_enforced(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTLEAK_FREE_MONTHLY_QUOTA", "5")
+    app = create_app(store=Store(str(tmp_path / "quota.db")))
+    admin, _member, uid, _pid = _member_with_run(app)
+    quota = admin.get(f"/api/admin/users/{uid}").json()["quota"]
+    assert (quota["limit"], quota["used"], quota["remaining"]) == (5, 1, 4)
+    me = admin.get("/api/auth/me").json()["id"]
+    assert admin.get(f"/api/admin/users/{me}").json()["quota"]["unlimited"] is True
+
+
+def test_sign_out_ends_sessions_and_is_logged(app):
+    admin, member, uid, _pid = _member_with_run(app)
+    assert admin.post(f"/api/admin/users/{uid}/sign-out").json() == {"ended": 1}
+    assert member.get("/api/auth/me").status_code == 401
+    entry = admin.get("/api/admin/audit-log").json()[0]
+    assert (entry["action"], entry["detail"]) == ("user.sign_out", "sessions=1")
+    # The account itself is untouched: it can sign in again.
+    r = member.post("/api/auth/login", json={"email": "member@x.com", "password": "test-pass-123"})
+    assert r.status_code == 200
+
+
+def test_admin_runs_are_filtered_paged_and_name_the_owner(app):
+    admin, _member, uid, _pid = _member_with_run(app)
+    page = admin.get("/api/admin/runs").json()
+    assert page["total"] == 1
+    row = page["items"][0]
+    assert (row["owner_email"], row["owner_id"], row["project_name"]) == ("member@x.com", uid, "Member Bot")
+    assert "report" not in row
+    assert admin.get("/api/admin/runs", params={"q": "member@x"}).json()["total"] == 1
+    assert admin.get("/api/admin/runs", params={"q": "nobody"}).json()["total"] == 0
+    other = "passed" if row["blocked"] else "blocked"
+    assert admin.get("/api/admin/runs", params={"gate": other}).json()["total"] == 0
+    assert admin.get("/api/admin/runs", params={"offset": 1}).json()["items"] == []
+    for bad in ({"verdict": "x"}, {"gate": "x"}, {"sort": "report"}, {"dir": "up"}):
+        assert admin.get("/api/admin/runs", params=bad).status_code == 400
+
+
+def test_overview_week_and_adoption(app):
+    admin, _member, _uid, _pid = _member_with_run(app)
+    o = admin.get("/api/admin/overview").json()
+    assert o["week"]["signups"] == 2 and o["week"]["signups_before"] == 0
+    assert o["week"]["runs"] == 1 and o["week"]["active_accounts"] == 2
+    assert (o["accounts_with_project"], o["accounts_with_run"]) == (1, 1)
+    assert o["recent_runs"][0]["owner_email"] == "member@x.com"
+    usage = admin.get("/api/admin/usage", params={"days": 30}).json()
+    assert len(usage["daily"]) == 30
+    assert usage["daily"][-1]["signups"] == 2
+
+
+def test_system_names_limits_and_no_secret(app):
+    admin = _register(TestClient(app), "owner@x.com")
+    s = admin.get("/api/admin/system").json()
+    assert s["version"] and s["storage"]["bytes"] > 0 and s["storage"]["active_sessions"] == 1
+    assert s["limits"]["public_mode"] is False
+    assert not [k for k in str(s).lower().split("'") if "key" in k or "secret" in k]
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [("get", "/api/admin/users/x"), ("post", "/api/admin/users/x/sign-out"),
+     ("get", "/api/admin/runs"), ("get", "/api/admin/system"), ("get", "/api/admin/usage")],
+)
+def test_new_admin_routes_refuse_members(app, method, path):
+    _register(TestClient(app), "owner@x.com")
+    member = _register(TestClient(app), "member@x.com")
+    assert getattr(member, method)(path).status_code == 403
+    assert getattr(TestClient(app), method)(path).status_code == 401
+
+
+def test_a_disabled_admin_does_not_count_as_a_way_back_in(app):
+    admin = _register(TestClient(app), "owner@x.com")
+    other = _register(TestClient(app), "other@x.com")
+    oid = other.get("/api/auth/me").json()["id"]
+    admin.patch(f"/api/admin/users/{oid}", json={"is_admin": True, "disabled": True})
+    me = admin.get("/api/auth/me").json()["id"]
+    assert admin.patch(f"/api/admin/users/{me}", json={"is_admin": False}).status_code == 400

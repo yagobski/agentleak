@@ -52,6 +52,10 @@ class Reports(Extension):
 
 The page opens at `/app/reports`. `section` puts its entry in the `Workspace`
 or `Testing` group of the menu; without it the entry joins the lower menu.
+`section="Administration"` (`ADMIN_SECTION`) makes the page a tab of the admin console
+(`/app/admin?tab=reports`), shown to admins only and without a header of its
+own. Hiding the tab protects nothing: the routes behind it must depend on
+`ctx.require_admin`.
 `icon` is `badge-check`, `building`, `chart` or `library`. The extension
 serves the module and the stylesheet from `setup`. The module exports:
 

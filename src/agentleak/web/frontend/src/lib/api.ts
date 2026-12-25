@@ -978,6 +978,51 @@ export interface AdminUser extends User {
   disabled: boolean
   project_count: number
   run_count: number
+  month_actions: number
+  active_sessions: number
+  /** Latest sign-in still on record, stored run or metered action. */
+  last_active_at: number | null
+}
+
+export interface AdminUserDetail {
+  user: AdminUser
+  quota: { limit: number; used: number; remaining: number | null; resets_at: number | null; unlimited: boolean }
+  projects: AdminProjectUsage[]
+  audit: AuditLogEntry[]
+}
+
+export interface AdminRun extends RunSummary {
+  project_name: string
+  owner_id: string
+  owner_email: string
+}
+
+export interface AdminRunQuery {
+  verdict?: string
+  gate?: string
+  since?: number
+  q?: string
+  sort?: string
+  dir?: string
+  limit?: number
+  offset?: number
+}
+
+export interface AdminSystem {
+  version: string
+  python: string
+  started_at: number
+  storage: { path: string; bytes: number; disk_free_bytes: number | null; disk_total_bytes: number | null; active_sessions: number }
+  limits: {
+    public_mode: boolean
+    local_mode: boolean
+    free_monthly_quota: number
+    register_per_ip_hour: number
+    global_ip_per_minute: number
+    force_byok: boolean
+    cookie_secure: boolean
+  }
+  extensions: { name: string; version: string }[]
 }
 
 export interface AdminOverview {
@@ -999,12 +1044,16 @@ export interface AdminOverview {
   code_scans_24h: number
   api_calls_total: number
   api_calls_24h: number
-  recent_runs: RunSummary[]
+  week: { signups: number; signups_before: number; runs: number; runs_before: number; blocked_runs: number; active_accounts: number }
+  accounts_with_project: number
+  accounts_with_run: number
+  recent_runs: AdminRun[]
 }
 
 export interface AdminProjectUsage {
   id: string
   name: string
+  owner_id: string
   owner_email: string
   run_count: number
   blocked_runs: number
@@ -1022,6 +1071,7 @@ export interface AdminDailyUsage {
   blocked_runs: number
   api_calls: number
   code_scans: number
+  signups: number
 }
 
 export interface AdminEndpointUsage {
@@ -1371,6 +1421,12 @@ export const api = {
     }),
   adminDeleteUser: (uid: string) =>
     jsonFetch<{ deleted: boolean }>(`/api/admin/users/${uid}`, { method: "DELETE" }),
-  adminAuditLog: () => jsonFetch<AuditLogEntry[]>("/api/admin/audit-log"),
-  adminUsage: () => jsonFetch<AdminUsage>("/api/admin/usage"),
+  adminUser: (uid: string) => jsonFetch<AdminUserDetail>(`/api/admin/users/${encodeURIComponent(uid)}`),
+  adminSignOutUser: (uid: string) =>
+    jsonFetch<{ ended: number }>(`/api/admin/users/${encodeURIComponent(uid)}/sign-out`, { method: "POST" }),
+  adminRuns: (q: AdminRunQuery) =>
+    jsonFetch<{ items: AdminRun[]; total: number }>(`/api/admin/runs${runQueryString(q as RunQuery)}`),
+  adminSystem: () => jsonFetch<AdminSystem>("/api/admin/system"),
+  adminAuditLog: () => jsonFetch<AuditLogEntry[]>("/api/admin/audit-log?limit=5000"),
+  adminUsage: (days = 14) => jsonFetch<AdminUsage>(`/api/admin/usage?days=${days}`),
 }

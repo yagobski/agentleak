@@ -59,8 +59,11 @@ export function appPathOf(anchor: HTMLAnchorElement, origin: string): string | n
   return (anchor.pathname.slice(BASE.length) || "/") + anchor.search + anchor.hash
 }
 
-/** A page an extension provides, inside the app's menu, header and theme. */
-export function ExtensionPage({ page }: { page: AppPage }) {
+/**
+ * A page an extension provides, inside the app's menu, header and theme.
+ * `embedded` leaves the header out: the page sits in a tab of another page.
+ */
+export function ExtensionPage({ page, embedded = false }: { page: AppPage; embedded?: boolean }) {
   const host = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
   const go = useRef(navigate)
@@ -114,7 +117,7 @@ export function ExtensionPage({ page }: { page: AppPage }) {
 
   return (
     <div className="min-w-0">
-      <PageHeader
+      {!embedded && <PageHeader
         title={header.title}
         description={header.description}
         crumbs={[{ label: page.label }]}
@@ -129,7 +132,7 @@ export function ExtensionPage({ page }: { page: AppPage }) {
             </>
           ) : undefined
         }
-      />
+      />}
       {state === "loading" && (
         <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 aria-hidden className="size-4 animate-spin" /> Loading {page.label}

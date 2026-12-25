@@ -1875,6 +1875,53 @@
             "kind": "KEYWORD_ONLY",
             "name": "limit",
             "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "owner_id",
+            "required": false
+          }
+        ],
+        "admin_runs": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "verdict",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "gate",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "since",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "q",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "sort",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "direction",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "offset",
+            "required": false
           }
         ],
         "best_run": [
@@ -2262,6 +2309,11 @@
             "kind": "KEYWORD_ONLY",
             "name": "limit",
             "required": false
+          },
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "target_id",
+            "required": false
           }
         ],
         "list_code_scans": [
@@ -2314,7 +2366,13 @@
             "required": false
           }
         ],
-        "list_users": [],
+        "list_users": [
+          {
+            "kind": "KEYWORD_ONLY",
+            "name": "month_start",
+            "required": false
+          }
+        ],
         "log_admin_action": [
           {
             "kind": "POSITIONAL_OR_KEYWORD",
@@ -2454,6 +2512,13 @@
             "required": true
           }
         ],
+        "revoke_sessions": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "uid",
+            "required": true
+          }
+        ],
         "run_history": [
           {
             "kind": "POSITIONAL_OR_KEYWORD",
@@ -2574,6 +2639,7 @@
             "required": false
           }
         ],
+        "storage_stats": [],
         "touch_project": [
           {
             "kind": "POSITIONAL_OR_KEYWORD",

@@ -44,12 +44,23 @@ The platform is multi-account with an admin console:
   upgrade). Admins can promote other admins from the console. On a deployment
   reachable from the internet, register your own account before you open it
   to traffic: until then, whoever registers first becomes admin.
-- **Admin console** (`/admin`) — platform-wide stats (accounts, projects,
-  runs, code scans, average RI), account management (promote/demote admin,
-  disable/enable — disabling revokes sessions immediately — and delete with
-  full data cascade), and recent activity across every user.
+- **Admin console** (`/admin`), one tab per question:
+  - *Overview*: accounts, activity per day (runs, sign-ups, agent API calls,
+    code scans over 14, 30 or 90 days), how many accounts reach a first run,
+    verdicts and agent API use.
+  - *Accounts*: search and filters; each account opens with its quota, projects,
+    sessions and the admin actions on it. Make or remove an admin, sign an
+    account out everywhere, disable or enable it (disabling ends its sessions
+    and stops its projects' API keys), or delete it with all its data, after
+    typing its email.
+  - *Projects* and *Runs* of every account. Names, counts and verdicts only: a
+    report or a trace opens only from its owner's workspace.
+  - *Audit log*: every change an admin made.
+  - *System*: versions, uptime, database size, free disk space, and the limits
+    in force with the variable that sets each one.
+  - An installed extension can add tabs ([extensions.md](extensions.md)).
 - **Lockout guards** — you cannot disable or delete your own account, and the
-  last admin cannot drop their role.
+  last admin cannot drop their role. A disabled admin does not count.
 - **Login rate limiting** — 10 failed attempts per e-mail per 5 minutes →
   HTTP 429 (single-process, in-memory; put a WAF in front for multi-replica).
 - **Health probe** — `GET /api/health` (unauthenticated) returns
@@ -96,8 +107,11 @@ The platform is multi-account with an admin console:
   `(a+)+` are refused, because Python regexes cannot be timed out.
 
 Admin API: `GET /api/admin/overview`, `GET /api/admin/users`,
-`PATCH /api/admin/users/{id}` (`is_admin` / `disabled`),
-`DELETE /api/admin/users/{id}`.
+`GET /api/admin/users/{id}`, `PATCH /api/admin/users/{id}` (`is_admin` /
+`disabled`), `POST /api/admin/users/{id}/sign-out`,
+`DELETE /api/admin/users/{id}`, `GET /api/admin/runs`,
+`GET /api/admin/usage?days=30`, `GET /api/admin/audit-log?limit=200` and
+`GET /api/admin/system`.
 
 ## Connect an agent via the SDK
 
