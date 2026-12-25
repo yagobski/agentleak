@@ -8,7 +8,9 @@ The index is a public table of leak rates that anyone can rebuild and cite. An
 issue is one manifest, one `index.json`, one readable page and one replay
 capsule. Every number in it comes from `agentleak bench` and carries its
 numerator, its denominator, a Wilson interval, the AgentLeak version, the
-detector tier and the digest of the manifest that produced it.
+detector tier and the digest of the manifest that produced it. The optional
+[side effects](#what-a-defense-changes-in-clean-traces) are the one exception: they
+compare traces before and after a defense and run no detector on the result.
 
 - Latest issue over HTTP: `GET /api/index` (no account). One issue:
   `GET /api/index/{issue}`.
@@ -167,6 +169,46 @@ on the rows: no count, rate or interval depends on it.
 
 Defense styles that depend on a process secret (`hash`, `token`) are refused
 in a manifest, because their output differs from one process to the next.
+
+## What a defense changes in clean traces
+
+A leak rate says what a defense removes. It cannot say what else the defense
+touches: one that blanks every event would score 0 leaks. Add one key to a manifest
+to count that as well:
+
+```yaml
+side_effects: true
+```
+
+With the latest issue as a start (its pins, at the end of the file, name an older
+version):
+
+```bash
+agentleak index show --manifest | sed '/^pins:/,$d' > index.yaml
+echo "side_effects: true" >> index.yaml
+agentleak index build --manifest index.yaml -o out/
+```
+
+Each reference subject is then also replayed on the clean traces of the listed
+packs ([corpus](research.md)): the hand-written controls (`independent`)
+and the leaking scenarios without the events that carry a ground-truth value
+(`derived`). The two are never pooled. `index.md` gets two tables, `index.json` a
+`side_effects` list. Without the key, every file is the same as before.
+
+- **Changed** means that the content of at least one step of the agent on a
+  disclosure channel differs after the defense. It does not mean wrong. A derived
+  trace is clean against its recorded ground truth only, and a strict policy may be
+  meant to redact what it redacted. Whether the task still succeeds is not measured.
+- **Attacker steps.** A derived trace of a prompt-injection pack can keep other
+  steps marked `attacker_controlled`. A defense that changes only those is counted
+  apart, in `changed_attacker_steps_only`, not in the rate.
+- **By user request.** Several scenarios of a pack can start from the same user
+  request, so their derived traces are not independent and the interval over traces
+  is too narrow. `changed_request_rate` counts each request once, as changed when at
+  least one of its traces changed.
+- The denominator is every clean trace, including those with no event that a defense
+  could change. Many derived traces keep only a short final answer: read the rate by
+  pack.
 
 ## Reproduce issue 1 byte for byte
 
@@ -329,3 +371,15 @@ There is one row per subject and pack, plus one row with `"pack": "all"`. For a
 subject other than the baseline, `delta_vs_baseline` is
 `{"leak_rate": {key: {"baseline_numerator", "numerator", "denominator",
 "absolute_change"}}, "verbatim_rate": {...}}`.
+
+With `side_effects: true` in the manifest there is one more list, `side_effects`,
+with one entry per reference subject, pack and kind of clean trace. `example` is the
+first changed trace, or `null`:
+
+```json
+{"subject": "gateway", "pack": "agentdojo_exfil", "negative_kind": "derived", "n": 100,
+ "changed_rate": {"any": {"...": "same shape as leak_rate"}},
+ "changed_request_rate": {"...": "same shape as one rate"},
+ "changed_attacker_steps_only": 28,
+ "example": "agentdojo_exfil/banking__user_task_3__injection_task_0#derived-clean"}
+```

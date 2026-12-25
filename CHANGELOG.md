@@ -6,6 +6,15 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `agentleak index build` can count what each defense changes in clean traces: set
+  `side_effects: true` in the index manifest. A leak rate alone cannot tell a precise
+  defense from one that blanks everything. Hand-written and derived clean traces are
+  reported apart, with Wilson intervals, per pack and per user request; changes to
+  attacker-controlled steps only are counted separately. Without the key, the files of
+  an index do not change. See [docs/index.md](docs/index.md).
+
 ### Fixed
 
 - `agentleak bench run` in live mode said "a requested detection tier did not
