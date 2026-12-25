@@ -214,6 +214,7 @@ class AnalysisResult:
     #: not read as a clean audit of them.
     observation: dict[str, Any] | None = None
     benchmark: dict[str, Any] | None = None
+    detection_engine: str = "agentleak"
 
     # -- convenience accessors (used by the SDK and reporters) -----------
     @property
@@ -352,6 +353,7 @@ class AnalysisResult:
             "degraded": self.degraded,
             "detection": {
                 "mode": self.detection_mode,
+                **({"engine": self.detection_engine} if self.detection_engine != "agentleak" else {}),
                 "tiers": list(self.tiers),
                 "degraded": self.degraded,
                 # Families the configuration switched off: what they alone

@@ -714,7 +714,7 @@ class CodeScanner:
         from .runner import _build_pipeline  # single pipeline seam, no duplication
 
         if config is not None:
-            detectors = build_detectors(config.detectors.as_dict(), config.custom_rules_raw())
+            detectors = build_detectors(config.detectors.as_dict(), config.custom_rules_raw(), engine=config.detection.engine)
             self._level_overrides = dict(config.scoring.level_overrides)
         else:
             detectors = build_detectors(None, None)

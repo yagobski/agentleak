@@ -6,7 +6,20 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-25
+
 ### Added
+
+- Choose a local PII engine in New project or Project Settings. AgentLeak
+  remains the default. Adapters cover Vkob (preview), OpenAI Privacy Filter,
+  NVIDIA GLiNER-PII, Presidio, Fastino GLiNER2, OpenMed, bards.ai,
+  Knowledgator and Cisco. Operators can register additional local plugins.
+  See [PII engines](docs/detection-engines.md) for installation and limits.
+- The optional `AnalysisResult.detection_engine` parameter records the selected
+  engine. External engines appear in the report and exports, including on clean
+  runs. The AgentRisk formula and the default scenario scores are unchanged.
+- Project self-tests now apply the stored detection settings. A missing or
+  failed selected engine stops analysis before a run can be saved.
 
 - `agentleak index build` can count what each defense changes in clean traces: set
   `side_effects: true` in the index manifest. A leak rate alone cannot tell a precise

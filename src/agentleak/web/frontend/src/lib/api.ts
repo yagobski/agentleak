@@ -80,6 +80,7 @@ export interface Finding {
 
 /** Which detector tiers actually ran (report.detection). */
 export interface Detection {
+  engine?: string
   mode: string
   tiers: string[]
   degraded: boolean
@@ -265,6 +266,7 @@ export interface AgentEndpoint {
 }
 
 export interface ProjectConfig {
+  detection?: { engine?: string; mode?: string; [key: string]: unknown }
   detectors?: Record<string, boolean>
   vault?: { mode: "observed" | "explicit"; levels?: Record<string, number> }
   custom_detectors?: CustomRule[]
@@ -481,6 +483,7 @@ export interface Meta {
   source_channels?: string[]
   emission_channels?: string[]
   detectors: string[]
+  detection_engines?: { id: string; label: string; configured: boolean }[]
   agent_types: AgentType[]
   compliance_catalog?: ComplianceCatalogEntry[]
 }

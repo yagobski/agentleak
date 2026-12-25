@@ -19,6 +19,7 @@ import {
 } from "@/lib/api"
 import { projectAccess } from "@/lib/api"
 import { agentLabel } from "@/lib/agents"
+import { EngineSelect } from "@/features/EngineSelect"
 import { useAgentTypes } from "@/lib/hooks"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -971,6 +972,7 @@ function SettingsTab({ project, onSaved, onDeleted, canDelete = true }: { projec
   const [name, setName] = useState(project.name)
   const [description, setDescription] = useState(project.description ?? "")
   const [agentType, setAgentType] = useState(project.agent_type)
+  const [engine, setEngine] = useState(project.config.detection?.engine ?? "agentleak")
   const [detectors, setDetectors] = useState<Record<string, boolean>>({
     pii: true, secrets: true, healthcare: true, finance: true, hr: true,
     ...(project.config.detectors ?? {}),
@@ -1008,6 +1010,7 @@ function SettingsTab({ project, onSaved, onDeleted, canDelete = true }: { projec
       const base: Record<string, unknown> = { ...fresh.config }
       const config: Record<string, unknown> = {
         ...base,
+        detection: { ...fresh.config.detection, engine },
         detectors,
         redact,
         vault: vaultMode === "explicit" ? { mode: "explicit", levels: vault } : { mode: "observed" },
@@ -1096,12 +1099,18 @@ function SettingsTab({ project, onSaved, onDeleted, canDelete = true }: { projec
         </Section>
       )}
 
-      <Section title="Detection" description="Applied to every run stored in this project. Detectors are deterministic patterns and dictionaries.">
+      <Section title="Detection" description="Changes apply to future runs in this project. Previous reports keep their original results.">
+        <FieldRow label="PII detection engine" htmlFor={f("engine")} help="Select how to find personal data in traces and source files.">
+          <EngineSelect id={f("engine")} value={engine} onChange={(next) => {
+            setEngine(next)
+            if (next !== "agentleak") setDetectors((s) => ({ ...s, pii: true }))
+          }} />
+        </FieldRow>
         <FieldRow label="Detectors">
           <div className="grid gap-x-6 gap-y-2 sm:grid-cols-3">
             {DETECTORS.map((d) => (
               <label key={d} className="flex items-center gap-2 text-[13px]">
-                <Switch checked={!!detectors[d]} onCheckedChange={(v) => setDetectors((s) => ({ ...s, [d]: v }))} aria-label={DETECTOR_LABEL[d]} />
+                <Switch disabled={d === "pii" && engine !== "agentleak"} checked={!!detectors[d]} onCheckedChange={(v) => setDetectors((s) => ({ ...s, [d]: v }))} aria-label={DETECTOR_LABEL[d]} />
                 {DETECTOR_LABEL[d]}
                 <span className="text-[11px] text-muted-foreground">{detectors[d] ? "on" : "off"}</span>
               </label>

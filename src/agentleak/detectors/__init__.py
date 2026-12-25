@@ -29,6 +29,7 @@ BUILTIN_DETECTORS: dict[str, type[Detector]] = {
 def build_detectors(
     toggles: dict[str, bool] | None = None,
     custom_rules: list[dict] | None = None,
+    *, engine: str = "agentleak",
 ) -> list[Detector]:
     """Instantiate the enabled detectors.
 
@@ -38,7 +39,12 @@ def build_detectors(
     detectors: list[Detector] = []
     for flag, cls in BUILTIN_DETECTORS.items():
         if toggles is None or toggles.get(flag, False):
-            detectors.append(cls())
+            if flag == "pii" and engine != "agentleak":
+                from .engines import LocalEngine
+
+                detectors.append(LocalEngine(engine))
+            else:
+                detectors.append(cls())
     custom = CustomDetector.from_config(custom_rules)
     if custom.rules:
         detectors.append(custom)

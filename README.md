@@ -351,6 +351,7 @@ agentleak serve              # opens http://127.0.0.1:8000/app/
   leaves through, the data types and the compliance controls at risk.
 - **Projects**: each is an agent under test. Run a real agent against any
   scenario through an OpenAI-compatible endpoint, or the scripted agent offline.
+  Choose a [local PII engine](docs/detection-engines.md) per project or keep AgentLeak.
   The Connect tab generates the SDK snippet for your framework.
 - **Runs**: every analysis is stored locally in SQLite. View, compare with
   weight-robust dominance, triage false positives, export to JSON, Markdown or HTML.
@@ -510,6 +511,7 @@ The same pages are rendered at [agentleak.org/docs](https://www.agentleak.org/do
 
 **Detect and score**
 [Detection pipeline](docs/detection.md) ·
+[PII engines and plugins](docs/detection-engines.md) ·
 [Detection quality](docs/detection-quality.md) ·
 [Encoded leaks](docs/encoded-leaks.md) ·
 [Contextual integrity](docs/contextual-integrity.md) ·

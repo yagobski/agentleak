@@ -126,6 +126,7 @@ export function Compare() {
 
   const ra = data?.a.report
   const rb = data?.b.report
+  const enginesDiffer = (ra?.detection?.engine ?? "agentleak") !== (rb?.detection?.engine ?? "agentleak")
   const tiersDiffer = ra && rb && JSON.stringify(ra.detection ?? null) !== JSON.stringify(rb.detection ?? null)
 
   return (
@@ -191,9 +192,15 @@ export function Compare() {
               <span className="font-mono tnum">{rb.risk_index.toFixed(3)}</span> ({signed(rb.risk_index - ra.risk_index)}).{" "}
               {counts.resolved} finding{counts.resolved === 1 ? "" : "s"} resolved, {counts.added} added, {counts.unchanged} unchanged.{" "}
               {rb.findings.length === 0 && ra.findings.length > 0
-                ? "B has no finding from the enabled deterministic detectors."
+                ? "B has no finding from the enabled detectors."
                 : null}
             </p>
+            {enginesDiffer && (
+              <p className="mt-3 text-[13px] text-sev-l2">
+                Different PII engines ran ({ra.detection?.engine ?? "agentleak"} and {rb.detection?.engine ?? "agentleak"}).
+                Changes in coverage can affect the score and finding count.
+              </p>
+            )}
             {data.comparable === false ? (
               <p className="mt-3 flex gap-2 text-[13px] text-sev-l2">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -218,7 +225,7 @@ export function Compare() {
                 </span>
               </p>
             )}
-            {tiersDiffer && (
+            {tiersDiffer && !enginesDiffer && (
               <p className="mt-2 flex gap-2 text-[13px] text-sev-l2">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                 The two runs used different detector tiers; a finding missing from one may be a detection difference, not a fix.
