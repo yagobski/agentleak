@@ -3,7 +3,7 @@
 import { Fragment, useEffect } from "react"
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom"
 import { ChevronsUpDown, LogOut, Settings } from "lucide-react"
-import { extensionLinks, extensionPages, useMeta } from "@/lib/meta"
+import { extensionLinks, menuPages, useMeta } from "@/lib/meta"
 import { useAuth } from "@/lib/auth"
 import {
   Breadcrumb,
@@ -251,7 +251,7 @@ export function AppShell() {
   useSlashToSearch()
   // A hosted deployment declares its terms; the public docs then sit beside the app.
   const hosted = extensionLinks(meta, "terms").length > 0
-  const pages = extensionPages(meta)
+  const pages = menuPages(meta)
   const menu = menuGroups(pages)
   const extras = utilities(!!user?.is_admin, user ? extensionLinks(meta, "app_links") : [], hosted, pages)
   return (

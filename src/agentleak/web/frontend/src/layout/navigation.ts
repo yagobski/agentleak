@@ -111,7 +111,7 @@ export function utilities(admin: boolean, links: AppLink[], hosted: boolean, pag
     hint: `Open ${label}`,
     external: true,
   })))
-  if (admin) items.push({ label: "Administration", to: "/admin", icon: UserCog, hint: "Accounts, usage and the audit log" })
+  if (admin) items.push({ label: "Administration", to: "/admin", icon: UserCog, hint: "Accounts, projects, runs, the audit log and the server" })
   items.push({ label: "Settings", to: "/settings", icon: Settings, hint: "Your account, password and default model" })
   items.push(docsLink(hosted))
   return items
