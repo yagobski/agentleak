@@ -94,9 +94,13 @@ def _load(engine: str, path: str, language: str, plugin: str) -> Predict:
         return privacy_filter
     if engine == "presidio":
         import spacy
+        import tldextract
         from presidio_analyzer import AnalyzerEngine
         from presidio_analyzer.nlp_engine import SpacyNlpEngine
 
+        # Presidio validates email domains via the module-level extractor.
+        # Use its bundled public suffix list even on a cold cache.
+        tldextract.extract = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
         # Check before constructing the engine: spaCy must never auto-install.
         if not spacy.util.is_package(path):
             raise ValueError("Missing spaCy package")
@@ -162,7 +166,10 @@ def _load(engine: str, path: str, language: str, plugin: str) -> Predict:
 
 
 def _offline(event: str, args: tuple[Any, ...]) -> None:
-    if event == "socket.connect" and args[0].family in (socket.AF_INET, socket.AF_INET6):
+    if event in {"socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr"} or (
+        event in {"socket.connect", "socket.sendto"}
+        and args[0].family in (socket.AF_INET, socket.AF_INET6)
+    ):
         raise OSError("Network disabled during detection")
 
 

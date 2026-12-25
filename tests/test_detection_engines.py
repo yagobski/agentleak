@@ -209,3 +209,14 @@ def test_installed_model(engine):
     hits = detector.detect("Élodie Smith, email me at jane.doe@example.com or call 415-555-0123.")
     assert any(h.matched_value == "jane.doe@example.com" and h.data_type == "email" for h in hits)
     assert not detector.detect("Ready.")
+
+
+def test_workers_refuse_network_lookups():
+    import socket
+
+    from agentleak.detectors._worker import _offline
+
+    with pytest.raises(OSError):
+        _offline("socket.getaddrinfo", ("example.org", 443))
+    with socket.socket() as sock, pytest.raises(OSError):
+        _offline("socket.connect", (sock, ("127.0.0.1", 8000)))
