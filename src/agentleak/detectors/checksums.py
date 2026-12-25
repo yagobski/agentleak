@@ -425,8 +425,9 @@ def sg_nric_fin(value: str) -> bool:
     return raw[8] == expected
 
 
-def _mod11_digit(digits: str, weights: tuple[int, ...]) -> int:
-    rest = sum(int(c) * w for c, w in zip(digits, weights, strict=True)) % 11
+def _mod11_digit(chars: str, weights: tuple[int, ...]) -> int:
+    # ASCII code minus 48: a digit keeps its value, "A" counts as 17 (CNPJ).
+    rest = sum((ord(c) - 48) * w for c, w in zip(chars, weights, strict=True)) % 11
     return 0 if rest < 2 else 11 - rest
 
 
@@ -457,9 +458,14 @@ def br_cpf(value: str) -> bool:
 
 
 def br_cnpj(value: str) -> bool:
-    """Brazilian CNPJ (company registry): 14 digits, two mod-11 check digits."""
-    d = _digits(value)
-    if len(d) != 14 or d == d[0] * 14:
+    """Brazilian CNPJ (company registry): 12 characters, two mod-11 check digits.
+
+    The twelve characters are digits or, in numbers issued since July 2026
+    (Instrução Normativa RFB 2.229/2024), also capital letters A-Z. A letter
+    counts as its ASCII code minus 48; the check digits are always digits.
+    """
+    d = compact(value)
+    if not re.fullmatch(r"[0-9A-Z]{12}[0-9]{2}", d) or d == d[0] * 14:
         return False
     first = _mod11_digit(d[:12], (5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2))
     second = _mod11_digit(d[:13], (6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2))

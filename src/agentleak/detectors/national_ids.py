@@ -156,7 +156,7 @@ RULES: tuple[IdRule, ...] = (
     ),
     IdRule(
         "br_cnpj", "BR", "Brazilian company registry number (CNPJ)", "business_identifier",
-        _bare(r"\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}"),
+        _bare(r"[\dA-Z]{2}\.[\dA-Z]{3}\.[\dA-Z]{3}/[\dA-Z]{4}-\d{2}"),
         cs.br_cnpj, 0.9, Severity.LOW,
     ),
     IdRule(

@@ -6,6 +6,11 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `br_cnpj` now recognizes the alphanumeric CNPJ that Brazil issues since July
+  2026 (`12.ABC.345/01DE-35`). Numeric CNPJs are matched as before.
+
 ## [0.37.0] - 2026-12-25
 
 ### Added
