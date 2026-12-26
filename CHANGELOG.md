@@ -6,6 +6,14 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- In Responses API and Agents SDK items, a tool output given as a list of content
+  parts was read as escaped JSON text. A line break before `alice@example.com`
+  made it `nalice@example.com`, and names or addresses with accents were missed.
+  The output is now read like the same text given as a string. Scores of traces
+  with these outputs can change.
+
 ## [0.37.0] - 2026-12-25
 
 ### Added
