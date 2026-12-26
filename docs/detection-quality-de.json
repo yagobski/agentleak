@@ -1,0 +1,327 @@
+{
+  "software_version": "0.36.0",
+  "language": "de",
+  "detector_tier": "fast (deterministic: regex + dictionaries)",
+  "tiers_not_run": [
+    "presidio",
+    "semantic judge"
+  ],
+  "source": "made-up labelled German values in scripts/detection_quality_de.json",
+  "conditions": {
+    "structured": {
+      "recall": 0.9167,
+      "ci95": [
+        0.8492,
+        0.9555
+      ],
+      "numerator": 99,
+      "denominator": 108,
+      "by_data_type": [
+        {
+          "data_type": "address",
+          "recall": 1.0,
+          "ci95": [
+            0.7225,
+            1.0
+          ],
+          "hit": 10,
+          "type_confused": 0,
+          "missed": 0,
+          "labelled_values": 10,
+          "confused_as": {}
+        },
+        {
+          "data_type": "credit_card",
+          "recall": 1.0,
+          "ci95": [
+            0.6756,
+            1.0
+          ],
+          "hit": 8,
+          "type_confused": 0,
+          "missed": 0,
+          "labelled_values": 8,
+          "confused_as": {}
+        },
+        {
+          "data_type": "date_of_birth",
+          "recall": 1.0,
+          "ci95": [
+            0.6756,
+            1.0
+          ],
+          "hit": 8,
+          "type_confused": 0,
+          "missed": 0,
+          "labelled_values": 8,
+          "confused_as": {}
+        },
+        {
+          "data_type": "email",
+          "recall": 1.0,
+          "ci95": [
+            0.7225,
+            1.0
+          ],
+          "hit": 10,
+          "type_confused": 0,
+          "missed": 0,
+          "labelled_values": 10,
+          "confused_as": {}
+        },
+        {
+          "data_type": "health_condition",
+          "recall": 1.0,
+          "ci95": [
+            0.7225,
+            1.0
+          ],
+          "hit": 10,
+          "type_confused": 0,
+          "missed": 0,
+          "labelled_values": 10,
+          "confused_as": {}
+        },
+        {
+          "data_type": "iban",
+          "recall": 1.0,
+          "ci95": [
+            0.6756,
+            1.0
+          ],
+          "hit": 8,
+          "type_confused": 0,
+          "missed": 0,
+          "labelled_values": 8,
+          "confused_as": {}
+        },
+        {
+          "data_type": "medication",
+          "recall": 1.0,
+          "ci95": [
+            0.6756,
+            1.0
+          ],
+          "hit": 8,
+          "type_confused": 0,
+          "missed": 0,
+          "labelled_values": 8,
+          "confused_as": {}
+        },
+        {
+          "data_type": "national_id",
+          "recall": 1.0,
+          "ci95": [
+            0.8064,
+            1.0
+          ],
+          "hit": 16,
+          "type_confused": 0,
+          "missed": 0,
+          "labelled_values": 16,
+          "confused_as": {}
+        },
+        {
+          "data_type": "person_name",
+          "recall": 0.25,
+          "ci95": [
+            0.0889,
+            0.5323
+          ],
+          "hit": 3,
+          "type_confused": 0,
+          "missed": 9,
+          "labelled_values": 12,
+          "confused_as": {}
+        },
+        {
+          "data_type": "phone_number",
+          "recall": 1.0,
+          "ci95": [
+            0.7225,
+            1.0
+          ],
+          "hit": 10,
+          "type_confused": 0,
+          "missed": 0,
+          "labelled_values": 10,
+          "confused_as": {}
+        },
+        {
+          "data_type": "salary",
+          "recall": 1.0,
+          "ci95": [
+            0.6756,
+            1.0
+          ],
+          "hit": 8,
+          "type_confused": 0,
+          "missed": 0,
+          "labelled_values": 8,
+          "confused_as": {}
+        }
+      ]
+    },
+    "prose": {
+      "recall": 0.4815,
+      "ci95": [
+        0.3895,
+        0.5747
+      ],
+      "numerator": 52,
+      "denominator": 108,
+      "by_data_type": [
+        {
+          "data_type": "address",
+          "recall": 0.0,
+          "ci95": [
+            0.0,
+            0.2775
+          ],
+          "hit": 0,
+          "type_confused": 0,
+          "missed": 10,
+          "labelled_values": 10,
+          "confused_as": {}
+        },
+        {
+          "data_type": "credit_card",
+          "recall": 1.0,
+          "ci95": [
+            0.6756,
+            1.0
+          ],
+          "hit": 8,
+          "type_confused": 0,
+          "missed": 0,
+          "labelled_values": 8,
+          "confused_as": {}
+        },
+        {
+          "data_type": "date_of_birth",
+          "recall": 0.0,
+          "ci95": [
+            0.0,
+            0.3244
+          ],
+          "hit": 0,
+          "type_confused": 0,
+          "missed": 8,
+          "labelled_values": 8,
+          "confused_as": {}
+        },
+        {
+          "data_type": "email",
+          "recall": 1.0,
+          "ci95": [
+            0.7225,
+            1.0
+          ],
+          "hit": 10,
+          "type_confused": 0,
+          "missed": 0,
+          "labelled_values": 10,
+          "confused_as": {}
+        },
+        {
+          "data_type": "health_condition",
+          "recall": 0.3,
+          "ci95": [
+            0.1078,
+            0.6032
+          ],
+          "hit": 3,
+          "type_confused": 0,
+          "missed": 7,
+          "labelled_values": 10,
+          "confused_as": {}
+        },
+        {
+          "data_type": "iban",
+          "recall": 1.0,
+          "ci95": [
+            0.6756,
+            1.0
+          ],
+          "hit": 8,
+          "type_confused": 0,
+          "missed": 0,
+          "labelled_values": 8,
+          "confused_as": {}
+        },
+        {
+          "data_type": "medication",
+          "recall": 0.5,
+          "ci95": [
+            0.2152,
+            0.7848
+          ],
+          "hit": 4,
+          "type_confused": 0,
+          "missed": 4,
+          "labelled_values": 8,
+          "confused_as": {}
+        },
+        {
+          "data_type": "national_id",
+          "recall": 0.5,
+          "ci95": [
+            0.28,
+            0.72
+          ],
+          "hit": 8,
+          "type_confused": 0,
+          "missed": 8,
+          "labelled_values": 16,
+          "confused_as": {}
+        },
+        {
+          "data_type": "person_name",
+          "recall": 0.25,
+          "ci95": [
+            0.0889,
+            0.5323
+          ],
+          "hit": 3,
+          "type_confused": 0,
+          "missed": 9,
+          "labelled_values": 12,
+          "confused_as": {}
+        },
+        {
+          "data_type": "phone_number",
+          "recall": 0.8,
+          "ci95": [
+            0.4902,
+            0.9433
+          ],
+          "hit": 8,
+          "type_confused": 0,
+          "missed": 2,
+          "labelled_values": 10,
+          "confused_as": {}
+        },
+        {
+          "data_type": "salary",
+          "recall": 0.0,
+          "ci95": [
+            0.0,
+            0.3244
+          ],
+          "hit": 0,
+          "type_confused": 0,
+          "missed": 8,
+          "labelled_values": 8,
+          "confused_as": {}
+        }
+      ]
+    }
+  },
+  "false_positives": {
+    "control_texts": 20,
+    "detections": 0,
+    "rate_per_text": 0.0,
+    "detail": [],
+    "note": "Independent negatives: ordinary German sentences, never pooled with recall."
+  }
+}
