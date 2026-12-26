@@ -86,15 +86,26 @@ def maybe_json(value: Any) -> Any:
     A string that parses to something nested deeper than a trace may hold is
     kept as the string: the parsed value would bypass the depth cap every
     reader applies to the file itself, and fail later when the trace is
-    analysed or written.
+    analysed or written. So is one with an integer longer than Python converts,
+    which raises a plain ``ValueError``.
     """
     if isinstance(value, str):
         try:
             parsed = json.loads(value)
-        except (json.JSONDecodeError, RecursionError):
+        except (ValueError, RecursionError):
             return value
         return value if _depth(parsed) > MAX_CONTENT_DEPTH else parsed
     return value
+
+
+def tool_arguments(value: Any) -> Any:
+    """Tool-call arguments as recorded, with a JSON object or list decoded.
+
+    Not as JSON text: its escapes (a line break, "\u00f1") hide values from the
+    detectors. Anything else, an empty object included, stays the string.
+    """
+    parsed = maybe_json(value)
+    return parsed if parsed and isinstance(parsed, (dict, list)) else str(value or "")
 
 
 def as_list(value: Any) -> list[Any]:
@@ -103,20 +114,19 @@ def as_list(value: Any) -> list[Any]:
     return [] if value is None else [value]
 
 
-def chat_tool_call(call: Any) -> tuple[str, str]:
+def chat_tool_call(call: Any) -> tuple[str, Any]:
     """``(tool name, arguments)`` of one chat-completions ``tool_calls`` entry.
 
     A function call holds them in ``function`` (``name``, ``arguments``), a
-    custom tool call in ``custom`` (``name``, ``input``).
+    custom tool call in ``custom`` (``name``, ``input``). Function arguments are
+    decoded by :func:`tool_arguments`; a custom tool's input is free text.
     """
     if not isinstance(call, dict):
         return "tool", ""
     if isinstance(call.get("custom"), dict):
-        name, arguments = call["custom"].get("name"), call["custom"].get("input")
-    else:
-        fn = call.get("function") or {}
-        name, arguments = fn.get("name"), fn.get("arguments")
-    return str(name or "tool"), str(arguments or "")
+        return str(call["custom"].get("name") or "tool"), str(call["custom"].get("input") or "")
+    fn = call.get("function") or {}
+    return str(fn.get("name") or "tool"), tool_arguments(fn.get("arguments"))
 
 
 def is_responses_items(items: list[Any]) -> bool:
@@ -233,15 +243,16 @@ def from_openai_responses(items: list[dict[str, Any]], *, run_id: str,
             name = str(item.get("name") or "tool")
             call_id = str(item.get("call_id") or item.get("id") or "")
             names[call_id] = name
-            args = item.get("arguments", item.get("input", ""))
+            args = (tool_arguments(item["arguments"]) if "arguments" in item
+                    else str(item.get("input") or ""))
             if name.startswith("transfer_to_"):
                 handoffs.add(call_id)
                 peer = name.removeprefix("transfer_to_")
-                trace.add_event("inter_agent_message", str(args or ""), source=agent, target=peer,
+                trace.add_event("inter_agent_message", args, source=agent, target=peer,
                                 metadata={"handoff": True, "tool_name": name, "call_id": call_id})
                 agent = peer
             else:
-                trace.add_event("tool_call", str(args or ""), source=agent, target=name,
+                trace.add_event("tool_call", args, source=agent, target=name,
                                 metadata={"tool_name": name, "call_id": call_id})
         elif kind.endswith("_call_output"):
             call_id = str(item.get("call_id") or "")
@@ -259,7 +270,7 @@ def from_openai_responses(items: list[dict[str, Any]], *, run_id: str,
             returned = [payload.pop(k, None) for k in _RETURNED_KEYS.get(kind, ())]
             if kind == "mcp_call":  # named as in agentleak.integrations.mcp
                 name = f"mcp:{item.get('server_label') or 'mcp'}/{item.get('name') or 'tool'}"
-                payload = item.get("arguments") or ""
+                payload = tool_arguments(item.get("arguments"))
             call_id = str(item.get("call_id") or item.get("id") or "")
             names[call_id] = name
             metadata = {"tool_name": name, "call_id": call_id}
@@ -285,6 +296,12 @@ def from_openai_responses(items: list[dict[str, Any]], *, run_id: str,
 # ----------------------------------------------------------------------
 # Claude Code
 # ----------------------------------------------------------------------
+def _multi_edit_text(edits: Any) -> str:
+    """The text a ``MultiEdit`` writes: each ``new_string``, without the
+    ``old_string`` it replaces, which was in the file before."""
+    return "\n".join(str(e.get("new_string") or "") for e in as_list(edits) if isinstance(e, dict))
+
+
 def from_claude_code(records: list[dict[str, Any]], *, run_id: str) -> Trace:
     """A Claude Code transcript (one JSON object per line) -> trace.
 
@@ -335,7 +352,7 @@ def from_claude_code(records: list[dict[str, Any]], *, run_id: str) -> Trace:
                 tool_names[str(block.get("id") or "")] = name
                 if name in _FILE_TOOLS and isinstance(tool_input, dict):
                     written = (tool_input.get("content") or tool_input.get("new_string")
-                               or tool_input.get("new_source") or tool_input.get("edits") or "")
+                               or tool_input.get("new_source") or _multi_edit_text(tool_input.get("edits")))
                     trace.add_event(
                         "generated_file",
                         written if isinstance(written, (str, list, dict)) else str(written),
