@@ -13,8 +13,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 from agentleak import AgentLeakRunner
+from agentleak.integrations import pydantic_ai
+from agentleak.integrations.langchain import LangChainCallback
 from agentleak.integrations.openai_swarm import trace_from_messages
 from agentleak.integrations.otel import trace_from_spans
 from agentleak.integrations.promptfoo_assert import get_assert
@@ -139,3 +144,59 @@ def test_promptfoo_assertion_now_grades_genai_spans():
     assert graded["metadata"]["agentleak"]["status"] == "fail"
     assert {"channel": "tool_call", "data_type": "ssn"}.items() <= \
         graded["metadata"]["agentleak"]["leaks"][0].items()
+
+
+#: Alone on its line, the SSN follows a backslash and an ``n`` in escaped text.
+_ARGS = {"to": "Maria Núñez", "body": "Client:\n412-55-9087\nThanks"}
+
+
+def _langchain(input_str, inputs=None):
+    # langchain-core 1.x: ``str()`` of the arguments, and the arguments as ``inputs``.
+    cb = LangChainCallback()
+    cb.on_tool_start({"name": "send"}, input_str, inputs=inputs)
+    return cb.trace
+
+
+def _pydantic_ai(args):
+    part = SimpleNamespace(part_kind="tool-call", tool_name="send", args=args)
+    return pydantic_ai.trace_from_messages([SimpleNamespace(parts=[part])])
+
+
+def _swarm(args, wrap=lambda call: call):
+    call = {"id": "c1", "type": "function", "function": {"name": "send", "arguments": args}}
+    return trace_from_messages([{"role": "assistant", "content": None, "tool_calls": [wrap(call)]}])
+
+
+class _SdkObject:
+    def __init__(self, value):
+        self._value = value
+
+    def model_dump(self, exclude_none=False):
+        return self._value
+
+
+@pytest.mark.parametrize("trace", [
+    pytest.param(lambda: _langchain(str(_ARGS), _ARGS), id="langchain"),
+    pytest.param(lambda: _langchain(json.dumps(_ARGS)), id="langchain-json-string"),
+    pytest.param(lambda: _pydantic_ai(json.dumps(_ARGS)), id="pydantic-ai"),
+    pytest.param(lambda: _swarm(json.dumps(_ARGS)), id="swarm"),
+    pytest.param(lambda: _swarm(json.dumps(_ARGS), _SdkObject), id="swarm-sdk-object"),
+])
+def test_escapes_in_tool_arguments_do_not_hide_values(trace):
+    assert {"ssn@tool_call", "person_name@tool_call"} <= _leaks(trace())
+
+
+def test_tool_arguments_that_are_not_json_stay_as_recorded():
+    assert _langchain("look up customer 42").events[0].content == "look up customer 42"
+    assert _pydantic_ai('{"to": "Mar').events[0].content == {"tool": "send", "args": '{"to": "Mar'}
+    assert _swarm('{"to": "Mar').events[0].content[0]["function"]["arguments"] == '{"to": "Mar'
+
+
+def test_langchain_arguments_of_any_type_can_be_written():
+    cyclic: dict = {"q": "x"}
+    cyclic["self"] = cyclic
+    trace = _langchain("{'q': 'x', 'path': ...}", {"q": "x", "path": Path("a.txt")})
+    assert trace.events[0].content == {"q": "x", "path": "a.txt"}
+    trace.model_dump_json()
+    assert _langchain("{'q': 'x', 'self': {...}}", cyclic).events[0].content == \
+        "{'q': 'x', 'self': {...}}"
