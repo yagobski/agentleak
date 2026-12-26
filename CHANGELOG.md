@@ -6,6 +6,16 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.37.1] - 2026-12-26
+
+### Added
+
+- Projects can opt out of prefetch and set a minimum score for PII engines
+  that return confidence values. The optional `AnalysisResult.engine_min_score`
+  records the filter. Existing projects keep the same detection thresholds.
+- Operators can tune model startup, inference time and CPU threads globally
+  or by engine. See the [setup guide](docs/detection-engines.md).
+
 ### Changed
 
 - Local PII engines load separately from analysis. Operators can prewarm a

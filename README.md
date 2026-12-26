@@ -369,6 +369,36 @@ agentleak serve              # opens http://127.0.0.1:8000/app/
 The UI is fully self-contained: no CDN, self-hosted fonts. See
 [platform](docs/platform.md) and [web GUI](docs/gui.md).
 
+## Configure PII detection
+
+In **New project** or **Settings → Detection**, choose a local engine.
+AgentLeak is the default. The [hosted workspace](https://www.agentleak.org/app/projects)
+also offers Vkob (preview), OpenAI Privacy Filter, NVIDIA GLiNER-PII, Microsoft
+Presidio, Fastino GLiNER2, OpenMed, bards.ai, Knowledgator and Cisco. Other
+enabled checks remain active. Saved reports keep their original results.
+
+For a self-hosted server, install the runtimes and weights separately. The
+[engine guide](docs/detection-engines.md) includes a registry example and the
+plugin interface. With a registered NVIDIA model, this example preloads it
+in the background, keeps up to two models and releases the other model
+after 20 idle minutes.
+
+```sh
+export AGENTLEAK_ENGINES=/opt/agentleak/engines.json
+export AGENTLEAK_ENGINE_PRELOAD=nvidia
+export AGENTLEAK_ENGINE_PREFETCH=1
+export AGENTLEAK_ENGINE_SLOTS=2
+export AGENTLEAK_ENGINE_IDLE_SECONDS=1200
+agentleak serve --local
+```
+
+With prefetch enabled, **Preload on save** requests a free slot when you
+save the project. A first run can still wait for weights. A timed-out load
+may finish for a retry. AgentLeak never switches engines after an error.
+For scored models, **Minimum PII score** filters weaker matches. Start at
+zero and test changes with synthetic traces because higher cutoffs can hide
+real leaks. Compare reports with the same engine and threshold.
+
 ## What it detects
 
 Eight normalized **channels**: `user_input`, `final_output`,

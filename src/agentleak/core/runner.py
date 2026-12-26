@@ -155,7 +155,7 @@ class AgentLeakRunner:
             self._subject_ledger: SubjectLedger | None = None
         else:
             raw_detectors = build_detectors(
-                config.detectors.as_dict(), config.custom_rules_raw(), engine=config.detection.engine
+                config.detectors.as_dict(), config.custom_rules_raw(), engine=config.detection.engine, engine_min_score=config.detection.engine_min_score
             )
             self._channels = config.enabled_channels()
             self._obscured_copies = config.detection.obscured_copies
@@ -307,6 +307,7 @@ class AgentLeakRunner:
             detection_mode=self._pipeline.mode.value,
             detectors_off=list(self._detectors_off),
             tiers=self._pipeline.finding_tiers,
+            engine_min_score=self.config.detection.engine_min_score if self.config else 0.0,
             detection_engine=self.config.detection.engine if self.config else "agentleak",
             event_count=len(trace.events),
             events=[

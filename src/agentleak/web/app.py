@@ -1412,6 +1412,7 @@ def create_app(  # noqa: ANN201
             "emission_channels": [c for c in CHANNELS if c not in BASELINE_CHANNELS],
             "detectors": list(BUILTIN_DETECTORS),
             "detection_engines": engines.catalog(),
+            "engine_prefetch": engines.prefetch_enabled(),
             # The counts the documentation and the marketing site quote, taken
             # from the engine rather than restated. Every number published about
             # this software should be checkable against the running software in

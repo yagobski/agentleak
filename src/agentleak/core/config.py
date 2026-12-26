@@ -143,6 +143,8 @@ class PresidioConfig(BaseModel):
 class DetectionConfig(BaseModel):
     """Controls the hybrid detection pipeline (Tiers 1–3)."""
 
+    engine_min_score: float = Field(default=0.0, ge=0, le=1, strict=True)
+    prefetch: bool = Field(default=True, strict=True)
     engine: str = Field(default="agentleak", pattern=r"^[a-z][a-z0-9_-]{0,47}$")
     mode: str = "fast"  # fast | standard | hybrid | llm_only
     # Reversed, ROT13 and split-across-messages copies of values the trace
@@ -273,6 +275,8 @@ class Config(BaseModel):
     # ------------------------------------------------------------------
     @model_validator(mode="after")
     def _valid_engine(self) -> Config:
+        if self.detection.engine_min_score and self.detection.engine in ("agentleak", "openai", "bardsai"):
+            raise ValueError("This PII engine does not support a minimum score.")
         if self.detection.engine != "agentleak":
             if not self.detectors.pii or self.detection.mode == "llm_only":
                 raise ValueError("A PII engine requires the PII detector and a mode other than llm_only.")

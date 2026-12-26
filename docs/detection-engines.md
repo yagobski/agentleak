@@ -38,8 +38,23 @@ mapping through `AgentLeakRunner(Config.from_dict(...))`.
 ```yaml
 detection:
   engine: nvidia
+  engine_min_score: 0
+  prefetch: true
   mode: fast
 ```
+
+**Preload on save** appears when the server allows prefetch. Set
+`detection.prefetch` to false to skip that request. It does not unload a
+shared worker or change server-wide startup preferences.
+
+**Minimum PII score** in Settings accepts a number from 0 to 1. The default
+of 0 keeps all hits reported by the model. At 0.65, a hit scored 0.65 stays
+and one scored 0.64 is dropped. This filter cannot recover spans the model
+already discarded. It affects vault and disclosure detection and source
+scans. A high cutoff can hide leaks. The UI resets it on engine changes.
+Use zero with AgentLeak, OpenAI and bards.ai, which have no adjustable
+score here. Other engines can have very different score distributions.
+Reports record nonzero thresholds in `detection.engine_min_score`.
 
 The engine selects the PII detector. The existing mode controls additional
 tiers, so `fast` can still load a model. Leave `detectors.pii` enabled for an
@@ -101,7 +116,11 @@ OpenAI and Vkob checkpoints might use this file.
 ```json
 {
   "openai": {"python":"/opt/opf/bin/python","model":"/models/privacy-filter/original"},
-  "vkob": {"python":"/opt/vkob/bin/python","model":"/models/vkob"}
+  "vkob": {"python":"/opt/vkob/bin/python","model":"/models/vkob"},
+  "nvidia": {
+    "python":"/opt/gliner/bin/python", "model":"/models/nvidia",
+    "threads":3, "startup_seconds":180, "inference_seconds":120
+  }
 }
 ```
 
@@ -110,13 +129,24 @@ The server runs inference serially and caches two workers per process by
 default. A single background loader starts one model at a time, so a resident
 model can still run during a cold start. Waiting counts against the analysis
 budget. A timed-out request sends no text to a still-loading model. Loading
-can finish independently for the next request (180-second startup limit).
-Inference still stops on timeout. Each worker request has a 120-second limit.
+can finish independently for the next request (180 seconds by default).
+Inference still stops on timeout. The default worker inference limit is
+120 seconds. The remaining web analysis budget always takes priority.
+
+The registry accepts optional integer overrides for `threads` (1–32),
+`startup_seconds` (1–900) and `inference_seconds` (1–600). These take
+precedence over the server defaults below. Invalid registry options disable
+the external catalog until corrected. Restart after editing the registry.
+Keep model paths and resource limits out of project files.
 
 Operators can set these environment variables before starting the web app.
 
 | Variable | Default | Behavior |
 |---|---|---|
+| `AGENTLEAK_ENGINE_THREADS` | 3 | Threads requested from OpenMP, MKL and OpenBLAS per worker, 1–32. |
+| `AGENTLEAK_ENGINE_STARTUP_SECONDS` | 180 | Independent model load limit, 1–900 seconds. |
+| `AGENTLEAK_ENGINE_INFERENCE_SECONDS` | 120 | Maximum wait for inference, 1–600 seconds. |
+| `AGENTLEAK_ANALYSIS_TIMEOUT` | 30 | Total web analysis budget in seconds, including waiting. Local mode defaults to unlimited. |
 | `AGENTLEAK_ENGINE_SLOTS` | 2 | 1–8 workers per process, including a pending load. |
 | `AGENTLEAK_ENGINE_PRELOAD` | unset | Start one registered engine, e.g. `nvidia`, in the background and prefer retaining it. |
 | `AGENTLEAK_ENGINE_PREFETCH` | 0 | Set to 1 to begin loading a selected engine after project creation or settings save when space is free. |

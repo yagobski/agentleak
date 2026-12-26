@@ -97,7 +97,7 @@
   <div class="meta">
     <b>{{ d.project }}</b> · agent <b>{{ d.agent_name }}</b>
     {%- if d.scenario_id %} · scenario <b>{{ d.scenario_id }}</b>{% endif %} ·
-    {% if d.detection and d.detection.engine %}PII engine <b>{{ d.detection.engine }}</b> · {% endif %}run <b>{{ d.run_id }}</b> · {{ d.event_count }} events · AgentRisk scoring · {{ d.generated_at }}
+    {% if d.detection and d.detection.engine %}PII engine <b>{{ d.detection.engine }}</b>{% if d.detection.engine_min_score %} (minimum score {{ d.detection.engine_min_score }}){% endif %} · {% endif %}run <b>{{ d.run_id }}</b> · {{ d.event_count }} events · AgentRisk scoring · {{ d.generated_at }}
   </div>
 
   <section class="hero">

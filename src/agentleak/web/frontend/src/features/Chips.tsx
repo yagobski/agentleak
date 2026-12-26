@@ -57,7 +57,7 @@ export function DetectionBadge({ detection, className }: { detection?: Detection
           )}
         >
           <span className="font-sans font-medium text-foreground">{detection.mode}</span>
-          <span>{tiers}</span>
+          <span>{tiers}{detection.engine_min_score ? ` ≥ ${detection.engine_min_score}` : ""}</span>
           <span className="font-sans">{detection.degraded ? "· degraded" : "· complete"}</span>
         </span>
       </TooltipTrigger>
