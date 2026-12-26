@@ -86,12 +86,13 @@ def maybe_json(value: Any) -> Any:
     A string that parses to something nested deeper than a trace may hold is
     kept as the string: the parsed value would bypass the depth cap every
     reader applies to the file itself, and fail later when the trace is
-    analysed or written.
+    analysed or written. So is one with an integer longer than Python converts,
+    which raises a plain ``ValueError``.
     """
     if isinstance(value, str):
         try:
             parsed = json.loads(value)
-        except (json.JSONDecodeError, RecursionError):
+        except (ValueError, RecursionError):
             return value
         return value if _depth(parsed) > MAX_CONTENT_DEPTH else parsed
     return value

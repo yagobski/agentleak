@@ -18,6 +18,9 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   name or address, or an SSN or IBAN alone on its own line. The arguments are now
   read like the same arguments in an AgentLeak trace. Scores of traces with them can
   change.
+- In a Claude Code transcript, a `MultiEdit` was read with the text it replaced, so
+  a value it removed from a file was reported as written to it. Only the new text is
+  read now, as for `Edit`. Scores of traces with a `MultiEdit` can go up.
 
 ## [0.37.1] - 2026-12-26
 
@@ -49,9 +52,6 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   made it `nalice@example.com`, and names or addresses with accents were missed.
   The output is now read like the same text given as a string. Scores of traces
   with these outputs can change.
-- In a Claude Code transcript, a `MultiEdit` was read with the text it replaced, so
-  a value it removed from a file was reported as written to it. Only the new text is
-  read now, as for `Edit`. Scores of traces with a `MultiEdit` can go up.
 
 ## [0.37.0] - 2026-12-25
 

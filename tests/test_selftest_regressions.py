@@ -178,6 +178,15 @@ def test_tool_call_arguments_that_hold_no_object_stay_as_recorded(arguments):
     assert formats.from_openai_responses(items, run_id="r").events[0].content == arguments
 
 
+def test_tool_call_arguments_with_an_integer_too_long_to_convert_stay_as_recorded():
+    # json.loads raises a plain ValueError past 4300 digits, which stopped the import.
+    arguments = '{"to": "alice@example.com", "n": ' + "1" * 5000 + "}"
+    call = {"id": "c1", "type": "function", "function": {"name": "send", "arguments": arguments}}
+    trace = formats.from_openai_chat([{"role": "assistant", "content": None, "tool_calls": [call]}], run_id="r")
+    assert trace.events[0].content == arguments
+    assert "email" in {f.data_type for f in AgentLeakRunner().analyze(trace).leaked_findings()}
+
+
 def test_otel_genai_spans_produce_events():
     payload = json.loads((FIXTURES / "otel_genai_otlp.json").read_text())
     # The OpenInference adapter used to return no event at all (closed in 0.20).
