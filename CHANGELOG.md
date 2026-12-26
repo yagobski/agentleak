@@ -15,6 +15,11 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   code scan, and `next_steps` has the "detection tier did not run" entry. Both stayed
   empty for a hybrid configuration with no judge and no Presidio. The document format,
   `passed` and the exit code do not change.
+- In Responses API and Agents SDK items, a tool output given as a list of content
+  parts was read as escaped JSON text. A line break before `alice@example.com`
+  made it `nalice@example.com`, and names or addresses with accents were missed.
+  The output is now read like the same text given as a string. Scores of traces
+  with these outputs can change.
 
 ## [0.37.0] - 2026-12-25
 

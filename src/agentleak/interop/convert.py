@@ -249,7 +249,9 @@ def from_openai_responses(items: list[dict[str, Any]], *, run_id: str,
                 continue
             name = names.get(call_id, kind.removesuffix("_output"))
             output = item.get("output", "")
-            trace.add_event("tool_response", output if isinstance(output, str) else json.dumps(output),
+            # Not as JSON text: its escapes (a line break, "ñ") hide values from the detectors.
+            trace.add_event("tool_response", output if isinstance(output, (str, dict, list))
+                            else json.dumps(output),
                             source=name, target=agent, metadata={"tool_name": name, "call_id": call_id})
         elif kind.endswith("_call"):
             name = kind.removesuffix("_call")

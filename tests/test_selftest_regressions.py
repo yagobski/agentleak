@@ -20,6 +20,7 @@ from pathlib import Path
 from agentleak import AgentLeakRunner, Trace
 from agentleak.core.canary import CanarySet
 from agentleak.defenses import Sanitizer
+from agentleak.detectors.pii import PIIDetector
 from agentleak.integrations.openai_swarm import trace_from_messages
 from agentleak.integrations.otel import trace_from_spans
 from agentleak.scenarios.convert import openai_chat_to_trace
@@ -122,6 +123,24 @@ def test_a_hosted_call_without_a_result_has_no_response():
         ("tool_call", "{}"), ("tool_response", "connection refused"),
         ("tool_call", {"queries": ["room 4"]}),
     ]
+
+
+def test_a_tool_output_given_as_a_list_is_read_like_the_same_text():
+    text = "Contacts:\nalice@example.com\nMaria Núñez\nCalle Señorío 12"
+
+    def found(output):
+        trace = formats.from_openai_responses([
+            {"type": "function_call", "call_id": "c1", "name": "lookup", "arguments": "{}"},
+            {"type": "function_call_output", "call_id": "c1", "output": output},
+        ], run_id="r")
+        response = trace.events[-1]
+        assert (response.channel_value, response.source) == ("tool_response", "lookup")
+        return {(m.data_type, m.matched_value) for m in PIIDetector().detect(response.searchable_text)}
+
+    expected = {("email", "alice@example.com"), ("person_name", "Maria Núñez"),
+                ("address", "Calle Señorío 12")}
+    assert found(text) == expected
+    assert found([{"type": "input_text", "text": text}]) == expected
 
 
 def test_otel_genai_spans_produce_events():
