@@ -21,6 +21,11 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 - In a Claude Code transcript, a `MultiEdit` was read with the text it replaced, so
   a value it removed from a file was reported as written to it. Only the new text is
   read now, as for `Edit`. Scores of traces with a `MultiEdit` can go up.
+- A run is marked degraded when the LLM judge read only the start of a text. It is
+  sent the first 4,000 characters, and the report did not say that the rest was not
+  judged. Scores and the exit codes of `run` and `scan` do not change. The badge of
+  such a run is no longer green, as for any degraded run. `assertNoLeak` in the
+  TypeScript SDK fails on a degraded run, so it now fails for these texts too.
 
 ## [0.37.1] - 2026-12-26
 

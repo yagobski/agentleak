@@ -917,7 +917,7 @@ class CodeScanner:
             detection_mode=self.pipeline.mode.value,
             tiers=self.pipeline.finding_tiers + ["deobfuscation", "entropy", "correlation"],
         )
-        judge_failures = self.pipeline.judge_failures
+        judge_before = self.pipeline.judge_failures, self.pipeline.judge_partial
         for path, content in list(files.items())[:MAX_FILES]:
             if (skip_filter and not _is_scannable(path)) or not isinstance(content, str):
                 result.files_skipped += 1
@@ -928,7 +928,7 @@ class CodeScanner:
             result.files_scanned += 1
             result.findings.extend(self.scan_text(path, content))
         result.findings.sort(key=lambda f: (-f.level, f.file, f.line))
-        result.warnings = list(self.warnings) + self.pipeline.judge_warnings(judge_failures)
+        result.warnings = list(self.warnings) + self.pipeline.judge_warnings(*judge_before)
         return result
 
 
