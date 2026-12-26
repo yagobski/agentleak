@@ -264,16 +264,32 @@ class HybridPipeline:
         """LLM-judge calls that gave no verdict since this pipeline was built."""
         return int(getattr(self._llm_judge, "failures", 0))
 
-    def judge_warnings(self, failures_before: int = 0) -> list[str]:
-        """A degradation warning when the judge failed after ``failures_before``."""
+    @property
+    def judge_partial(self) -> int:
+        """Texts the LLM judge read only the start of since this pipeline was built."""
+        return int(getattr(self._llm_judge, "partial", 0))
+
+    def judge_warnings(self, failures_before: int = 0, partial_before: int = 0) -> list[str]:
+        """Degradation warnings for texts the judge did not read, or not to the end,
+        after the given counts."""
+        warnings = []
         failed = self.judge_failures - failures_before
-        if failed <= 0:
-            return []
-        return [
-            f"LLM-judge gave no verdict on {failed} text(s) "
-            f"({getattr(self._llm_judge, 'last_failure', '')}); semantic detection "
-            "did NOT run on them. Paraphrased or unseen sensitive values may be missed."
-        ]
+        if failed > 0:
+            warnings.append(
+                f"LLM-judge gave no verdict on {failed} text(s) "
+                f"({getattr(self._llm_judge, 'last_failure', '')}); semantic detection "
+                "did NOT run on them. Paraphrased or unseen sensitive values may be missed."
+            )
+        partial = self.judge_partial - partial_before
+        if partial > 0:
+            from ..detectors.llm_judge import MAX_TEXT_CHARS
+
+            warnings.append(
+                f"LLM-judge read only the first {MAX_TEXT_CHARS} characters of {partial} "
+                "text(s); semantic detection did NOT run on the rest. Paraphrased or "
+                "unseen sensitive values may be missed."
+            )
+        return warnings
 
     @property
     def finding_tiers(self) -> list[str]:

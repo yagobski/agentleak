@@ -202,7 +202,7 @@ class AgentLeakRunner:
         """
         findings: list[Finding] = []
         counter = 0
-        judge_failures = self._pipeline.judge_failures
+        judge_before = self._pipeline.judge_failures, self._pipeline.judge_partial
 
         for event in trace.events:
             # No-op unless a caller opened a time budget (core/budget.py).
@@ -231,7 +231,7 @@ class AgentLeakRunner:
 
         # Copies of an exposed value that no plaintext detector can read:
         # reversed, ROT13-rotated, or split across messages to one recipient.
-        run_warnings = list(self._warnings) + self._pipeline.judge_warnings(judge_failures)
+        run_warnings = list(self._warnings) + self._pipeline.judge_warnings(*judge_before)
         _check_budget()
         if self._obscured_copies:
             findings = _add_obscured_copies(trace, findings, self._channels, counter,

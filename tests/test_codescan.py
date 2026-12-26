@@ -454,3 +454,14 @@ def test_scan_is_not_degraded_when_the_judge_finds_nothing(tmp_path, monkeypatch
     result = scan_files({"agent.py": _PARAPHRASED}, config=Config.load(_write_judge_config(tmp_path)))
     assert not result.degraded
     assert result.to_dict()["warnings"] == []
+
+
+def test_scan_says_when_the_judge_read_only_part_of_a_file(tmp_path, monkeypatch):
+    from agentleak.core.config import Config
+
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-key")
+    _answer_judge(monkeypatch, {"choices": [{"message": {"content": "[]"}}]})
+    source = "# filler\n" * 500 + _PARAPHRASED
+    result = scan_files({"agent.py": source}, config=Config.load(_write_judge_config(tmp_path)))
+    assert result.degraded
+    assert len(result.warnings) == 1 and "first 4000 characters" in result.warnings[0]

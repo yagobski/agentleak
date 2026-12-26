@@ -297,6 +297,24 @@ class TestLLMJudgeDetector:
         assert not _judge_runner().analyze(trace).degraded
         assert len(calls) == 1
 
+    def test_a_text_the_judge_read_only_in_part_degrades_the_run(self, monkeypatch):
+        """The judge is sent the first 4,000 characters: the run says the rest was not judged."""
+        _answer_judge(monkeypatch, {"choices": [{"message": {"content": "[]"}}]})
+        runner = _judge_runner()
+        fits = Trace(run_id="r1")
+        fits.add_event(channel="final_output", content="x" * 4000)
+        longer = Trace(run_id="r2")
+        longer.add_event(channel="final_output", content="x" * 4001)
+        longer.add_event(channel="final_output", content="x" * 4001)  # answered from the cache
+
+        assert not runner.analyze(fits).degraded
+        result = runner.analyze(longer)
+        assert result.degraded
+        assert len(result.warnings) == 1
+        assert "first 4000 characters of 2 text(s)" in result.warnings[0]
+        # The next run of the same runner is judged on its own.
+        assert not runner.analyze(fits).degraded
+
 
 def _answer_judge(monkeypatch, answer):
     """Make every judge call give *answer* (a response body, or an exception to raise)."""
