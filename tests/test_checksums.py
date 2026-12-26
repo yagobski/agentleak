@@ -23,6 +23,9 @@ VALID = [
     (cs.nl_bsn, "111222333"),
     (cs.pl_pesel, "44051401359"),
     (cs.br_cpf, "529.982.247-25"),
+    (cs.ar_cuit, "20-12345678-6"),
+    (cs.ar_cuit, "30-11223344-6"),
+    (cs.ar_cuit, "20-00000006-0"),  # remainder 0 yields check digit 0
     (cs.pt_nif, "245678905"),
     (cs.br_cnpj, "11.222.333/0001-81"),
     (cs.br_cnpj, "12.ABC.345/01DE-35"),  # the example in the Serpro calculation sheet
@@ -126,6 +129,9 @@ def test_github_token_checksum() -> None:
         ("personal identity code 311280Y999J", "fi_hetu"),
         ("CPF 529.982.247-25", "br_cpf"),
         ("CPF 52998224725", "br_cpf_labelled"),
+        ("20-12345678-6", "ar_cuit"),
+        ("CUIT 30-11223344-6", "ar_cuit"),
+        ("CUIL: 20123456786", "ar_cuit_labelled"),
         ("CNPJ 11.222.333/0001-81", "br_cnpj"),
         ("CNPJ 12.ABC.345/01DE-35", "br_cnpj"),
         ("Aadhaar 2345 6789 0124", "in_aadhaar"),
@@ -254,3 +260,21 @@ def test_ahv_label_does_not_duplicate_a_dotted_match() -> None:
 
     assert len(scan("AVS 756.1234.5678.97")) == 1
     assert not ch_ahv("756.1234.ab5678.97")
+
+
+def test_ar_cuit_validator_and_rules() -> None:
+    assert cs.ar_cuit("20-12345678-6") is True
+    assert cs.ar_cuit("20 12345678 6") is True
+    assert cs.ar_cuit("20123456786") is True
+    assert cs.ar_cuit("20-12345678-7") is False   # wrong check digit
+    assert cs.ar_cuit("99-12345678-6") is False   # invalid prefix
+    assert cs.ar_cuit("20-00000001-0") is False   # mod-11 remainder 1 (check=10) is invalid
+    assert cs.ar_cuit("20-00000000-0") is False   # zero document body
+    assert cs.ar_cuit("20-1234ab5678-6") is False
+    assert cs.ar_cuit("20-1234567-6") is False
+
+    # Unhyphenated CUIT without keyword must not trigger; labelled match must not duplicate hyphenated.
+    assert scan("Invoice 20123456786 total") == []
+    assert len(scan("CUIL 20-12345678-6")) == 1
+    assert "ar_cuit_labelled" in {r.rule for r, _v, _s in scan("CUIT 30112233446")}
+    assert {m.data_type for m in PIIDetector().detect("CUIL 20-12345678-6")} == {"national_id"}

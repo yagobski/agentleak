@@ -6,6 +6,11 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `ar_cuit` and `ar_cuit_labelled`: detect Argentine CUIT/CUIL numbers with
+  AFIP type-prefix and modulo-11 check-digit validation.
+
 ### Fixed
 
 - MCP tool pins now include annotations and the output schema in their
