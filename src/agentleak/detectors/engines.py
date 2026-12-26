@@ -15,6 +15,7 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -424,7 +425,9 @@ def _stop(process: subprocess.Popen[bytes]) -> None:
     process.kill()
     process.wait()
     if process.stdin:
-        process.stdin.close()
+        # Closing flushes what is still buffered, and the process is gone.
+        with suppress(OSError):
+            process.stdin.close()
     if process.stdout:
         process.stdout.close()
 
