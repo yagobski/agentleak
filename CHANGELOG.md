@@ -21,6 +21,10 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 - The LangChain, Pydantic AI and Swarm adapters had the same gap: they recorded the
   arguments of a tool call as text with escapes. They now record the values. Scores
   of runs captured with them can change.
+- `pip`, the Python installer, was reported as a performance review, so a trace with
+  only a `pip install` got a risk index of 1.0. `PIP` now counts in capitals only, and
+  not as a variable or setting of the installer such as `PIP_INDEX_URL`. A lower-case
+  "on a pip" is no longer found. Scores of traces that mention pip can go up.
 - In a Claude Code transcript, a `MultiEdit` was read with the text it replaced, so
   a value it removed from a file was reported as written to it. Only the new text is
   read now, as for `Edit`. Scores of traces with a `MultiEdit` can go up.
