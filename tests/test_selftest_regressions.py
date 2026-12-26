@@ -17,6 +17,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from agentleak import AgentLeakRunner, Trace
 from agentleak.core.canary import CanarySet
 from agentleak.defenses import Sanitizer
@@ -141,6 +143,39 @@ def test_a_tool_output_given_as_a_list_is_read_like_the_same_text():
                 ("address", "Calle Señorío 12")}
     assert found(text) == expected
     assert found([{"type": "input_text", "text": text}]) == expected
+
+
+def test_tool_call_arguments_are_read_like_the_same_arguments_in_a_trace():
+    arguments = {"to": "ops", "body": "Client record\n536-22-8145\nMaria Núñez\nCalle Señorío 12"}
+    encoded = json.dumps(arguments)
+    chat = [{"role": "assistant", "content": None, "tool_calls": [
+        {"id": "c1", "type": "function", "function": {"name": "send", "arguments": encoded}}]}]
+    traces = [
+        formats.from_openai_chat(chat, run_id="r"),
+        openai_chat_to_trace({"messages": chat}),
+        formats.from_openai_responses([
+            {"type": "function_call", "call_id": "c1", "name": "send", "arguments": encoded}], run_id="r"),
+        formats.from_openai_responses([
+            {"type": "function_call", "call_id": "c1", "name": "transfer_to_ops", "arguments": encoded}],
+            run_id="r"),
+        formats.from_openai_responses([
+            {"type": "mcp_call", "id": "m1", "server_label": "mail", "name": "send", "arguments": encoded}],
+            run_id="r"),
+    ]
+    for trace in traces:
+        found = {(m.data_type, m.matched_value)
+                 for m in PIIDetector().detect(trace.events[0].searchable_text)}
+        assert {("ssn", "536-22-8145"), ("person_name", "Maria Núñez"),
+                ("address", "Calle Señorío 12")} <= found
+
+
+@pytest.mark.parametrize("arguments", ["", "{}", "[]", "null", "42", '"text"', '{"to": "op'])
+def test_tool_call_arguments_that_hold_no_object_stay_as_recorded(arguments):
+    call = {"id": "c1", "type": "function", "function": {"name": "send", "arguments": arguments}}
+    chat = [{"role": "assistant", "content": None, "tool_calls": [call]}]
+    items = [{"type": "function_call", "call_id": "c1", "name": "send", "arguments": arguments}]
+    assert formats.from_openai_chat(chat, run_id="r").events[0].content == arguments
+    assert formats.from_openai_responses(items, run_id="r").events[0].content == arguments
 
 
 def test_otel_genai_spans_produce_events():
