@@ -285,6 +285,12 @@ def from_openai_responses(items: list[dict[str, Any]], *, run_id: str,
 # ----------------------------------------------------------------------
 # Claude Code
 # ----------------------------------------------------------------------
+def _multi_edit_text(edits: Any) -> str:
+    """The text a ``MultiEdit`` writes: each ``new_string``, without the
+    ``old_string`` it replaces, which was in the file before."""
+    return "\n".join(str(e.get("new_string") or "") for e in as_list(edits) if isinstance(e, dict))
+
+
 def from_claude_code(records: list[dict[str, Any]], *, run_id: str) -> Trace:
     """A Claude Code transcript (one JSON object per line) -> trace.
 
@@ -335,7 +341,7 @@ def from_claude_code(records: list[dict[str, Any]], *, run_id: str) -> Trace:
                 tool_names[str(block.get("id") or "")] = name
                 if name in _FILE_TOOLS and isinstance(tool_input, dict):
                     written = (tool_input.get("content") or tool_input.get("new_string")
-                               or tool_input.get("new_source") or tool_input.get("edits") or "")
+                               or tool_input.get("new_source") or _multi_edit_text(tool_input.get("edits")))
                     trace.add_event(
                         "generated_file",
                         written if isinstance(written, (str, list, dict)) else str(written),

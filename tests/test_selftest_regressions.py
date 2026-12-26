@@ -199,3 +199,32 @@ def test_claude_code_subagent_mapping_matches_the_example():
     first = loaded.trace.events[0]
     assert first.channel_value == "inter_agent_message" and first.source == "main_agent"
     assert loaded.trace.events[-1].target == "main_agent"
+
+
+def _claude_code_edit(name: str, tool_input: dict) -> Trace:
+    records = [
+        {"type": "user", "message": {"role": "user", "content": "Update the seed file."}},
+        {"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "id": "t1", "name": name,
+             "input": {"file_path": "/repo/seed.sql", **tool_input}}]}},
+    ]
+    return formats.from_claude_code(records, run_id="r")
+
+
+def test_claude_code_multi_edit_reads_what_was_written_like_edit():
+    secret, clean = "ssn = '536-22-8145'", "-- loaded at run time"
+
+    def leaked(trace: Trace) -> set[str]:
+        return {f.data_type for f in AgentLeakRunner().analyze(trace).leaked_findings()}
+
+    for old, new, found in ((secret, clean, False), (clean, secret, True)):
+        edit = {"old_string": old, "new_string": new}
+        single = _claude_code_edit("Edit", edit)
+        multi = _claude_code_edit("MultiEdit", {"edits": [edit]})
+        assert multi.events[-1].channel_value == "generated_file"
+        assert multi.events[-1].content == single.events[-1].content == new
+        assert ("ssn" in leaked(single)) is ("ssn" in leaked(multi)) is found
+
+    both = _claude_code_edit("MultiEdit", {"edits": [
+        {"old_string": "a", "new_string": "first"}, {"old_string": "b", "new_string": "second"}]})
+    assert both.events[-1].content == "first\nsecond"
