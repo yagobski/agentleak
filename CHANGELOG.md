@@ -6,6 +6,13 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Tool-call arguments in OpenInference `TOOL` and `LLM` spans and in the output messages
+  of GenAI `chat` spans were scanned as JSON text only, so a line break or an accented
+  letter written as an escape could hide the value next to it. The escapes are now
+  undone first. Scores of traces with them can change.
+
 ## [0.38.0] - 2026-12-27
 
 ### Added

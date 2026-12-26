@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from agentleak import AgentLeakRunner
@@ -615,6 +617,56 @@ def test_otel_tool_arguments_are_read_wherever_the_span_records_them(recorded):
     assert _SENT in call.content
     leaked = AgentLeakRunner().analyze(trace).leaked_findings()
     assert [(f.data_type, f.channel) for f in leaked] == [("ssn", "tool_call")]
+
+
+def _argument_spans(arguments):
+    call = "llm.output_messages.0.message.tool_calls.0.tool_call.function."
+    part = {"type": "tool_call", "id": "c1", "name": "t", "arguments": arguments}
+    return {
+        "TOOL": {"openinference.span.kind": "TOOL", "tool.name": "t", "input.value": arguments},
+        "LLM": {"openinference.span.kind": "LLM", call + "name": "t", call + "arguments": arguments},
+        "chat": {"gen_ai.operation.name": "chat",
+                 "gen_ai.output.messages": json.dumps([{"role": "assistant", "parts": [part]}])},
+    }
+
+
+def _tool_call(attrs):
+    from agentleak.integrations.otel import trace_from_spans
+
+    trace = trace_from_spans([{"name": "s", "attributes": attrs}], run_id="r")
+    (call,) = trace.events_for_channel("tool_call")
+    return call, AgentLeakRunner().analyze(trace).leaked_findings()
+
+
+@pytest.mark.parametrize("span", ["TOOL", "LLM", "chat"])
+@pytest.mark.parametrize("arguments, value", [
+    (json.dumps({"body": "Client record\n412-55-9087"}), "412-55-9087"),
+    (json.dumps({"body": "Contact: Maria Núñez"}), "Maria Núñez"),
+    # Not found in a parsed object, which loses the hyphens in a key and a repeated key.
+    ('{"412-55-9087": "a\\nb"}', "412-55-9087"),
+    ('{"note": "SSN 412-55-9087", "note": "a\\nb"}', "412-55-9087"),
+    # Found on the recorded text as well: a labelled value after a line break.
+    (json.dumps({"ssn": "\n412559087"}), "412559087"),
+], ids=["line-break", "accent", "key", "repeated-key", "label"])
+def test_otel_tool_arguments_with_json_escapes(span, arguments, value):
+    _, leaked = _tool_call(_argument_spans(arguments)[span])
+    assert [f.matched_value for f in leaked] == [value]
+
+
+def test_otel_tool_argument_escapes_are_undone_once():
+    text = '{"to": "Hi,\\njane@example.com", "path": "C:\\\\new", "ok": "\\ud83d\\ude80", "cut": "\\ud83d"}'
+    call, leaked = _tool_call(_argument_spans(text)["TOOL"])
+    assert call.content == '{"to": "Hi,\njane@example.com", "path": "C:\\new", "ok": "🚀", "cut": "?"}'
+    assert [f.matched_value for f in leaked] == ["jane@example.com"]  # not also "njane@example.com"
+    call.model_dump_json()
+
+
+@pytest.mark.parametrize("span", ["TOOL", "LLM", "chat"])
+@pytest.mark.parametrize("text", [
+    "SELECT 1", '{"cut": "off\\n', '"a\\nb"', "{}", '{"page_token": "CAUQAA"}'])
+def test_otel_tool_arguments_without_anything_to_decode_stay_as_recorded(span, text):
+    call, _ = _tool_call(_argument_spans(text)[span])
+    assert call.content == text
 
 
 def test_otel_empty_span_list_produces_empty_trace():
