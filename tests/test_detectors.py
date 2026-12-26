@@ -149,6 +149,8 @@ def test_hr_pip_installer_is_not_a_performance_review():
         "She has been on a PIP since March.",
         "Dana is on a plan (PIP) until May",
         content_to_text({"PIP": "started in March"}),
+        content_to_text({"PIP_START_DATE": "2026-03-02"}),
+        "PIP STATUS: active",
         "Performance Review: exceeds expectations",
         "He underperformed in Q3",
     ):

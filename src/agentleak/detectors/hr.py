@@ -37,8 +37,10 @@ SICK_LEAVE_RE = re.compile(r"(?i)\b(?:sick leave|medical leave|congé maladie|st
 # "PIP" (performance improvement plan) counts in capitals only: in lower case it
 # is the Python installer, which is in the trace of any coding agent. In capitals
 # it is still the installer as a variable: "$(PIP)", "PIP = pip3", or a key such
-# as PIP_INDEX_URL, which reaches the detectors as "PIP INDEX URL: ...".
-_PIP = r"(?<!\$)(?<!\$[({])PIP(?! ?[:?+]?=)(?!(?: [A-Z]+){1,5}:)"
+# as PIP_INDEX_URL, which reaches the detectors as "PIP INDEX URL: ...". HR labels
+# of the same shape ("PIP STATUS: active", "PIP START DATE: ...") still count.
+_PIP_HR = r"(?:START|STARTED|END|PLAN|STATUS|REVIEW|OUTCOME|REASON|DATE)\b"
+_PIP = r"(?<!\$)(?<!\$[({])PIP(?! ?[:?+]?=)(?! (?!" + _PIP_HR + r")[A-Z]+(?: [A-Z]+){0,4}:)"
 PERFORMANCE_RE = re.compile(
     r"\b(?:(?i:performance review|performance rating|performance plan|évaluation|underperform\w*)|"
     + _PIP + r")\b"
