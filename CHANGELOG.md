@@ -28,6 +28,9 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 - In a Claude Code transcript, a `MultiEdit` was read with the text it replaced, so
   a value it removed from a file was reported as written to it. Only the new text is
   read now, as for `Edit`. Scores of traces with a `MultiEdit` can go up.
+- Cancelling the load of a PII engine right after starting it could leave the engine
+  manager on "loading" until the server was restarted, so no other engine could be
+  loaded. The slot is now freed.
 
 ## [0.37.1] - 2026-12-26
 

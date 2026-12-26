@@ -542,6 +542,30 @@ def test_worker_metrics_cpu_delta(monkeypatch):
     assert m._read(2) == (None, 4194304)
 
 
+def test_cancelled_load_is_released_when_the_worker_dies_before_reading(plugin, monkeypatch):
+    # The worker is killed before the load thread writes to it: both the write and
+    # the close of the pipe fail, and the slot must still be freed.
+    monkeypatch.setattr(engines, "_pressure", lambda: False)
+    start = engines._start
+
+    def dead(spec):
+        process = start(spec)
+        process.kill()
+        process.wait()
+        return process
+
+    monkeypatch.setattr(engines, "_start", dead)
+    engines.manage("sample", "load", {}, lambda *_: None)
+    job = engines._loading
+    assert job is None or job.done.wait(3)
+    assert engines._loading is None and not engines._workers
+    # Another load can start, and this one is left to finish.
+    monkeypatch.setattr(engines, "_start", start)
+    with engines._lock:
+        job = engines._begin(engines.resolve("sample"), manual=True)
+    assert job.done.wait(10) and not job.failed
+
+
 def test_admin_cancels_background_load_and_respects_pressure(plugin, monkeypatch):
     plugin.with_name("plugin.py").write_text(
         "def load(path, language):\n    import time\n    time.sleep(10)\n    return lambda _: []\n"
