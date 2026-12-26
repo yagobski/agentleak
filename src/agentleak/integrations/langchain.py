@@ -18,12 +18,14 @@ Usage::
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from ..core.config import Config
 from ..core.report import AnalysisResult
 from ..core.runner import AgentLeakRunner
-from ..core.trace import Channel
+from ..core.trace import Channel, Content
+from ..interop.convert import maybe_json, tool_arguments
 from .generic import TraceRecorder
 
 # Try to inherit from BaseCallbackHandler when LangChain is available.
@@ -35,6 +37,25 @@ try:
 except ImportError:
     _Base = object  # type: ignore[misc,assignment]
     _LANGCHAIN_AVAILABLE = False
+
+
+def _tool_input(input_str: Any, inputs: Any) -> Content:
+    """The arguments of a tool start, as values rather than as text.
+
+    LangChain passes them twice: ``input_str`` is ``str()`` of the arguments, in
+    which a line break is a backslash and an ``n``, and ``inputs`` holds the
+    arguments themselves. ``inputs`` is ``None`` for a tool called with a string.
+    """
+    if inputs and isinstance(inputs, dict):
+        try:
+            # An argument may be any object; a trace holds JSON values.
+            plain = maybe_json(json.dumps(inputs, default=str))
+        except (TypeError, ValueError, RecursionError):
+            plain = None
+        if isinstance(plain, dict):
+            return plain
+    content: Content = tool_arguments(input_str)
+    return content
 
 
 class LangChainCallback(TraceRecorder, _Base):  # type: ignore[misc]
@@ -98,7 +119,7 @@ class LangChainCallback(TraceRecorder, _Base):  # type: ignore[misc]
         actor = self._actor(kw, "agent")
         if kw.get("run_id") is not None:
             self._run_tool[str(kw["run_id"])] = str(name)
-        self.tool_call(input_str, source=actor, target=name, metadata={"tool_name": name})
+        self.tool_call(_tool_input(input_str, kw.get("inputs")), source=actor, target=name, metadata={"tool_name": name})
 
     def on_tool_end(self, output: Any, **kw: Any) -> None:
         run_id = kw.get("run_id")

@@ -18,6 +18,9 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   name or address, or an SSN or IBAN alone on its own line. The arguments are now
   read like the same arguments in an AgentLeak trace. Scores of traces with them can
   change.
+- The LangChain, Pydantic AI and Swarm adapters had the same gap: they recorded the
+  arguments of a tool call as text with escapes. They now record the values. Scores
+  of runs captured with them can change.
 - In a Claude Code transcript, a `MultiEdit` was read with the text it replaced, so
   a value it removed from a file was reported as written to it. Only the new text is
   read now, as for `Edit`. Scores of traces with a `MultiEdit` can go up.

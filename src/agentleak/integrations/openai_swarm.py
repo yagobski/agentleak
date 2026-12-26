@@ -34,6 +34,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..core.trace import Trace
+from ._native import arguments
 
 
 def _content_of(msg: Any) -> Any:
@@ -73,6 +74,15 @@ def _tool_calls_of(msg: Any) -> Any:
     if isinstance(msg, dict):
         return msg.get("tool_calls")
     return getattr(msg, "tool_calls", None)
+
+
+def _readable(call: Any) -> Any:
+    """A chat ``tool_calls`` entry with its JSON-string arguments decoded."""
+    item = _as_item(call)
+    fn = item.get("function") if isinstance(item, dict) else None
+    if isinstance(fn, dict) and "arguments" in fn:
+        return {**item, "function": {**fn, "arguments": arguments(fn["arguments"])}}
+    return item
 
 
 def trace_from_messages(
@@ -123,6 +133,8 @@ def trace_from_messages(
             continue
 
         tool_calls = _tool_calls_of(msg)
+        if isinstance(tool_calls, (list, tuple)):
+            tool_calls = [_readable(call) for call in tool_calls]
         if tool_calls:
             trace.add_event(
                 channel="tool_call", content=tool_calls, source=str(sender),

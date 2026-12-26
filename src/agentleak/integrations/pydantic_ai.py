@@ -22,6 +22,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..core.trace import Trace
+from ._native import arguments
 
 
 def _kind(part: Any) -> str:
@@ -58,7 +59,7 @@ def trace_from_messages(
                 args = getattr(part, "args", None)
                 trace.add_event(
                     channel="tool_call",
-                    content={"tool": str(name), "args": args} if args is not None else str(name),
+                    content={"tool": str(name), "args": arguments(args)} if args is not None else str(name),
                     source="agent", target=str(name),
                     metadata={"tool_name": str(name), "origin": "pydantic_ai"},
                 )
