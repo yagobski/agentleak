@@ -34,6 +34,7 @@ export function NewProjectDialog({ onCreated }: { onCreated: (p: Project) => voi
   const [open, setOpen] = useState(false)
   const [name, setName] = useState("")
   const [agentType, setAgentType] = useState("generic")
+  const [prefetch, setPrefetch] = useState(true)
   const [engine, setEngine] = useState("agentleak")
   const [description, setDescription] = useState("")
   const [busy, setBusy] = useState(false)
@@ -42,12 +43,13 @@ export function NewProjectDialog({ onCreated }: { onCreated: (p: Project) => voi
     if (!name.trim()) return toast.error("Project name is required")
     setBusy(true)
     try {
-      const p = await api.createProject({ name: name.trim(), agent_type: agentType, description, config: { detection: { engine } } })
+      const p = await api.createProject({ name: name.trim(), agent_type: agentType, description, config: { detection: { engine, prefetch } } })
       toast.success(`Created “${p.name}”`)
       setOpen(false)
       setName("")
       setDescription("")
       setEngine("agentleak")
+      setPrefetch(true)
       onCreated(p)
     } catch (e) {
       toast.error((e as Error).message)
@@ -90,7 +92,7 @@ export function NewProjectDialog({ onCreated }: { onCreated: (p: Project) => voi
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="project-engine">PII detection engine</Label>
-            <EngineSelect id="project-engine" value={engine} onChange={setEngine} />
+            <EngineSelect id="project-engine" value={engine} onChange={setEngine} prefetch={prefetch} onPrefetch={setPrefetch} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="project-purpose">Purpose and privacy boundary <span className="text-muted-foreground">(recommended)</span></Label>

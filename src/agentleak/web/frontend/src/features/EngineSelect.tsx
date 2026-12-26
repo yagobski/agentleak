@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: 2026 AgentLeak contributors
 // SPDX-License-Identifier: MIT
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
 import { useMeta } from "@/lib/meta"
 
-export function EngineSelect({ id, value, onChange }: {
+export function EngineSelect({ id, value, onChange, prefetch, onPrefetch }: {
+  prefetch: boolean
+  onPrefetch: (enabled: boolean) => void
   id: string
   value: string
   onChange: (engine: string) => void
@@ -34,6 +37,12 @@ export function EngineSelect({ id, value, onChange }: {
               : "Uses local patterns and dictionaries. Other engines require setup on this server."
             : "Runs on this server. Other enabled detectors and custom rules still apply."}
       </p>
+      {value !== "agentleak" && meta?.engine_prefetch && (
+        <label className="flex items-center gap-2 pt-1 text-xs">
+          <Switch checked={prefetch} onCheckedChange={onPrefetch} aria-label="Preload on save" />
+          Preload on save when the server has capacity
+        </label>
+      )}
     </div>
   )
 }

@@ -320,3 +320,77 @@ def test_web_preload_lifecycle(plugin, tmp_path, monkeypatch):
         proc = next(iter(engines._workers.values()))[1]
         assert proc.poll() is None
     assert proc.poll() is not None
+
+
+def test_engine_limits_and_score_are_independent(plugin, monkeypatch):
+    monkeypatch.setenv("AGENTLEAK_ENGINE_THREADS", "2")
+    monkeypatch.setenv("AGENTLEAK_ENGINE_STARTUP_SECONDS", "57")
+    cfg = json.loads(plugin.read_text())
+    cfg["sample"].update(threads=1, inference_seconds=8)
+    plugin.write_text(json.dumps(cfg))
+    spec = engines.resolve("sample")
+    assert (spec.threads, spec.startup_seconds, spec.inference_seconds) == (1, 57, 8)
+    for minimum, count in [(0.98, 1), (0.99, 0), (0, 1)]:
+        config = Config.from_dict({"detection": {"engine": "sample", "engine_min_score": minimum}})
+        report = AgentLeakRunner(config).analyze(Trace.from_dict(TRACE)).to_dict()
+        assert len(report["findings"]) == count
+        assert report["detection"].get("engine_min_score", 0) == minimum
+        assert any(
+            f.tier == "pii:sample" for f in scan_text("file.py", TEXT, config=config)
+        ) == bool(count)
+        assert list(engines._workers) == [spec]
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"threads": True},
+        {"threads": 0},
+        {"inference_seconds": -1},
+        {"startup_seconds": 901},
+        {"threads": "2"},
+    ],
+)
+def test_invalid_worker_options(plugin, options):
+    cfg = json.loads(plugin.read_text())
+    cfg["sample"].update(options)
+    plugin.write_text(json.dumps(cfg))
+    with pytest.raises(engines.EngineError):
+        engines.resolve("sample")
+
+
+@pytest.mark.parametrize(
+    "engine, score",
+    [
+        ("sample", 1.1),
+        ("sample", -1),
+        ("sample", True),
+        ("agentleak", 0.8),
+        ("openai", 0.5),
+        ("bardsai", 0.5),
+    ],
+)
+def test_invalid_score(engine, score):
+    with pytest.raises(ValueError):
+        Config.from_dict({"detection": {"engine": engine, "engine_min_score": score}})
+
+
+def test_project_prefetch_opt_out_and_score_api(plugin, monkeypatch, login, tmp_path):
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from agentleak.core.store import Store
+    from agentleak.web import create_app
+
+    monkeypatch.setenv("AGENTLEAK_ENGINE_PREFETCH", "1")
+    client = login(TestClient(create_app(store=Store(str(tmp_path / "api.db")))))
+    assert client.get("/api/meta").json()["engine_prefetch"]
+    config = {"detection": {"engine": "sample", "prefetch": False, "engine_min_score": 0.99}}
+    project = client.post("/api/projects", json={"name": "Threshold", "config": config}).json()
+    assert engines._loading is None and not engines._workers
+    url = "/api/projects/" + project["id"]
+    assert client.get(url).json()["config"]["detection"] == config["detection"]
+    report = client.post(url + "/runs", json={"trace": TRACE}).json()["report"]
+    assert not report["findings"] and report["detection"]["engine_min_score"] == 0.99
+    config["detection"]["engine_min_score"] = 2
+    assert client.patch(url, json={"config": config}).status_code == 400

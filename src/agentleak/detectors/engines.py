@@ -48,6 +48,16 @@ class _Engine:
     model: str
     language: str
     plugin: str
+    threads: int
+    startup_seconds: int
+    inference_seconds: int
+
+
+def _limit(opts: dict[str, Any], key: str, default: int, maximum: int) -> int:
+    value = opts.pop(key, _setting(key.upper(), default, maximum) or default)
+    if type(value) is not int or not 1 <= value <= maximum:
+        raise ValueError
+    return value
 
 
 def _configured() -> dict[str, _Engine]:
@@ -62,7 +72,12 @@ def _configured() -> dict[str, _Engine]:
         for name, opts in config.items():
             if not re.fullmatch("[a-z][a-z0-9_-]{0,47}", name) or name == DEFAULT:
                 raise ValueError
-            if not isinstance(opts, dict) or set(opts) - {"python", "model", "language", "plugin"}:
+            if not isinstance(opts, dict):
+                raise ValueError
+            threads = _limit(opts, "threads", 3, 32)
+            startup = _limit(opts, "startup_seconds", 180, 900)
+            inference = _limit(opts, "inference_seconds", 120, 600)
+            if set(opts) - {"python", "model", "language", "plugin"}:
                 raise ValueError
             if not all(isinstance(v, str) and v for v in opts.values()):
                 raise ValueError
@@ -84,7 +99,9 @@ def _configured() -> dict[str, _Engine]:
                 model = model or "en_core_web_lg"
             elif not os.path.isabs(model) or not os.path.isdir(model):
                 continue
-            result[name] = _Engine(name, python, model, opts.get("language", "en"), plugin)
+            result[name] = _Engine(
+                name, python, model, opts.get("language", "en"), plugin, threads, startup, inference
+            )
         return result
     except (OSError, ValueError, RecursionError):
         raise EngineError(
@@ -143,7 +160,7 @@ _TYPES.update({name: name for name in DATA_TYPE_LEVELS})
 _LEVELS = [Severity.LOW, Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL]
 
 
-def _matches(name: str, text: str, spans: Any) -> list[RawMatch]:
+def _matches(name: str, text: str, spans: Any, minimum: float = 0.0) -> list[RawMatch]:
     if not isinstance(spans, list):
         raise ValueError
     candidates = []
@@ -162,6 +179,8 @@ def _matches(name: str, text: str, spans: Any) -> list[RawMatch]:
             or not 0 <= score <= 1
         ):
             raise ValueError
+        if score < minimum:
+            continue
         kind = _TYPES.get(re.sub(r"[ -]+", "_", label.lower()), "pii")
         candidates.append((start, -end, kind, -score))
     # Some models return full names plus first and last names, or URL
@@ -290,7 +309,9 @@ def _start(spec: _Engine) -> subprocess.Popen[bytes]:
         TRANSFORMERS_OFFLINE="1",
         HF_HUB_DISABLE_TELEMETRY="1",
         TOKENIZERS_PARALLELISM="false",
-        OMP_NUM_THREADS="3",
+        OMP_NUM_THREADS=str(spec.threads),
+        MKL_NUM_THREADS=str(spec.threads),
+        OPENBLAS_NUM_THREADS=str(spec.threads),
     )
     return subprocess.Popen(
         [
@@ -311,17 +332,17 @@ def _start(spec: _Engine) -> subprocess.Popen[bytes]:
     )
 
 
-def _timeout() -> float:
+def _timeout(seconds: int) -> float:
     current = budget.current_budget()
     if current and current.deadline:
-        return max(0.001, min(120.0, current.deadline - time.monotonic()))
-    return 120.0
+        return max(0.001, min(float(seconds), current.deadline - time.monotonic()))
+    return float(seconds)
 
 
 def _load_worker(job: _Load) -> None:
     global _loading
     proc = job.process
-    timer = threading.Timer(180, proc.kill)
+    timer = threading.Timer(job.spec.startup_seconds, proc.kill)
     try:
         timer.start()
         assert proc.stdin and proc.stdout
@@ -361,10 +382,16 @@ def _begin(spec: _Engine) -> _Load:
     return job
 
 
+def prefetch_enabled() -> bool:
+    return bool(_setting("PREFETCH", 0, 1))
+
+
 def prefetch(config: Any) -> None:
     """Best effort after a project save. Never wait or evict for speculation."""
     settings = config.get("detection") if isinstance(config, dict) else None
-    if not isinstance(settings, dict) or not _setting("PREFETCH", 0, 1):
+    if not isinstance(settings, dict) or not prefetch_enabled():
+        return
+    if settings.get("prefetch") is False:
         return
     name = settings.get("engine")
     if not isinstance(name, str) or name == DEFAULT or not _lock.acquire(blocking=False):
@@ -415,7 +442,8 @@ def maintain() -> threading.Event | None:
 class LocalEngine(Detector):
     """PII slot in the regular pipeline, including decoded views and scans."""
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, minimum: float = 0.0) -> None:
+        self.minimum = minimum
         self.spec = resolve(name)
         self.name = name
         self.tier = f"pii:{name}"
@@ -425,7 +453,7 @@ class LocalEngine(Detector):
             return []
         budget.check()
         while True:
-            if not _lock.acquire(timeout=_timeout()):
+            if not _lock.acquire(timeout=_timeout(self.spec.inference_seconds)):
                 budget.check()
                 raise EngineError("PII engine busy. Retry the analysis.")
             try:
@@ -440,7 +468,7 @@ class LocalEngine(Detector):
                 raise EngineError("PII engine could not start. Check its local runtime.") from None
             finally:
                 _lock.release()
-            ready = job.done.wait(_timeout())
+            ready = job.done.wait(_timeout(job.spec.startup_seconds + 1))
             budget.check()
             if not ready:
                 raise EngineError("PII engine is still loading. Retry the analysis.")
@@ -449,7 +477,7 @@ class LocalEngine(Detector):
 
     def _infer(self, process: _Process, text: str) -> list[RawMatch]:
         try:
-            timer = threading.Timer(_timeout(), process.kill)
+            timer = threading.Timer(_timeout(self.spec.inference_seconds), process.kill)
             try:
                 timer.start()
                 assert process.stdin and process.stdout
@@ -458,7 +486,7 @@ class LocalEngine(Detector):
                 response = process.stdout.readline(8 * 1024 * 1024)
                 if not response.endswith(b"\n"):
                     raise ValueError
-                hits = _matches(self.name, text, json.loads(response))
+                hits = _matches(self.name, text, json.loads(response), self.minimum)
                 _workers[self.spec] = (time.monotonic(), process)
                 return hits
             except BaseException:

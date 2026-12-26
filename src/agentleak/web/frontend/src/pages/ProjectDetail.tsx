@@ -972,6 +972,8 @@ function SettingsTab({ project, onSaved, onDeleted, canDelete = true }: { projec
   const [name, setName] = useState(project.name)
   const [description, setDescription] = useState(project.description ?? "")
   const [agentType, setAgentType] = useState(project.agent_type)
+  const [prefetch, setPrefetch] = useState(project.config.detection?.prefetch ?? true)
+  const [minScore, setMinScore] = useState(String(project.config.detection?.engine_min_score ?? 0))
   const [engine, setEngine] = useState(project.config.detection?.engine ?? "agentleak")
   const [detectors, setDetectors] = useState<Record<string, boolean>>({
     pii: true, secrets: true, healthcare: true, finance: true, hr: true,
@@ -1010,7 +1012,7 @@ function SettingsTab({ project, onSaved, onDeleted, canDelete = true }: { projec
       const base: Record<string, unknown> = { ...fresh.config }
       const config: Record<string, unknown> = {
         ...base,
-        detection: { ...fresh.config.detection, engine },
+        detection: { ...fresh.config.detection, engine, prefetch, engine_min_score: Number(minScore) },
         detectors,
         redact,
         vault: vaultMode === "explicit" ? { mode: "explicit", levels: vault } : { mode: "observed" },
@@ -1101,11 +1103,18 @@ function SettingsTab({ project, onSaved, onDeleted, canDelete = true }: { projec
 
       <Section title="Detection" description="Changes apply to future runs in this project. Previous reports keep their original results.">
         <FieldRow label="PII detection engine" htmlFor={f("engine")} help="Select how to find personal data in traces and source files.">
-          <EngineSelect id={f("engine")} value={engine} onChange={(next) => {
+          <EngineSelect id={f("engine")} value={engine} prefetch={prefetch} onPrefetch={setPrefetch} onChange={(next) => {
+            if (next !== engine) setMinScore("0")
             setEngine(next)
             if (next !== "agentleak") setDetectors((s) => ({ ...s, pii: true }))
           }} />
         </FieldRow>
+        {!["agentleak", "openai", "bardsai"].includes(engine) && (
+          <FieldRow label="Minimum PII score" htmlFor={f("score")} help="Use 0 to keep all model hits. Higher values can hide real leaks. Changing engines resets the filter.">
+            <Input id={f("score")} type="number" inputMode="decimal" min="0" max="1" step="any" required
+              className="max-w-36" value={minScore} onChange={(event) => setMinScore(event.target.value)} />
+          </FieldRow>
+        )}
         <FieldRow label="Detectors">
           <div className="grid gap-x-6 gap-y-2 sm:grid-cols-3">
             {DETECTORS.map((d) => (

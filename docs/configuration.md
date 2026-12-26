@@ -15,6 +15,8 @@ channels: [user_input, tool_call, tool_response, shared_memory, log, generated_f
 detectors: {pii: true, secrets: true, healthcare: true, finance: true, hr: true}
 detection:
   engine: agentleak  # local PII engine, see detection-engines.md
+  engine_min_score: 0  # optional confidence filter for scored external engines
+  prefetch: true  # allow the web server to start loading on project save
   mode: fast
   presidio: {enabled: false, score_threshold: 0.5}
   llm_judge: {enabled: false, threshold: 0.7}

@@ -49,6 +49,8 @@ def render(data: dict[str, Any]) -> str:
     a(f"- **Generated:** {data.get('generated_at', 'n/a')}")
     if engine := (data.get("detection") or {}).get("engine"):
         a(f"- PII engine `{_c(engine)}`")
+        if score := data["detection"].get("engine_min_score"):
+            a(f"- Minimum PII score `{_c(score)}`")
     a("- **Scoring:** AgentRisk (severity-weighted Risk Index)")
     a("")
 

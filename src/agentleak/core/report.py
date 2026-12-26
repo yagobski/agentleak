@@ -215,6 +215,7 @@ class AnalysisResult:
     observation: dict[str, Any] | None = None
     benchmark: dict[str, Any] | None = None
     detection_engine: str = "agentleak"
+    engine_min_score: float = 0.0
 
     # -- convenience accessors (used by the SDK and reporters) -----------
     @property
@@ -353,6 +354,7 @@ class AnalysisResult:
             "degraded": self.degraded,
             "detection": {
                 "mode": self.detection_mode,
+                **({"engine_min_score": self.engine_min_score} if self.engine_min_score else {}),
                 **({"engine": self.detection_engine} if self.detection_engine != "agentleak" else {}),
                 "tiers": list(self.tiers),
                 "degraded": self.degraded,

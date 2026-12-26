@@ -228,7 +228,7 @@ export function Compare() {
             {tiersDiffer && !enginesDiffer && (
               <p className="mt-2 flex gap-2 text-[13px] text-sev-l2">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-                The two runs used different detector tiers; a finding missing from one may be a detection difference, not a fix.
+                Detection settings differ. Check the tiers and minimum PII scores before treating a missing finding as a fix.
               </p>
             )}
 
