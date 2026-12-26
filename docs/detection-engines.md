@@ -106,9 +106,30 @@ OpenAI and Vkob checkpoints might use this file.
 ```
 
 Use absolute paths. Keep the file and model directories read-only to tenants.
-The server runs inference serially and keeps at most two workers resident per
-process. Allow memory for both models. A cold start counts toward the analysis
-budget. Each request to a worker has a further 120-second limit. Text is
+The server runs inference serially and caches two workers per process by
+default. A single background loader starts one model at a time, so a resident
+model can still run during a cold start. Waiting counts against the analysis
+budget. A timed-out request sends no text to a still-loading model. Loading
+can finish independently for the next request (180-second startup limit).
+Inference still stops on timeout. Each worker request has a 120-second limit.
+
+Operators can set these environment variables before starting the web app.
+
+| Variable | Default | Behavior |
+|---|---|---|
+| `AGENTLEAK_ENGINE_SLOTS` | 2 | 1–8 workers per process, including a pending load. |
+| `AGENTLEAK_ENGINE_PRELOAD` | unset | Start one registered engine, e.g. `nvidia`, in the background and prefer retaining it. |
+| `AGENTLEAK_ENGINE_PREFETCH` | 0 | Set to 1 to begin loading a selected engine after project creation or settings save when space is free. |
+| `AGENTLEAK_ENGINE_IDLE_SECONDS` | 0 | Release idle workers except the preferred one after 1–86400 seconds. Zero disables expiry. |
+| `AGENTLEAK_ENGINE_RESERVE_MB` | 0 | Linux headroom in MiB before loading. Checks host available memory and cgroup v2 limits when readable. Zero disables this check. |
+
+The web app checks idle workers every 15 seconds. Memory pressure can evict
+even the preferred model. If headroom is still insufficient, a new load fails
+without producing a score. This is an admission check, not a hard limit.
+Size the container for peak loading plus resident workers and web traffic.
+Use one web process to avoid duplicating the cache.
+
+Text is
 processed in overlapping windows of 2,048 characters with 256 characters of
 overlap. Very long values or context crossing boundaries may be missed.
 

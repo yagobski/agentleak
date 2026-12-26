@@ -6,6 +6,12 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Local PII engines load separately from analysis. Operators can prewarm a
+  preferred model, prefetch project selections and bound idle time, cache size
+  and memory admission. See [PII engines](docs/detection-engines.md).
+
 ### Fixed
 
 - `br_cnpj` now recognizes the alphanumeric CNPJ that Brazil issues since July

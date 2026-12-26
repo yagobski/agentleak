@@ -200,6 +200,7 @@ def main() -> None:
         for line in sys.stdin.buffer:
             hits = list(_windows(detect, json.loads(line)))
             print(json.dumps(hits, allow_nan=False), file=output, flush=True)
+            del line, hits
 
 
 if __name__ == "__main__":
