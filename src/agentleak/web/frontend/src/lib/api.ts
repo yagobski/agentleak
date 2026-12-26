@@ -971,6 +971,32 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>
 }
 
+export interface WorkerLimits {
+  threads: number
+  startup_seconds: number
+  inference_seconds: number
+}
+export interface AdminEngine {
+  id: string
+  label: string
+  state: "builtin" | "unavailable" | "idle" | "loading" | "busy" | "ready" | "failed"
+  preferred: boolean
+  paused: boolean
+  overridden: boolean
+  cancellable: boolean
+  limits: WorkerLimits | null
+  cpu_percent: number | null
+  rss_bytes: number | null
+}
+export type EngineAction = "load" | "unload" | "configure" | "reset"
+export interface EnginePool {
+  engines: AdminEngine[]
+  slots: number
+  reserve_mb: number
+  idle_seconds: number
+  pressure: boolean
+}
+
 export interface User {
   id: string
   email: string
@@ -1431,6 +1457,11 @@ export const api = {
     jsonFetch<{ ended: number }>(`/api/admin/users/${encodeURIComponent(uid)}/sign-out`, { method: "POST" }),
   adminRuns: (q: AdminRunQuery) =>
     jsonFetch<{ items: AdminRun[]; total: number }>(`/api/admin/runs${runQueryString(q as RunQuery)}`),
+  adminEngines: () => jsonFetch<EnginePool>("/api/admin/engines", { cache: "no-store" }),
+  adminEngineAction: (id: string, action: EngineAction, limits?: WorkerLimits) =>
+    jsonFetch<{ ok: boolean }>(`/api/admin/engines/${encodeURIComponent(id)}/${action}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(limits ?? {}),
+    }),
   adminSystem: () => jsonFetch<AdminSystem>("/api/admin/system"),
   adminAuditLog: () => jsonFetch<AuditLogEntry[]>("/api/admin/audit-log?limit=5000"),
   adminUsage: (days = 14) => jsonFetch<AdminUsage>(`/api/admin/usage?days=${days}`),

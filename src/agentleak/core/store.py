@@ -281,6 +281,12 @@ class Store:
                     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
                 )"""
             )
+            c.execute(
+                """CREATE TABLE IF NOT EXISTS engine_limits (
+                    engine TEXT PRIMARY KEY, threads INTEGER NOT NULL,
+                    startup_seconds INTEGER NOT NULL, inference_seconds INTEGER NOT NULL
+                )"""
+            )
             self._migrate(c)
             self._init_triage(c)
 
@@ -728,6 +734,24 @@ class Store:
                 (owner, since_ts),
             ).fetchone()
         return int((row["n"] if row else 0) or 0)
+
+    def engine_limits(self) -> dict[str, dict[str, int]]:
+        with self._conn() as c:
+            return {
+                row["engine"]: {k: row[k] for k in ("threads", "startup_seconds", "inference_seconds")}
+                for row in c.execute("SELECT * FROM engine_limits")
+            }
+
+    def save_engine_limits(self, name: str, limits: dict[str, int]) -> None:
+        with self._conn() as c:
+            if not limits:
+                c.execute("DELETE FROM engine_limits WHERE engine=?", (name,))
+            else:
+                c.execute(
+                    "INSERT OR REPLACE INTO engine_limits "
+                    "(engine,threads,startup_seconds,inference_seconds) VALUES (?,?,?,?)",
+                    (name, limits["threads"], limits["startup_seconds"], limits["inference_seconds"]),
+                )
 
     def set_user_setting(self, user_id: str, key: str, value: str) -> None:
         """Upsert one per-user setting."""

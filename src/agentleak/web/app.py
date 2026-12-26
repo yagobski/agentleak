@@ -804,13 +804,14 @@ def create_app(  # noqa: ANN201
 
     @asynccontextmanager
     async def lifespan(_: Any):
+        engines.restore_limits(db.engine_limits())
         stop = engines.maintain()
         try:
             yield
         finally:
             if stop:
                 stop.set()
-                engines._shutdown()
+            engines._shutdown()
 
     app = FastAPI(
         lifespan=lifespan,
@@ -2195,6 +2196,32 @@ def create_app(  # noqa: ANN201
             sort=sort, direction=dir, limit=limit, offset=offset,
         )
         return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+    from .engine_metrics import EngineMetrics
+
+    metrics = EngineMetrics()
+
+    @app.get("/api/admin/engines")
+    def admin_engines(admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+        try:
+            return metrics.snapshot(engines.runtime())
+        except engines.EngineError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    @app.post("/api/admin/engines/{name}/{action}")
+    def admin_engine_action(name: str, action: str, payload: dict[str, Any] = Body(...),
+                            admin: dict[str, Any] = Depends(require_admin)) -> dict[str, bool]:
+        try:
+            engines.manage(name, action, payload, db.save_engine_limits)
+        except engines.EngineBusy as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except engines.EngineError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(status_code=503, detail="Could not start the engine worker.") from exc
+        detail = " ".join([name, *(f"{k}={v}" for k, v in sorted(payload.items()))])
+        db.log_admin_action(admin, f"engine.{action}", detail=detail)
+        return {"ok": True}
 
     @app.get("/api/admin/system")
     def admin_system(admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
