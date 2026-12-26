@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 from pathlib import Path
@@ -279,6 +280,65 @@ def test_trace_and_code_together(state: str, tmp_path: Path):
     _, doc = cli(["--trace", str(EXAMPLES / "healthcare_clean_trace.json"), "--code", str(src),
                   "--state-dir", state])
     assert doc["mode"] == "trace+code" and doc["passed"]
+
+
+@pytest.fixture()
+def clean_agent(tmp_path: Path) -> str:
+    src = tmp_path / "agent"
+    src.mkdir()
+    (src / "app.py").write_text("def run():\n    return 'only in the source'\n")
+    return str(src)
+
+
+@pytest.mark.parametrize("trace", [[], ["--trace", str(EXAMPLES / "healthcare_clean_trace.json")]],
+                         ids=["code", "trace+code"])
+def test_code_mode_says_when_a_requested_tier_did_not_run(
+    state: str, tmp_path: Path, clean_agent: str, trace: list[str]
+):
+    """Hybrid with no judge and no Presidio: a clean scan must not read as a full one."""
+    config = tmp_path / "agentleak.yaml"
+    config.write_text("detection:\n  mode: hybrid\n", encoding="utf-8")
+    code, doc = cli([*trace, "--code", clean_agent, "--config", str(config), "--state-dir", state])
+    validate(doc)
+    assert code == 0 and doc["passed"]  # the result and the exit code do not change
+    assert doc["detection"]["degraded"] is True
+    warnings = doc["detection"]["warnings"]
+    assert any("no judge is configured" in w for w in warnings)
+    assert len(warnings) == len(set(warnings))
+    (step,) = [s for s in doc["next_steps"] if s["kind"] == "detection"]
+    assert all(w in step["action"] for w in warnings)
+    # The two values are reported once, in `detection`.
+    assert not {"degraded", "warnings"} & set(doc["code_scan"])
+
+
+@pytest.mark.parametrize("cut", [True, False], ids=["judge fails on the code", "judge works"])
+def test_a_judge_that_fails_only_on_the_code_degrades_a_trace_and_code_run(
+    state: str, tmp_path: Path, clean_agent: str, monkeypatch: pytest.MonkeyPatch, cut: bool
+):
+    """The trace alone is complete here, so only the code scan can tell."""
+    def _open(request: Any, *, timeout: float) -> io.BytesIO:
+        fails = cut and b"only in the source" in request.data
+        choice = {"finish_reason": "length" if fails else "stop",
+                  "message": {"content": '[{"data' if fails else "[]"}}
+        return io.BytesIO(json.dumps({"choices": [choice]}).encode())
+
+    monkeypatch.setattr("agentleak.detectors.llm_judge.open_model_url", _open)
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-key")
+    config = tmp_path / "agentleak.yaml"
+    config.write_text(
+        "detection:\n"
+        "  mode: llm_only\n"
+        "  llm_judge: {enabled: true, api_key_env: OPENAI_API_KEY, base_url: 'https://api.openai.com/v1'}\n",
+        encoding="utf-8",
+    )
+    trace = ["--trace", str(EXAMPLES / "healthcare_clean_trace.json"), "--config", str(config), "--state-dir", state]
+    _, alone = cli(trace)
+    assert alone["detection"]["degraded"] is False
+    code, doc = cli([*trace, "--code", clean_agent])
+    assert code == 0 and doc["passed"]
+    assert doc["detection"]["degraded"] is cut
+    assert any("cut off" in w for w in doc["detection"]["warnings"]) is cut
+    assert any(s["kind"] == "detection" for s in doc["next_steps"]) is cut
 
 
 # ----------------------------------------------------------------------
