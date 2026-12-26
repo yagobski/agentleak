@@ -800,7 +800,20 @@ def create_app(  # noqa: ANN201
     exts = Extensions(extensions)
 
     db = store or exts.create_store() or Store()
+    from contextlib import asynccontextmanager
+
+    @asynccontextmanager
+    async def lifespan(_: Any):
+        stop = engines.maintain()
+        try:
+            yield
+        finally:
+            if stop:
+                stop.set()
+                engines._shutdown()
+
     app = FastAPI(
+        lifespan=lifespan,
         title="AgentLeak",
         description="Privacy-leakage testing for single-agent and multi-agent systems.",
         version=__version__,
@@ -1865,13 +1878,15 @@ def create_app(  # noqa: ANN201
         config.update({key: value for key, value in direct_config.items() if value is not None})
         _checked_config(config)
         _checked_agent_type(payload.get("agent_type"))
-        return _safe_project(db.create_project(
+        created = db.create_project(
             name,
             agent_type=payload.get("agent_type", "generic"),
             description=payload.get("description", ""),
             config=config,
             owner_id=user["id"],
-        ))
+        )
+        engines.prefetch(config)
+        return _safe_project(created)
 
     @app.get("/api/projects/{pid}")
     def get_project(pid: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any] | None:
@@ -1897,6 +1912,7 @@ def create_app(  # noqa: ANN201
         )
         if not p:
             raise HTTPException(status_code=404, detail="Project not found")
+        engines.prefetch(config)
         return _safe_project(p)
 
     @app.delete("/api/projects/{pid}")

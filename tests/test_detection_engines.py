@@ -220,3 +220,103 @@ def test_workers_refuse_network_lookups():
         _offline("socket.getaddrinfo", ("example.org", 443))
     with socket.socket() as sock, pytest.raises(OSError):
         _offline("socket.connect", (sock, ("127.0.0.1", 8000)))
+
+
+def test_preferred_survives_rotation_and_idle_but_not_pressure(plugin, monkeypatch):
+    config = json.loads(plugin.read_text())
+    plugin.write_text(json.dumps(dict.fromkeys(["sample", "second", "third"], config["sample"])))
+    monkeypatch.setenv("AGENTLEAK_ENGINE_PRELOAD", "sample")
+    monkeypatch.setenv("AGENTLEAK_ENGINE_IDLE_SECONDS", "1200")
+    stop = engines.maintain()
+    assert stop
+    try:
+        for name in ["sample", "second", "third"]:
+            assert engines.LocalEngine(name).detect(TEXT)
+        with engines._lock:
+            assert [s.name for s in engines._workers] == ["sample", "third"]
+            for spec, (last, proc) in engines._workers.items():
+                engines._workers[spec] = (last - 1300, proc)
+            engines._sweep()
+            assert [s.name for s in engines._workers] == ["sample"]
+            monkeypatch.setattr(engines, "_pressure", lambda: True)
+            engines._sweep()
+            assert not engines._workers
+        with pytest.raises(engines.EngineError, match="memory"):
+            engines.LocalEngine("third").detect(TEXT)
+    finally:
+        stop.set()
+
+
+def test_loading_outlives_request_and_does_not_block_resident(plugin, monkeypatch):
+    config = json.loads(plugin.read_text())
+    slow = plugin.with_name("slow.py")
+    flag = plugin.with_name("release")
+    slow.write_text(f"""
+from pathlib import Path
+import time
+def load(model, language):
+    while not Path({str(flag)!r}).exists():
+        time.sleep(.01)
+    def detect(text):
+        assert text == "next"
+        return []
+    return detect
+""")
+    config["slow"] = {"plugin": str(slow)}
+    plugin.write_text(json.dumps(config))
+    monkeypatch.setenv("AGENTLEAK_ENGINE_PREFETCH", "1")
+    warm = engines.LocalEngine("sample")
+    assert warm.detect(TEXT)
+    engines.prefetch({"detection": {"engine": "slow"}})
+    job = engines._loading
+    assert job
+    cold = engines.LocalEngine("slow")
+    try:
+        with analysis_budget(0.1), pytest.raises(AnalysisBudgetExceeded):
+            cold.detect("never forward this")
+        with analysis_budget(2):
+            assert warm.detect(TEXT)
+        assert job.process.poll() is None
+    finally:
+        flag.touch()
+    assert not cold.detect("next")
+    assert engines._workers[cold.spec][1] is job.process
+
+
+def test_container_memory_reserve(monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.setenv("AGENTLEAK_ENGINE_RESERVE_MB", "8")
+    data = {
+        "meminfo": "MemAvailable: 123456 kB",
+        "memory.max": str(16 << 20),
+        "memory.current": str(12 << 20),
+        "memory.stat": "inactive_file 0",
+    }
+    monkeypatch.setattr(Path, "read_text", lambda p: data[p.name])
+    assert engines._pressure()
+    data["memory.stat"] = f"inactive_file {6 << 20}"
+    assert not engines._pressure()
+    data["meminfo"] = "MemAvailable: 12 kB"
+    assert engines._pressure()
+
+
+def test_web_preload_lifecycle(plugin, tmp_path, monkeypatch):
+    import time
+
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from agentleak.core.store import Store
+    from agentleak.web import create_app
+
+    monkeypatch.setenv("AGENTLEAK_ENGINE_PRELOAD", "sample")
+    with TestClient(create_app(store=Store(str(tmp_path / "db")))) as client:
+        assert client.get("/readyz").status_code == 200
+        for _ in range(200):
+            if engines._workers:
+                break
+            time.sleep(0.02)
+        proc = next(iter(engines._workers.values()))[1]
+        assert proc.poll() is None
+    assert proc.poll() is not None

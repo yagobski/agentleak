@@ -14,7 +14,7 @@ import sys
 import threading
 import time
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -186,10 +186,68 @@ def _matches(name: str, text: str, spans: Any) -> list[RawMatch]:
     return hits
 
 
-# Serialize local inference and keep at most two models resident per server
-# process. The key includes the entire operator configuration, never user data.
+# Serial inference, with one separate cold start. No request data is ever
+# put in a loading thread. Waiting for a model does not block a resident one.
 _lock = threading.Lock()
-_workers: OrderedDict[_Engine, subprocess.Popen[bytes]] = OrderedDict()
+_Process = subprocess.Popen[bytes]
+_workers: OrderedDict[_Engine, tuple[float, _Process]] = OrderedDict()
+
+
+@dataclass
+class _Load:
+    spec: _Engine
+    process: _Process
+    done: threading.Event = field(default_factory=threading.Event)
+    failed: bool = False
+
+
+_loading: _Load | None = None
+
+
+def _setting(key: str, default: int, maximum: int) -> int:
+    try:
+        value = int(os.getenv("AGENTLEAK_ENGINE_" + key, str(default)))
+    except ValueError:
+        return default
+    return value if 0 <= value <= maximum else default
+
+
+def _preferred() -> str:
+    return os.getenv("AGENTLEAK_ENGINE_PRELOAD", "")
+
+
+def _pressure() -> bool:
+    # Linux host headroom. Also account for a lower container limit on
+    # cgroup v2, discounting reclaimable inactive file pages.
+    reserve = _setting("RESERVE_MB", 0, 1048576) * 1024**2
+    if not reserve:
+        return False
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:") and int(line.split()[1]) * 1024 < reserve:
+                return True
+        group = Path("/sys/fs/cgroup")
+        limit = int((group / "memory.max").read_text())
+        used = int((group / "memory.current").read_text())
+        stats = dict(line.split() for line in (group / "memory.stat").read_text().splitlines())
+        return limit - used + int(stats.get("inactive_file", "0")) < reserve
+    except (OSError, ValueError, IndexError):
+        return False
+
+
+def _evict() -> None:
+    key = next((k for k in _workers if k.name != _preferred()), next(iter(_workers)))
+    _stop(_workers.pop(key)[1])
+
+
+def _sweep() -> None:
+    ttl = _setting("IDLE_SECONDS", 0, 86400)
+    now = time.monotonic()
+    for spec, (last, proc) in list(_workers.items()):
+        if proc.poll() is not None or (ttl and spec.name != _preferred() and now - last >= ttl):
+            _stop(_workers.pop(spec)[1])
+    if _workers and _pressure():
+        _evict()
 
 
 def _stop(process: subprocess.Popen[bytes]) -> None:
@@ -203,8 +261,13 @@ def _stop(process: subprocess.Popen[bytes]) -> None:
 
 @atexit.register
 def _shutdown() -> None:
-    while _workers:
-        _stop(_workers.popitem()[1])
+    global _loading
+    with _lock:
+        if _loading:
+            _loading.process.kill()
+            _loading = None
+        while _workers:
+            _evict()
 
 
 def _start(spec: _Engine) -> subprocess.Popen[bytes]:
@@ -255,6 +318,100 @@ def _timeout() -> float:
     return 120.0
 
 
+def _load_worker(job: _Load) -> None:
+    global _loading
+    proc = job.process
+    timer = threading.Timer(180, proc.kill)
+    try:
+        timer.start()
+        assert proc.stdin and proc.stdout
+        # An empty string loads weights without sending data to the detector.
+        proc.stdin.write(b'""\n')
+        proc.stdin.flush()
+        job.failed = proc.stdout.readline(4) not in (b"[]\n", b"[]\r\n")
+    except (OSError, ValueError, RuntimeError):
+        job.failed = True
+    finally:
+        timer.cancel()
+        with _lock:
+            if job.failed or _loading is not job:
+                _stop(proc)
+            else:
+                _workers[job.spec] = (time.monotonic(), proc)
+            if _loading is job:
+                _loading = None
+            job.done.set()
+
+
+def _begin(spec: _Engine) -> _Load:
+    global _loading
+    limit = max(1, _setting("SLOTS", 2, 8))
+    while _workers and (len(_workers) >= limit or _pressure()):
+        _evict()
+    if _pressure():
+        raise EngineError("Not enough memory for another PII model. Retry later.")
+    job = _Load(spec, _start(spec))
+    _loading = job
+    try:
+        threading.Thread(target=_load_worker, args=(job,), daemon=True).start()
+    except RuntimeError:
+        _loading = None
+        _stop(job.process)
+        raise EngineError("PII engine busy. Retry the analysis.") from None
+    return job
+
+
+def prefetch(config: Any) -> None:
+    """Best effort after a project save. Never wait or evict for speculation."""
+    settings = config.get("detection") if isinstance(config, dict) else None
+    if not isinstance(settings, dict) or not _setting("PREFETCH", 0, 1):
+        return
+    name = settings.get("engine")
+    if not isinstance(name, str) or name == DEFAULT or not _lock.acquire(blocking=False):
+        return
+    try:
+        if not _loading and len(_workers) < max(1, _setting("SLOTS", 2, 8)):
+            spec = resolve(name)
+            if spec not in _workers and not _pressure():
+                _begin(spec)
+    except (OSError, EngineError):
+        pass  # A real analysis still validates the engine and reports failures.
+    finally:
+        _lock.release()
+
+
+def _maintain(stop: threading.Event) -> None:
+    # Never displace a demanded engine just to prewarm a model.
+    retry = 0.0
+    while not stop.is_set():
+        with _lock:
+            if stop.is_set():
+                return
+            _sweep()
+            if _preferred() and not _loading and time.monotonic() >= retry and not _pressure():
+                try:
+                    spec = resolve(_preferred())
+                    if spec not in _workers and len(_workers) < max(1, _setting("SLOTS", 2, 8)):
+                        retry = time.monotonic() + 300
+                        _begin(spec)
+                except (OSError, EngineError):
+                    retry = time.monotonic() + 300
+        stop.wait(15)
+
+
+def maintain() -> threading.Event | None:
+    if not (
+        _preferred()
+        or _setting("IDLE_SECONDS", 0, 86400)
+        or _setting("RESERVE_MB", 0, 1048576)
+        or _setting("PREFETCH", 0, 1)
+    ):
+        return None
+    stop = threading.Event()
+    threading.Thread(target=_maintain, args=(stop,), daemon=True).start()
+    return stop
+
+
 class LocalEngine(Detector):
     """PII slot in the regular pipeline, including decoded views and scans."""
 
@@ -267,19 +424,34 @@ class LocalEngine(Detector):
         if not text.strip():
             return []
         budget.check()
-        if not _lock.acquire(timeout=_timeout()):
-            budget.check()
-            raise EngineError("PII engine busy. Retry the analysis.")
-        try:
-            budget.check()
-            process = _workers.pop(self.spec, None)
-            if process is None:
-                if len(_workers) >= 2:
-                    _stop(_workers.popitem(last=False)[1])
-                process = _start(self.spec)
-            timer = threading.Timer(_timeout(), process.kill)
-            timer.start()
+        while True:
+            if not _lock.acquire(timeout=_timeout()):
+                budget.check()
+                raise EngineError("PII engine busy. Retry the analysis.")
             try:
+                budget.check()
+                cached = _workers.pop(self.spec, None)
+                if cached:
+                    if cached[1].poll() is None:
+                        return self._infer(cached[1], text)
+                    _stop(cached[1])
+                job = _loading or _begin(self.spec)
+            except OSError:
+                raise EngineError("PII engine could not start. Check its local runtime.") from None
+            finally:
+                _lock.release()
+            ready = job.done.wait(_timeout())
+            budget.check()
+            if not ready:
+                raise EngineError("PII engine is still loading. Retry the analysis.")
+            if job.failed and job.spec == self.spec:
+                raise EngineError("PII engine could not load. Check its local runtime and model.")
+
+    def _infer(self, process: _Process, text: str) -> list[RawMatch]:
+        try:
+            timer = threading.Timer(_timeout(), process.kill)
+            try:
+                timer.start()
                 assert process.stdin and process.stdout
                 process.stdin.write(json.dumps(text).encode() + b"\n")
                 process.stdin.flush()
@@ -287,7 +459,7 @@ class LocalEngine(Detector):
                 if not response.endswith(b"\n"):
                     raise ValueError
                 hits = _matches(self.name, text, json.loads(response))
-                _workers[self.spec] = process
+                _workers[self.spec] = (time.monotonic(), process)
                 return hits
             except BaseException:
                 _stop(process)
@@ -299,5 +471,3 @@ class LocalEngine(Detector):
             raise EngineError(
                 f"PII engine '{self.name}' failed. Check its local runtime and model. No score produced."
             ) from None
-        finally:
-            _lock.release()
