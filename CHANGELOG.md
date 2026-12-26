@@ -6,6 +6,15 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Tool-call arguments in chat-completions logs and in Responses API and Agents SDK
+  items (`function_call`, handoffs, `mcp_call`) were scanned as escaped JSON
+  text. `agentleak selftest --trace` could pass a run that sent a tool an accented
+  name or address, or an SSN or IBAN alone on its own line. The arguments are now
+  read like the same arguments in an AgentLeak trace. Scores of traces with them can
+  change.
+
 ## [0.37.1] - 2026-12-26
 
 ### Added
