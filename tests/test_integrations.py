@@ -540,6 +540,28 @@ def test_otel_llm_span_tool_call_message_recorded():
     assert calls[0].target == "crm_lookup"
 
 
+_SENT = '{"body": "Client record 412-55-9087"}'
+_SCHEMA = '{"type": "object", "properties": {"body": {"type": "string"}}, "required": ["body"]}'
+
+
+@pytest.mark.parametrize("recorded", [
+    {"input.value": _SENT, "tool.parameters": _SCHEMA},  # OpenAI Agents SDK, CrewAI, LlamaIndex
+    {"input.value": _SENT, "tool.parameters": _SENT},  # Agno, Google ADK
+    {"input.value": "__REDACTED__", "tool.parameters": _SENT},  # Agno with inputs hidden
+    {"input.value": _SENT},
+    {"tool.parameters": _SENT},
+], ids=["schema", "both", "input-hidden", "input-only", "parameters-only"])
+def test_otel_tool_arguments_are_read_wherever_the_span_records_them(recorded):
+    from agentleak.integrations.otel import trace_from_spans
+
+    trace = trace_from_spans([{"name": "create_ticket", "attributes": {
+        "openinference.span.kind": "TOOL", "tool.name": "create_ticket", **recorded}}], run_id="r")
+    (call,) = trace.events_for_channel("tool_call")
+    assert _SENT in call.content
+    leaked = AgentLeakRunner().analyze(trace).leaked_findings()
+    assert [(f.data_type, f.channel) for f in leaked] == [("ssn", "tool_call")]
+
+
 def test_otel_empty_span_list_produces_empty_trace():
     from agentleak.integrations.otel import trace_from_spans
 
