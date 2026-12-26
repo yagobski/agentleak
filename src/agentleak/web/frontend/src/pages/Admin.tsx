@@ -14,6 +14,7 @@ import { Audit } from "./admin/Audit"
 import { Overview } from "./admin/Overview"
 import { Projects } from "./admin/Projects"
 import { Runs } from "./admin/Runs"
+import { Engines } from "./admin/Engines"
 import { System } from "./admin/System"
 import { ExtensionPage } from "./ExtensionPage"
 
@@ -22,6 +23,7 @@ const TABS = [
   ["accounts", "Accounts"],
   ["projects", "Projects"],
   ["runs", "Runs"],
+  ["engines", "Detection engines"],
 ] as const
 const LAST = [
   ["audit", "Audit log"],
@@ -80,6 +82,7 @@ export function Admin() {
         {extra.map((p) => (
           <TabsContent key={p.path} value={p.path.slice(1)}><ExtensionPage key={version} page={p} embedded /></TabsContent>
         ))}
+        <TabsContent value="engines"><Engines {...shared} /></TabsContent>
         <TabsContent value="audit"><Audit {...shared} /></TabsContent>
         <TabsContent value="system"><System {...shared} /></TabsContent>
       </Tabs>

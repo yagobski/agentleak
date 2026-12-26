@@ -37,7 +37,7 @@ from agentleak.web.auth import COOKIE_NAME  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 FIXTURE = Path(__file__).parent / "fixtures" / "store_schema_v0_19_0.sql"
-NEW_TABLES = {"finding_fingerprints", "finding_triage"}
+NEW_TABLES = {"finding_fingerprints", "finding_triage", "engine_limits"}
 _TRACE = {
     "run_id": "mig-trace",
     "agent_name": "mig-agent",
@@ -120,6 +120,7 @@ def test_new_tables_are_the_only_schema_change(tmp_path) -> None:
         assert after["schema"][key] == sql, f"{key} changed"
     added = {k.split(":", 1)[1] for k in set(after["schema"]) - set(before["schema"])}
     assert added == NEW_TABLES | {"idx_triage_project", "idx_triage_run"}
+    assert after["rows"]["engine_limits"] == []
     for table, rows in before["rows"].items():
         assert after["rows"][table] == rows, f"rows of {table} changed"
     assert after["rows"]["finding_triage"] == [] and after["rows"]["finding_fingerprints"] == []

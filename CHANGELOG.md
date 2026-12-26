@@ -6,6 +6,10 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Administrators can monitor CPU and resident memory, load or unload local PII workers, and persist per-engine thread and timeout settings without restarting the server.
+
 ### Fixed
 
 - Tool-call arguments in chat-completions logs and in Responses API and Agents SDK

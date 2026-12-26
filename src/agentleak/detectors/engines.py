@@ -14,7 +14,8 @@ import sys
 import threading
 import time
 from collections import OrderedDict
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -130,7 +131,19 @@ def resolve(name: str) -> _Engine:
         raise EngineError(
             "Unknown or unconfigured PII engine. Choose a configured engine or AgentLeak."
         )
-    return spec
+    return _effective(spec)
+
+
+def _effective(spec: _Engine) -> _Engine:
+    limits = _overrides.get(spec.name)
+    if not limits:
+        return spec
+    return replace(
+        spec,
+        threads=limits["threads"],
+        startup_seconds=limits["startup_seconds"],
+        inference_seconds=limits["inference_seconds"],
+    )
 
 
 # Only offsets cross back from inference. A closed vocabulary keeps arbitrary
@@ -218,9 +231,147 @@ class _Load:
     process: _Process
     done: threading.Event = field(default_factory=threading.Event)
     failed: bool = False
+    requested: bool = False
+    cancelled: bool = False
 
 
 _loading: _Load | None = None
+_active: tuple[_Engine, _Process] | None = None
+_overrides: dict[str, dict[str, int]] = {}
+_paused: set[str] = set()
+_failed: set[str] = set()
+_generation = 0
+_LIMITS = {"threads": 32, "startup_seconds": 900, "inference_seconds": 600}
+
+
+class EngineBusy(EngineError):
+    """An admin operation would interfere with active work."""
+
+
+def _validate_limits(values: dict[str, int]) -> None:
+    if set(values) != set(_LIMITS) or any(
+        type(values[k]) is not int or not 1 <= values[k] <= cap for k, cap in _LIMITS.items()
+    ):
+        raise EngineError(
+            "Expected integer threads (1–32), startup_seconds (1–900) and inference_seconds (1–600)."
+        )
+
+
+def restore_limits(saved: dict[str, dict[str, int]]) -> None:
+    global _generation
+    with _lock:
+        for values in saved.values():
+            _validate_limits(values)
+        _overrides.clear()
+        _overrides.update(saved)
+        _generation += 1
+
+
+def manage(
+    name: str, action: str, values: dict[str, int], save: Callable[[str, dict[str, int]], None]
+) -> None:
+    """Only registered model IDs and bounded numbers can cross the admin API."""
+    global _generation
+    if action == "configure":
+        _validate_limits(values)
+    elif action not in ("load", "unload", "reset") or values:
+        raise EngineError("Invalid engine action or parameters.")
+    if not _lock.acquire(blocking=False):
+        raise EngineBusy("An analysis is running. Retry when it finishes.")
+    try:
+        spec = resolve(name)
+        pending = _loading and _loading.spec.name == name
+        cached = next((k for k in _workers if k.name == name), None)
+        if action == "unload":
+            if pending and _loading and _loading.requested:
+                raise EngineBusy("An analysis requested this model. Wait for loading to finish.")
+            _paused.add(name)
+            _failed.discard(name)
+            if pending and _loading:
+                _loading.cancelled = True
+                _loading.process.kill()
+            if cached:
+                _stop(_workers.pop(cached)[1])
+            return
+        if pending:
+            raise EngineBusy("Model is loading. Wait for completion or cancel the load.")
+        if cached and _workers[cached][1].poll() is not None:
+            _stop(_workers.pop(cached)[1])
+            cached = None
+        if action == "load":
+            if cached is None:
+                if _loading or len(_workers) >= max(1, _setting("SLOTS", 2, 8)) or _pressure():
+                    raise EngineBusy(
+                        "No capacity. Wait for loading to finish or unload an idle engine."
+                    )
+                _begin(spec, manual=True)
+            _paused.discard(name)
+            return
+        if cached and _loading:
+            raise EngineBusy("Wait for the other model to finish loading before reconfiguring.")
+        save(name, values)
+        if values:
+            _overrides[name] = values.copy()
+        else:
+            _overrides.pop(name, None)
+        _generation += 1
+        updated = resolve(name)
+        if cached and cached != updated:
+            _stop(_workers.pop(cached)[1])
+            if not _pressure():
+                try:
+                    _begin(updated, manual=True)
+                except (EngineError, OSError):
+                    _failed.add(name)
+    finally:
+        _lock.release()
+
+
+def runtime() -> dict[str, Any]:
+    # Inference holds _lock during blocking I/O. Take shallow snapshots so
+    # polling can still see CPU and memory while a worker is busy.
+    jobs = {k.name: ("ready", p) for k, (_, p) in _workers.copy().items()}
+    loading, active = _loading, _active
+    if loading:
+        jobs[loading.spec.name] = ("loading", loading.process)
+    if active:
+        jobs[active[0].name] = ("busy", active[1])
+    configured = _configured()
+    rows = []
+    for name in dict.fromkeys([*_NAMES, *configured]):
+        state = "builtin" if name == DEFAULT else "unavailable"
+        limits = None
+        pid = None
+        if name in configured:
+            spec = _effective(configured[name])
+            limits = {k: getattr(spec, k) for k in _LIMITS}
+            state = "failed" if name in _failed else "idle"
+            if name in jobs:
+                phase, process = jobs[name]
+                if process.poll() is None:
+                    state, pid = phase, process.pid
+                else:
+                    state = "failed"
+        rows.append(
+            dict(
+                id=name,
+                label=_NAMES.get(name, name),
+                state=state,
+                pid=pid,
+                cancellable=bool(loading and loading.spec.name == name and not loading.requested),
+                preferred=name == _preferred(),
+                paused=name in _paused,
+                limits=limits,
+                overridden=name in _overrides,
+            )
+        )
+    return dict(
+        engines=rows,
+        slots=max(1, _setting("SLOTS", 2, 8)),
+        idle_seconds=_setting("IDLE_SECONDS", 0, 86400),
+        reserve_mb=_setting("RESERVE_MB", 0, 1048576),
+        pressure=_pressure(),
+    )
 
 
 def _setting(key: str, default: int, maximum: int) -> int:
@@ -287,6 +438,9 @@ def _shutdown() -> None:
             _loading = None
         while _workers:
             _evict()
+        _paused.clear()
+        _failed.clear()
+        _overrides.clear()
 
 
 def _start(spec: _Engine) -> subprocess.Popen[bytes]:
@@ -355,6 +509,9 @@ def _load_worker(job: _Load) -> None:
     finally:
         timer.cancel()
         with _lock:
+            job.failed = job.failed or job.cancelled
+            if _loading is job and job.failed and job.spec.name not in _paused:
+                _failed.add(job.spec.name)
             if job.failed or _loading is not job:
                 _stop(proc)
             else:
@@ -364,14 +521,15 @@ def _load_worker(job: _Load) -> None:
             job.done.set()
 
 
-def _begin(spec: _Engine) -> _Load:
+def _begin(spec: _Engine, *, manual: bool = False) -> _Load:
     global _loading
     limit = max(1, _setting("SLOTS", 2, 8))
-    while _workers and (len(_workers) >= limit or _pressure()):
+    while not manual and _workers and (len(_workers) >= limit or _pressure()):
         _evict()
     if _pressure():
         raise EngineError("Not enough memory for another PII model. Retry later.")
     job = _Load(spec, _start(spec))
+    _failed.discard(spec.name)
     _loading = job
     try:
         threading.Thread(target=_load_worker, args=(job,), daemon=True).start()
@@ -397,7 +555,7 @@ def prefetch(config: Any) -> None:
     if not isinstance(name, str) or name == DEFAULT or not _lock.acquire(blocking=False):
         return
     try:
-        if not _loading and len(_workers) < max(1, _setting("SLOTS", 2, 8)):
+        if name not in _paused and not _loading and len(_workers) < max(1, _setting("SLOTS", 2, 8)):
             spec = resolve(name)
             if spec not in _workers and not _pressure():
                 _begin(spec)
@@ -415,7 +573,13 @@ def _maintain(stop: threading.Event) -> None:
             if stop.is_set():
                 return
             _sweep()
-            if _preferred() and not _loading and time.monotonic() >= retry and not _pressure():
+            if (
+                _preferred()
+                and _preferred() not in _paused
+                and not _loading
+                and time.monotonic() >= retry
+                and not _pressure()
+            ):
                 try:
                     spec = resolve(_preferred())
                     if spec not in _workers and len(_workers) < max(1, _setting("SLOTS", 2, 8)):
@@ -444,11 +608,13 @@ class LocalEngine(Detector):
 
     def __init__(self, name: str, minimum: float = 0.0) -> None:
         self.minimum = minimum
+        self._generation = _generation
         self.spec = resolve(name)
         self.name = name
         self.tier = f"pii:{name}"
 
     def detect(self, text: str) -> list[RawMatch]:
+        global _active
         if not text.strip():
             return []
         budget.check()
@@ -458,12 +624,22 @@ class LocalEngine(Detector):
                 raise EngineError("PII engine busy. Retry the analysis.")
             try:
                 budget.check()
+                if self._generation != _generation:
+                    self.spec = resolve(self.name)
+                    self._generation = _generation
+                _paused.discard(self.name)
                 cached = _workers.pop(self.spec, None)
                 if cached:
                     if cached[1].poll() is None:
-                        return self._infer(cached[1], text)
+                        _active = self.spec, cached[1]
+                        try:
+                            return self._infer(cached[1], text)
+                        finally:
+                            _active = None
                     _stop(cached[1])
                 job = _loading or _begin(self.spec)
+                if job.spec == self.spec:
+                    job.requested = True
             except OSError:
                 raise EngineError("PII engine could not start. Check its local runtime.") from None
             finally:
@@ -490,6 +666,7 @@ class LocalEngine(Detector):
                 _workers[self.spec] = (time.monotonic(), process)
                 return hits
             except BaseException:
+                _failed.add(self.name)
                 _stop(process)
                 raise
             finally:

@@ -351,6 +351,7 @@ agentleak serve              # opens http://127.0.0.1:8000/app/
   leaves through, the data types and the compliance controls at risk.
 - **Projects**: each is an agent under test. Run a real agent against any
   scenario through an OpenAI-compatible endpoint, or the scripted agent offline.
+  Admins can [manage workers](docs/detection-engines.md#admin-dashboard) and monitor CPU and RAM in **Admin → Detection engines**.
   Choose a [local PII engine](docs/detection-engines.md) per project or keep AgentLeak.
   The Connect tab generates the SDK snippet for your framework.
 - **Runs**: every analysis is stored locally in SQLite. View, compare with
