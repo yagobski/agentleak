@@ -174,6 +174,10 @@ const FLAGS: Record<string, string> = {
 
 /** An audit entry in words. An action this page does not know keeps its own name. */
 export function describeAction(e: Pick<AuditLogEntry, "action" | "detail">): { title: string; detail: string } {
+  if (e.action.startsWith("engine.")) {
+    const verbs: Record<string, string> = { load: "Load requested", unload: "Unload requested", configure: "Limits saved", reset: "Limits restored" }
+    return { title: verbs[e.action.slice(7)] ?? e.action, detail: e.detail }
+  }
   if (e.action === "user.update") {
     const parts = e.detail.split(", ").filter(Boolean)
     if (parts.length && parts.every((p) => FLAGS[p])) return { title: parts.map((p) => FLAGS[p]).join(", "), detail: "" }

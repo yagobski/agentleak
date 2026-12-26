@@ -2202,6 +2202,7 @@
             "required": false
           }
         ],
+        "engine_limits": [],
         "finding_fingerprints": [
           {
             "kind": "POSITIONAL_OR_KEYWORD",
@@ -2545,6 +2546,18 @@
           {
             "kind": "POSITIONAL_OR_KEYWORD",
             "name": "owner_id",
+            "required": true
+          }
+        ],
+        "save_engine_limits": [
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "name",
+            "required": true
+          },
+          {
+            "kind": "POSITIONAL_OR_KEYWORD",
+            "name": "limits",
             "required": true
           }
         ],

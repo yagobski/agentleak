@@ -11,6 +11,29 @@ rules and AgentRisk scoring. Different engines can find different values in
 both the vault and the disclosures. Compare runs with the same engine when
 measuring an agent change. A clean report only covers what the checks found.
 
+## Admin dashboard
+
+Open **Admin → Detection engines** (`/app/admin?tab=engines`). The tab polls
+every three seconds while visible. Each registered worker shows its state,
+CPU usage (100% represents one core) and resident RAM (RSS, including shared
+pages). Linux needs two samples for CPU. A dash means no measurement is
+available. AgentLeak runs inside the server and has no separate worker.
+
+- **Load** starts a worker in the background if a slot and enough memory are
+  available. Check its status before starting a time-sensitive analysis.
+- **Unload** frees the worker and pauses automatic preloading until a real
+  analysis requests it, an admin loads it again or the server restarts.
+  Active analyses are protected. Retry after they finish.
+- Configure CPU threads (1–32), startup timeout (1–900 seconds) and inference
+  timeout (1–600 seconds). Changes apply to all projects using this engine.
+  Saving restarts the affected idle worker if capacity permits. Reset restores
+  the registry defaults. Project selection stays unchanged.
+
+Settings persist in the server database. Worker actions and live metrics
+apply to the serving process. Use one server process per instance. Keep
+plugin code, model paths and pool capacity in the server configuration.
+Admin actions are recorded in the audit log.
+
 ## Project API, CLI and SDK
 
 Read `GET /api/meta` → `detection_engines`. The server returns IDs, labels and
