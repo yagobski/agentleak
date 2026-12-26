@@ -25,6 +25,7 @@ VALID = [
     (cs.br_cpf, "529.982.247-25"),
     (cs.pt_nif, "245678905"),
     (cs.br_cnpj, "11.222.333/0001-81"),
+    (cs.br_cnpj, "12.ABC.345/01DE-35"),  # the example in the Serpro calculation sheet
     (cs.au_tfn, "123 456 782"),
     (cs.se_personnummer, "811228-9874"),
     (cs.no_fodselsnummer, "15068712375"),
@@ -126,6 +127,7 @@ def test_github_token_checksum() -> None:
         ("CPF 529.982.247-25", "br_cpf"),
         ("CPF 52998224725", "br_cpf_labelled"),
         ("CNPJ 11.222.333/0001-81", "br_cnpj"),
+        ("CNPJ 12.ABC.345/01DE-35", "br_cnpj"),
         ("Aadhaar 2345 6789 0124", "in_aadhaar"),
         ("TFN 123 456 782", "au_tfn"),
         ("SSN 123456789", "us_ssn_labelled"),
@@ -150,6 +152,8 @@ def test_each_rule_fires_on_its_format(text, rule) -> None:
         "Shipment 9001155000085 delivered.",   # valid South African ID digits, no label
         "NHS number 943 476 5918",             # label, wrong check digit
         "CPF 529.982.247-26",                  # shape, wrong check digit
+        "CNPJ 12.ABC.345/01DE-36",             # shape, wrong check digit
+        "CNPJ 12.ABD.345/01DE-35",             # shape, one letter changed
         "RSSMRA85T10A562T is a code",          # shape, wrong control letter
         "NRIC S1234567E",                     # label, wrong check letter
         "S1234567D",                          # valid check letter, no label
@@ -188,6 +192,14 @@ def test_ch_ahv_validator_and_rules() -> None:
     assert "ch_ahv" in {r.rule for r, _v, _s in scan("756.1234.5678.97")}
     assert "ch_ahv_labelled" in {r.rule for r, _v, _s in scan("AHV 756 1234 5678 97")}
     assert scan("AHV 756.1234.5678.98") == []
+
+
+def test_br_cnpj_letters_only_in_the_first_twelve_positions() -> None:
+    assert cs.br_cnpj("12ABC34501DE35")
+    assert not cs.br_cnpj("12.ABC.345/01DE-3F")  # check digits are always digits
+    assert not cs.br_cnpj("12.ABC.345/01D-35")  # thirteen characters
+    assert not cs.br_cnpj("12.abc.345/01de-35")  # the registry uses capital letters
+    assert not cs.br_cnpj("11.111.111/1111-11")
 
 
 def test_no_fodselsnummer_needs_a_date_and_eleven_digits() -> None:
