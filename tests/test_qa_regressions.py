@@ -8,6 +8,7 @@ Each test names the defect it pins. All data is synthetic.
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -206,6 +207,17 @@ def test_regex_safety_flags_nested_variable_repeats() -> None:
         with pytest.raises(UnsafeRegexError):
             check_regex(bad)
     for good in [r"\bEMP-\d{6}\b", r"(\d{3}-)+", r"[A-Z]{2}\d+", r"(?:ab)+"]:
+        check_regex(good)
+
+
+@pytest.mark.skipif(sys.version_info < (3, 11), reason="atomic groups require Python 3.11+")
+def test_regex_safety_checks_atomic_groups() -> None:
+    from agentleak.core.regex_safety import UnsafeRegexError, check_regex
+
+    for bad in [r"(?>(a+)+b)", r"(?>a+(b+)+c)", r"(?>(?>(\w*\s?)*))"]:
+        with pytest.raises(UnsafeRegexError):
+            check_regex(bad)
+    for good in [r"(?>a+)b", r"(?>(?:ab)+)c", r"((?>a+))+b"]:
         check_regex(good)
 
 
