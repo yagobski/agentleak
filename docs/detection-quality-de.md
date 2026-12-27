@@ -1,4 +1,4 @@
-AgentLeak 0.36.0 · language: de · tier: fast (deterministic: regex + dictionaries)
+AgentLeak 0.38.0 · language: de · tier: fast (deterministic: regex + dictionaries)
 Not run: presidio, semantic judge.
 Ground truth: made-up labelled German values in scripts/detection_quality_de.json.
 

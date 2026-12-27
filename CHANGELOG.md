@@ -6,16 +6,24 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-27
+
 ### Added
 
 - [LangSmith](docs/integrations.md#langsmith) support for run trees and flat
   JSON or JSONL exports. Score each trace separately with `agentleak import`,
   inspect one in Analyze, or use `privacy_evaluator` in a LangSmith experiment.
-
+- The OpenAI Agents SDK adapter accepts completed results with tool calls,
+  outputs and handoffs through `trace_from_agents_result`.
+- Detection covers Pinecone, Tavily, Firecrawl and E2B keys. Traces containing
+  these credentials can receive lower privacy scores.
+- The [German evaluation](docs/detection-quality-de.md) measures recall on
+  synthetic values and checks false positives on benign sentences.
 - Administrators can monitor CPU and resident memory, load or unload local PII workers, and persist per-engine thread and timeout settings without restarting the server.
 
 ### Fixed
 
+- The regex safety check now detects nested repetitions inside atomic groups.
 - The arguments in an OpenInference `TOOL` span were not read when the span also had
   `tool.parameters`. The OpenAI Agents SDK, CrewAI, LlamaIndex and smolagents
   instrumentors put the tool's schema there, so a value the agent sent to the tool was

@@ -1,5 +1,5 @@
 {
-  "software_version": "0.36.0",
+  "software_version": "0.38.0",
   "language": "de",
   "detector_tier": "fast (deterministic: regex + dictionaries)",
   "tiers_not_run": [

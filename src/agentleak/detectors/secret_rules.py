@@ -194,7 +194,7 @@ RULES: tuple[SecretRule, ...] = (
                hints=('pcsk_', 'pckey_')),
     # Tavily documents the tvly- prefix only; the body stays bounded.
     SecretRule("tavily_api_key", "Tavily", "api_key",
-               _r(r"tvly-[A-Za-z0-9][A-Za-z0-9_-]{19,79}"), 0.93,
+               _r(r"tvly-[A-Za-z0-9_-]{20,80}"), 0.93,
                hints=('tvly-',)),
     # Firecrawl keys are fc- followed by a UUID with the dashes removed:
     # 32 hexadecimal characters (apps/api/src/lib/parseApi.ts).

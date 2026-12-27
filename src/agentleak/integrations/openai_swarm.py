@@ -30,6 +30,7 @@ from typing import Any
 
 from ..core.trace import Trace
 from ._native import arguments, field
+from ._native import content as sdk_content
 
 
 def _text(content: Any) -> Any:
@@ -42,7 +43,7 @@ def _text(content: Any) -> Any:
 
 def _content_of(msg: Any) -> Any:
     value = field(msg, "content", "")
-    return _text(value) or value
+    return value if isinstance(msg, dict) else _text(value) or value
 
 
 def _role_of(msg: Any) -> str:
@@ -155,8 +156,8 @@ def trace_from_messages(
         if raw_type == "function_call_output" or item_type == "tool_call_output_item":
             output = field(msg, "output", field(raw, "output", ""))
             trace.add_event(
-                channel="tool_response", content=output if output is not None else "",
-                source=str(field(raw, "call_id", "tool")), target="agent",
+                channel="tool_response", content=sdk_content(output),
+                source=str(field(raw, "call_id", "tool")), target=str(agent_sender or "agent"),
                 metadata={"origin": "agents_sdk"},
             )
             continue
