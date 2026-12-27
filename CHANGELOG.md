@@ -16,6 +16,11 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   escapes when the kernel held them as a string, as its OpenAI and Azure connectors do.
   It now records the values, so an accented name or an identifier on its own line is
   found. Scores of runs captured with it can change.
+- Some repetitive texts took far too long to analyze, because the time grew with the
+  square of their length or faster: a page of "444 444 444", many `BEGIN PRIVATE KEY`
+  lines without an `END`, a run of `<` in a secret, or a credential repeated thousands of
+  times. The time now grows with the length. What is found does not change, except that
+  an amount of more than seven groups of digits is no longer read as one salary.
 
 ## [0.38.0] - 2026-12-27
 
