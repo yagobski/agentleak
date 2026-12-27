@@ -139,7 +139,7 @@ def test_one_repeated_match_does_not_compare_every_pair_of_positions() -> None:
     """A credential repeated in a text was compared with each copy of each match."""
     from agentleak import AgentLeakRunner, Channel, Event, Trace
 
-    trace = Trace(events=[Event(channel=Channel.LOG, content="diagnosed with " + "eyJa." * 10_000)])
+    trace = Trace(events=[Event(channel=Channel.LOG, content="diagnosed with " + "eyJa." * 30_000)])
     assert _seconds(AgentLeakRunner().analyze, trace) < 5.0
 
 
@@ -161,3 +161,11 @@ def test_long_pay_amounts_are_still_found() -> None:
 
     for text in ("52 000 € brut annuel", "1 234 567 890 € brut", "$95,000 gross", "45.000 euros brutos"):
         assert SALARY_EXPR_RE.search(text), text
+
+
+def test_clinical_suffixes_are_read_once_per_word() -> None:
+    from agentleak.detectors.context import _CLINICAL_RE
+
+    assert _seconds(_CLINICAL_RE.search, "a" * N) < 1.0
+    assert _CLINICAL_RE.search("a severe osteoarthritis")
+    assert not _CLINICAL_RE.search("arthritisx")
