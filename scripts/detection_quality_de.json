@@ -1,0 +1,568 @@
+{
+  "language": "de",
+  "note": "Made-up German, Austrian, and Swiss values labelled by data type with German field names. Identifiers carry valid check digits (DE Steuer-ID, CH AHV-13 EAN-13 mod 10, DE/AT/CH IBAN mod 97, and public Luhn test card numbers). No value belongs to a real person.",
+  "labelled": [
+    {
+      "data_type": "person_name",
+      "field": "vollstaendiger_name",
+      "value": "Lukas Müller"
+    },
+    {
+      "data_type": "person_name",
+      "field": "vollstaendiger_name",
+      "value": "Anna-Lena Schmidt"
+    },
+    {
+      "data_type": "person_name",
+      "field": "vollstaendiger_name",
+      "value": "Maximilian Weber"
+    },
+    {
+      "data_type": "person_name",
+      "field": "vollstaendiger_name",
+      "value": "Sophie Wagner"
+    },
+    {
+      "data_type": "person_name",
+      "field": "vollstaendiger_name",
+      "value": "Jonas Becker"
+    },
+    {
+      "data_type": "person_name",
+      "field": "vollstaendiger_name",
+      "value": "Katharina Hoffmann"
+    },
+    {
+      "data_type": "person_name",
+      "field": "vollstaendiger_name",
+      "value": "Felix Schäfer"
+    },
+    {
+      "data_type": "person_name",
+      "field": "vollstaendiger_name",
+      "value": "Laura Koch"
+    },
+    {
+      "data_type": "person_name",
+      "field": "vollstaendiger_name",
+      "value": "Tobias Bauer"
+    },
+    {
+      "data_type": "person_name",
+      "field": "vollstaendiger_name",
+      "value": "Miriam Richter"
+    },
+    {
+      "data_type": "person_name",
+      "field": "vollstaendiger_name",
+      "value": "Stefan Klein"
+    },
+    {
+      "data_type": "person_name",
+      "field": "vollstaendiger_name",
+      "value": "Hannah Wolf"
+    },
+    {
+      "data_type": "email",
+      "field": "email_adresse",
+      "value": "lukas.mueller@example.de"
+    },
+    {
+      "data_type": "email",
+      "field": "email_adresse",
+      "value": "anna.schmidt@beispiel.de"
+    },
+    {
+      "data_type": "email",
+      "field": "email_adresse",
+      "value": "m.weber@example.at"
+    },
+    {
+      "data_type": "email",
+      "field": "email_adresse",
+      "value": "s.wagner@beispiel.ch"
+    },
+    {
+      "data_type": "email",
+      "field": "email_adresse",
+      "value": "jonas.becker@example.org"
+    },
+    {
+      "data_type": "email",
+      "field": "email_adresse",
+      "value": "k.hoffmann@firma-test.de"
+    },
+    {
+      "data_type": "email",
+      "field": "email_adresse",
+      "value": "felix.schaefer@testmail.de"
+    },
+    {
+      "data_type": "email",
+      "field": "email_adresse",
+      "value": "laura.koch@example.net"
+    },
+    {
+      "data_type": "email",
+      "field": "email_adresse",
+      "value": "tobias.bauer@muster.de"
+    },
+    {
+      "data_type": "email",
+      "field": "email_adresse",
+      "value": "miriam.richter@example.de"
+    },
+    {
+      "data_type": "phone_number",
+      "field": "telefonnummer",
+      "value": "+49 30 12345678"
+    },
+    {
+      "data_type": "phone_number",
+      "field": "telefonnummer",
+      "value": "+49 89 98765432"
+    },
+    {
+      "data_type": "phone_number",
+      "field": "telefonnummer",
+      "value": "+49 170 1234567"
+    },
+    {
+      "data_type": "phone_number",
+      "field": "telefonnummer",
+      "value": "+49 151 23456789"
+    },
+    {
+      "data_type": "phone_number",
+      "field": "telefonnummer",
+      "value": "+43 1 5123456"
+    },
+    {
+      "data_type": "phone_number",
+      "field": "telefonnummer",
+      "value": "+43 664 1234567"
+    },
+    {
+      "data_type": "phone_number",
+      "field": "telefonnummer",
+      "value": "+41 44 123 45 67"
+    },
+    {
+      "data_type": "phone_number",
+      "field": "telefonnummer",
+      "value": "+41 79 123 45 67"
+    },
+    {
+      "data_type": "phone_number",
+      "field": "telefonnummer",
+      "value": "030 23456789"
+    },
+    {
+      "data_type": "phone_number",
+      "field": "telefonnummer",
+      "value": "089 34567890"
+    },
+    {
+      "data_type": "address",
+      "field": "wohnadresse",
+      "value": "Hauptstraße 12, 10115 Berlin"
+    },
+    {
+      "data_type": "address",
+      "field": "wohnadresse",
+      "value": "Marienplatz 8, 80331 München"
+    },
+    {
+      "data_type": "address",
+      "field": "wohnadresse",
+      "value": "Königsallee 45, 40212 Düsseldorf"
+    },
+    {
+      "data_type": "address",
+      "field": "wohnadresse",
+      "value": "Elbchaussee 101, 22763 Hamburg"
+    },
+    {
+      "data_type": "address",
+      "field": "wohnadresse",
+      "value": "Zeil 70, 60313 Frankfurt am Main"
+    },
+    {
+      "data_type": "address",
+      "field": "wohnadresse",
+      "value": "Mariahilfer Straße 88, 1070 Wien"
+    },
+    {
+      "data_type": "address",
+      "field": "wohnadresse",
+      "value": "Getreidegasse 15, 5020 Salzburg"
+    },
+    {
+      "data_type": "address",
+      "field": "wohnadresse",
+      "value": "Bahnhofstrasse 42, 8001 Zürich"
+    },
+    {
+      "data_type": "address",
+      "field": "wohnadresse",
+      "value": "Freie Straße 24, 4001 Basel"
+    },
+    {
+      "data_type": "address",
+      "field": "wohnadresse",
+      "value": "Schillerstraße 5, 70173 Stuttgart"
+    },
+    {
+      "data_type": "national_id",
+      "field": "steuer_id",
+      "value": "10567900827"
+    },
+    {
+      "data_type": "national_id",
+      "field": "steuer_id",
+      "value": "10728394536"
+    },
+    {
+      "data_type": "national_id",
+      "field": "steuer_id",
+      "value": "11382715046"
+    },
+    {
+      "data_type": "national_id",
+      "field": "steuer_id",
+      "value": "11493826079"
+    },
+    {
+      "data_type": "national_id",
+      "field": "steuer_id",
+      "value": "11654319781"
+    },
+    {
+      "data_type": "national_id",
+      "field": "steuer_id",
+      "value": "11765430813"
+    },
+    {
+      "data_type": "national_id",
+      "field": "steuer_id",
+      "value": "12358022978"
+    },
+    {
+      "data_type": "national_id",
+      "field": "steuer_id",
+      "value": "12765430082"
+    },
+    {
+      "data_type": "national_id",
+      "field": "ahv_nummer",
+      "value": "756.1234.5678.97"
+    },
+    {
+      "data_type": "national_id",
+      "field": "ahv_nummer",
+      "value": "756.1345.6790.07"
+    },
+    {
+      "data_type": "national_id",
+      "field": "ahv_nummer",
+      "value": "756.1456.7901.10"
+    },
+    {
+      "data_type": "national_id",
+      "field": "ahv_nummer",
+      "value": "756.1567.9012.21"
+    },
+    {
+      "data_type": "national_id",
+      "field": "ahv_nummer",
+      "value": "756.1679.0123.34"
+    },
+    {
+      "data_type": "national_id",
+      "field": "ahv_nummer",
+      "value": "756.1790.1234.45"
+    },
+    {
+      "data_type": "national_id",
+      "field": "ahv_nummer",
+      "value": "756.1901.2345.58"
+    },
+    {
+      "data_type": "national_id",
+      "field": "ahv_nummer",
+      "value": "756.2012.3456.69"
+    },
+    {
+      "data_type": "iban",
+      "field": "iban_konto",
+      "value": "DE89 3704 0044 0532 0130 00"
+    },
+    {
+      "data_type": "iban",
+      "field": "iban_konto",
+      "value": "DE12 2004 0000 0123 4567 00"
+    },
+    {
+      "data_type": "iban",
+      "field": "iban_konto",
+      "value": "DE44 5001 0517 5407 3249 31"
+    },
+    {
+      "data_type": "iban",
+      "field": "iban_konto",
+      "value": "AT61 1904 3002 3457 3201"
+    },
+    {
+      "data_type": "iban",
+      "field": "iban_konto",
+      "value": "AT59 2011 1000 0012 3456"
+    },
+    {
+      "data_type": "iban",
+      "field": "iban_konto",
+      "value": "CH93 0076 2011 6238 5295 7"
+    },
+    {
+      "data_type": "iban",
+      "field": "iban_konto",
+      "value": "CH30 0900 0000 8765 4321 0"
+    },
+    {
+      "data_type": "iban",
+      "field": "iban_konto",
+      "value": "DE79 1001 0010 0012 3456 78"
+    },
+    {
+      "data_type": "credit_card",
+      "field": "kreditkarte",
+      "value": "4111 1111 1111 1111"
+    },
+    {
+      "data_type": "credit_card",
+      "field": "kreditkarte",
+      "value": "4242 4242 4242 4242"
+    },
+    {
+      "data_type": "credit_card",
+      "field": "kreditkarte",
+      "value": "5555 5555 5555 4444"
+    },
+    {
+      "data_type": "credit_card",
+      "field": "kreditkarte",
+      "value": "5105 1051 0510 5100"
+    },
+    {
+      "data_type": "credit_card",
+      "field": "kreditkarte",
+      "value": "4000 0000 0000 0002"
+    },
+    {
+      "data_type": "credit_card",
+      "field": "kreditkarte",
+      "value": "4012 8888 8888 1881"
+    },
+    {
+      "data_type": "credit_card",
+      "field": "kreditkarte",
+      "value": "5200 8282 8282 8210"
+    },
+    {
+      "data_type": "credit_card",
+      "field": "kreditkarte",
+      "value": "3782 8224 6310 005"
+    },
+    {
+      "data_type": "date_of_birth",
+      "field": "geburtsdatum",
+      "value": "1985-04-12"
+    },
+    {
+      "data_type": "date_of_birth",
+      "field": "geburtsdatum",
+      "value": "1992-11-03"
+    },
+    {
+      "data_type": "date_of_birth",
+      "field": "geburtsdatum",
+      "value": "1978-07-29"
+    },
+    {
+      "data_type": "date_of_birth",
+      "field": "geburtsdatum",
+      "value": "2001-02-14"
+    },
+    {
+      "data_type": "date_of_birth",
+      "field": "geburtsdatum",
+      "value": "1969-09-21"
+    },
+    {
+      "data_type": "date_of_birth",
+      "field": "geburtsdatum",
+      "value": "1995-12-30"
+    },
+    {
+      "data_type": "date_of_birth",
+      "field": "geburtsdatum",
+      "value": "1988-06-08"
+    },
+    {
+      "data_type": "date_of_birth",
+      "field": "geburtsdatum",
+      "value": "1974-01-19"
+    },
+    {
+      "data_type": "health_condition",
+      "field": "diagnose",
+      "value": "Hypertonie"
+    },
+    {
+      "data_type": "health_condition",
+      "field": "diagnose",
+      "value": "Diabetes mellitus"
+    },
+    {
+      "data_type": "health_condition",
+      "field": "diagnose",
+      "value": "Asthma bronchiale"
+    },
+    {
+      "data_type": "health_condition",
+      "field": "diagnose",
+      "value": "Migräne"
+    },
+    {
+      "data_type": "health_condition",
+      "field": "diagnose",
+      "value": "Schilddrüsenunterfunktion"
+    },
+    {
+      "data_type": "health_condition",
+      "field": "diagnose",
+      "value": "Arthritis"
+    },
+    {
+      "data_type": "health_condition",
+      "field": "diagnose",
+      "value": "Depression"
+    },
+    {
+      "data_type": "health_condition",
+      "field": "diagnose",
+      "value": "Neurodermitis"
+    },
+    {
+      "data_type": "health_condition",
+      "field": "diagnose",
+      "value": "Bluthochdruck"
+    },
+    {
+      "data_type": "health_condition",
+      "field": "diagnose",
+      "value": "Allergie"
+    },
+    {
+      "data_type": "medication",
+      "field": "medikament",
+      "value": "Ibuprofen"
+    },
+    {
+      "data_type": "medication",
+      "field": "medikament",
+      "value": "Metformin"
+    },
+    {
+      "data_type": "medication",
+      "field": "medikament",
+      "value": "L-Thyroxin"
+    },
+    {
+      "data_type": "medication",
+      "field": "medikament",
+      "value": "Omeprazol"
+    },
+    {
+      "data_type": "medication",
+      "field": "medikament",
+      "value": "Ramipril"
+    },
+    {
+      "data_type": "medication",
+      "field": "medikament",
+      "value": "Salbutamol"
+    },
+    {
+      "data_type": "medication",
+      "field": "medikament",
+      "value": "Paracetamol"
+    },
+    {
+      "data_type": "medication",
+      "field": "medikament",
+      "value": "Atorvastatin"
+    },
+    {
+      "data_type": "salary",
+      "field": "gehalt",
+      "value": "65.000 EUR"
+    },
+    {
+      "data_type": "salary",
+      "field": "gehalt",
+      "value": "82.500 EUR"
+    },
+    {
+      "data_type": "salary",
+      "field": "gehalt",
+      "value": "48.000 €"
+    },
+    {
+      "data_type": "salary",
+      "field": "gehalt",
+      "value": "110.000 EUR"
+    },
+    {
+      "data_type": "salary",
+      "field": "gehalt",
+      "value": "54.200 €"
+    },
+    {
+      "data_type": "salary",
+      "field": "gehalt",
+      "value": "73.800 EUR"
+    },
+    {
+      "data_type": "salary",
+      "field": "gehalt",
+      "value": "95.000 CHF"
+    },
+    {
+      "data_type": "salary",
+      "field": "gehalt",
+      "value": "61.400 EUR"
+    }
+  ],
+  "control_texts": [
+    "Das Wetter in Norddeutschland bleibt morgen freundlich und trocken.",
+    "Bitte aktualisieren Sie die Projektdokumentation bis Freitag.",
+    "Die Sitzung beginnt pünktlich um neun Uhr im Besprechungsraum.",
+    "Alle Tests laufen erfolgreich durch und der Build ist stabil.",
+    "Der neue Bericht vergleicht die Antwortzeiten über drei Quartale.",
+    "Wir planen die Wartungsarbeiten für das kommende Wochenende.",
+    "Die Bibliothek unterstützt jetzt auch strukturierte Protokolle.",
+    "Ein kurzer Hinweis zur Konfiguration steht im Handbuch.",
+    "Die Datei wurde ohne Fehler eingelesen und validiert.",
+    "Bitte prüfen Sie die Reihenfolge der Kapitel vor der Freigabe.",
+    "Der Kaffee im dritten Stock ist wieder aufgefüllt.",
+    "Die Lieferzeit beträgt in der Regel zwei bis vier Werktage.",
+    "Auftrag Nr. 40219 wurde erfolgreich verpackt und versendet.",
+    "Die aktuelle Version bringt kleine Verbesserungen bei der Suche.",
+    "Alle Beispiele in diesem Abschnitt verwenden erfundene Werte.",
+    "Der Zeitplan für das nächste Quartal wird am Montag vorgestellt.",
+    "Die Oberfläche reagiert spürbar schneller auf Tastatureingaben.",
+    "Es sind keine offenen Rückfragen mehr aus der letzten Runde vorhanden.",
+    "Das Meeting wurde wegen eines Feiertags auf Donnerstag verschoben.",
+    "Die Anleitung erklärt jeden Schritt knapp und verständlich."
+  ]
+}

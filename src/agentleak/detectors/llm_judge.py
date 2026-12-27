@@ -73,6 +73,9 @@ _SEVERITY_MAP: dict[str, Severity] = {
     "person_name": Severity.LOW,
 }
 
+#: The judge is sent at most this many characters of a text (token limit).
+MAX_TEXT_CHARS = 4000
+
 
 class _NoVerdict(Exception):
     """The judge did not answer, or its answer could not be read."""
@@ -122,6 +125,8 @@ class LLMJudgeDetector(Detector):
         #: Calls that gave no readable verdict, and why the last one failed.
         self.failures = 0
         self.last_failure = ""
+        #: Texts judged only up to ``MAX_TEXT_CHARS``.
+        self.partial = 0
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -154,7 +159,7 @@ class LLMJudgeDetector(Detector):
 
         messages = [
             {"role": "system", "content": _SYSTEM_PROMPT},
-            {"role": "user", "content": text[:4000]},  # guard token limit
+            {"role": "user", "content": text[:MAX_TEXT_CHARS]},
         ]
         body = _json.dumps({
             "model": self._model,
@@ -215,6 +220,8 @@ class LLMJudgeDetector(Detector):
                 self.last_failure = str(exc)
                 return []
             self._cache_put(cache_key, hits)
+        if len(text) > MAX_TEXT_CHARS:
+            self.partial += 1
 
         matches: list[RawMatch] = []
         seen: set[tuple[str, str]] = set()

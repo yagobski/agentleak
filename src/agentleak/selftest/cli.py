@@ -140,7 +140,7 @@ def register(app: typer.Typer) -> None:
         trace_format: str | None = typer.Option(
             None, "--trace-format",
             help="Skip auto-detection: agentleak_trace, agentleak_events, openai_chat, "
-                 "openai_responses, claude_code, otel_genai, otel_openinference, agent_steps.",
+                 "openai_responses, claude_code, langsmith, otel_genai, otel_openinference, agent_steps.",
         ),
         cmd: str | None = typer.Option(
             None, "--cmd",

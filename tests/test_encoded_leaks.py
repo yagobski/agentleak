@@ -249,6 +249,21 @@ def test_added_decoders_leave_benign_text_alone(text):
     assert analyze(trace).findings == []
 
 
+@pytest.mark.parametrize(
+    "escaped, char",
+    [
+        ("\\ud83d\\ude00", "\U0001f600"),  # an emoji, as JSON writes it
+        ("\\ud83d", "\ufffd"),  # half of one, from a value cut short
+    ],
+)
+def test_unicode_escapes_never_leave_a_surrogate_in_a_finding(escaped, char):
+    content = f"request body: password={escaped}hunter2xyz9Q"
+    assert [v.text for v in decoded_views(content)] == [f"password={char}hunter2xyz9Q"]
+    result = analyze(_trace(("worker", content)))
+    assert f"{char}hunter2xyz9Q" in {f.matched_value for f in result.findings}
+    json.dumps(result.to_dict(), ensure_ascii=False).encode()  # raises on a surrogate
+
+
 def test_decompression_is_bounded():
     bomb = base64.b64encode(__import__("gzip").compress(b"a" * (8 << 20), mtime=0)).decode()
     views = decoded_views("blob=" + bomb)

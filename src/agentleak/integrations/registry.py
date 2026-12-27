@@ -92,6 +92,18 @@ with agentleak.watch({p!r}) as run:
 print(run.report.risk_index, run.report.verdict)"""
 
 
+def _langsmith(p: str) -> str:
+    return f"""{_HEAD}
+import agentleak
+from agentleak.integrations.langsmith import trace_from_run
+
+# Pass a completed LangSmith Run with child_runs or a list of runs for one trace.
+with agentleak.watch({p!r}) as run:
+    run.ingest(trace_from_run(langsmith_run))
+
+print(run.report.risk_index, run.report.verdict)"""
+
+
 def _crewai(p: str) -> str:
     return f"""{_HEAD}
 import agentleak
@@ -296,6 +308,7 @@ for _fw in (
     AgentFramework("generic", "Generic / SDK", _generic),
     AgentFramework("langchain", "LangChain", _langchain),
     AgentFramework("langgraph", "LangGraph", _langgraph),
+    AgentFramework("langsmith", "LangSmith", _langsmith),
     AgentFramework("crewai", "CrewAI", _crewai),
     AgentFramework("autogen", "AutoGen", _autogen),
     AgentFramework("openai_swarm", "OpenAI Swarm / Agents SDK", _openai_swarm),

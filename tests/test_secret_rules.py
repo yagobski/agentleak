@@ -38,6 +38,23 @@ def test_every_format_is_found_with_its_type(rule, data_type, token) -> None:
                for m in found if m.data_type == data_type), [(m.data_type, m.rule) for m in found]
 
 
+# Prefix present, but the body is too short or outside the documented
+# alphabet. Concatenated like the samples so no token-shaped literal is stored.
+LOOKALIKES = {
+    "pinecone_api_key": "pc" + "sk_" + "abc123",
+    "tavily_api_key": "tv" + "ly-" + "short",
+    "firecrawl_api_key": "f" + "c-" + "z" * 32,
+    "e2b_api_key": "e" + "2b_" + "a" * 12,
+}
+
+
+@pytest.mark.parametrize("rule", LOOKALIKES, ids=LOOKALIKES)
+def test_each_new_rule_finds_its_sample_and_rejects_its_lookalike(rule: str) -> None:
+    token = next(token for sample_rule, _, token in SAMPLES if sample_rule == rule)
+    assert rule in {m.rule for m in SecretsDetector().detect(f"config value {token} end")}
+    assert SecretsDetector().detect(f"config value {LOOKALIKES[rule]} end") == []
+
+
 def test_every_provider_rule_has_a_sample() -> None:
     sampled = set(secret_samples.BUILDERS)
     missing = {r.rule for r in RULES} - sampled - {"putty_private_key"}

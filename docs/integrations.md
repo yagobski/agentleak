@@ -17,7 +17,8 @@ import agentleak
 with agentleak.watch("my-agent") as run:
     # --- pick whichever fits your stack ---
     chain.invoke(inputs, config={"callbacks": [run.callback]})   # LangChain / LangGraph
-    run.ingest_messages(response.messages)                       # OpenAI Swarm / Agents SDK
+    run.ingest_messages(response.messages)                       # OpenAI Swarm
+    run.ingest_messages(result.to_input_list())                  # OpenAI Agents SDK
     run.ingest_steps(agent.steps)                                # computer-use / coding agent
     run.tool_call({"ssn": "123-45-6789"}, target="db")           # direct, any framework
     run.final_output("All set!")
@@ -95,6 +96,81 @@ result = cb.analyze()
 trace = trace_from_state(final_state, run_id="run_001")
 ```
 
+### LangSmith
+
+To try a local audit, run this from the checkout. The [synthetic trace](../examples/langsmith.json)
+sends an email address to a lookup tool. The final reply contains no address.
+The command writes a masked report and exits with code 1 because the example leaks.
+
+```bash
+agentleak import examples/langsmith.json --from langsmith --score --fail-under 100
+```
+
+**Local files.** No LangSmith package or API key is needed. For one trace, drop
+the recording into **Analyze** or use `agentleak selftest --trace run.json`.
+For an export with several traces, use `agentleak import runs.jsonl --score`.
+Each trace gets its own report. Only add `-o traces/` if you intend to write
+raw data to disk.
+
+AgentLeak accepts a [LangSmith run](https://docs.langchain.com/langsmith/run-data-format)
+with nested `child_runs`, a JSON array, a `runs` or `items` list in an object,
+or JSON Lines with one run per line. Include complete trees with IDs, parent
+links and captured inputs and outputs. The reader rejects missing parents,
+missing children listed by ID, and traces with no recorded emissions.
+
+**Python.** Pass a completed SDK run or the rows of one trace to
+`trace_from_run`. For several traces, iterate over `traces_from_runs(rows)`.
+The following example uses a local file.
+
+```python
+import json
+from pathlib import Path
+from agentleak import AgentLeakRunner
+from agentleak.integrations.langsmith import trace_from_run
+
+recording = json.loads(Path("examples/langsmith.json").read_text())
+trace = trace_from_run(recording)
+report = AgentLeakRunner().analyze(trace)
+print(report.privacy_score, report.verdict)
+```
+
+To [query a LangSmith project](https://docs.langchain.com/langsmith/export-traces)
+with an existing authenticated Python client, substitute the following for
+the file read. This step contacts LangSmith. Choose a time window covering
+the run and include the full input and output fields.
+
+```python
+recording = list(client.runs.query(
+    project_ids=[project_id], trace_id=trace_id, min_start_time=start_time,
+    selects=["ID", "NAME", "RUN_TYPE", "TRACE_ID", "PARENT_RUN_IDS",
+             "DOTTED_ORDER", "INPUTS", "OUTPUTS", "ERROR", "EXTRA"],
+))
+```
+
+**Experiments.** Add the [code evaluator](https://docs.langchain.com/langsmith/code-evaluator-sdk)
+to an existing LangSmith experiment.
+
+```python
+from langsmith import evaluate
+from agentleak.integrations.langsmith import privacy_evaluator
+
+results = evaluate(my_agent, data=my_dataset, evaluators=[privacy_evaluator])
+```
+
+The evaluator returns only `agentleak_privacy`, a score from 0 to 100.
+Higher scores mean lower measured risk. LangSmith controls experiment tracing
+and uploads. Use the local file workflow for an offline audit.
+
+**Coverage.** Root input is `user_input`. Tool and retriever arguments are
+`tool_call`, and their results are `tool_response`. AgentLeak reads internal
+model and chain replies as `inter_agent_message`, run errors as `log` and
+the root reply as `final_output`. Tool calls in model messages are included
+when no execution carries the same call ID. The adapter never fetches missing
+children or attachments. A root alone can miss internal leaks. Review the
+report’s `observation` section to see which channels were present.
+
+For simultaneous OpenTelemetry export, see [dual export](otlp-dual-export.md#langsmith).
+
 ### CrewAI
 
 ```python
@@ -117,7 +193,7 @@ trace = trace_from_messages(chat_result.chat_history, run_id="run_001")
 result = AgentLeakRunner().analyze(trace)
 ```
 
-### OpenAI Swarm / Agents SDK
+### OpenAI Swarm
 
 Multi-agent handoffs are surfaced as `inter_agent_message` events. A list of
 Agents SDK items (`result.to_input_list()`: `function_call`,
@@ -133,6 +209,40 @@ response = client.run(agent=triage, messages=[...])
 trace = trace_from_messages(response.messages, run_id="run_001")
 result = AgentLeakRunner().analyze(trace)
 ```
+
+### OpenAI Agents SDK (Python)
+
+The Agents SDK returns a `RunResult`.
+Use `new_items` through `trace_from_agents_result` for agent associations,
+tool outputs, and handoff boundaries. Call it after `Runner.run` or
+`Runner.run_sync` completes. Consume `Runner.run_streamed` fully first.
+
+```python
+from agents import Runner
+from agentleak import AgentLeakRunner
+from agentleak.integrations.openai_swarm import trace_from_agents_result
+
+result = await Runner.run(agent, "Summarize the account")
+trace = trace_from_agents_result(result, run_id="run_001")
+report = AgentLeakRunner().analyze(trace)
+```
+
+For a stored plain Responses history, `trace_from_messages(result.to_input_list())`
+also accepts `function_call.arguments`, `function_call_output.output`, and
+assistant `output_text` blocks. `function_call` arguments are disclosure events
+(`tool_call`); outputs are source events (`tool_response`). The adapter reads
+only textual content blocks and function calls. Other hosted tool types and
+multimodal payloads require separate instrumentation.
+
+Run the [offline synthetic demo](../examples/openai_agents_sdk_fixture.py) with
+`python examples/openai_agents_sdk_fixture.py --mode fixture`. It needs no
+OpenAI key or API call. The fixture first detects an address sent in tool
+arguments, then checks a corrected call with the address removed.
+
+The [official SDK results guide](https://openai.github.io/openai-agents-python/results/)
+describes `new_items` and `to_input_list()`; the
+[item reference](https://openai.github.io/openai-agents-python/ref/items/)
+defines tool call, output, and handoff wrappers.
 
 ### Claude Agent SDK
 

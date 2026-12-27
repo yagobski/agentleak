@@ -56,6 +56,9 @@ def _nested(items: Any) -> bool:
         elif name == "SUBPATTERN":
             if _nested(arg[-1]):
                 return True
+        elif name == "ATOMIC_GROUP":
+            if _nested(arg):
+                return True
         elif name == "BRANCH":
             if any(_nested(b) for b in arg[1]):
                 return True
