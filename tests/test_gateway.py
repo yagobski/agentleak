@@ -159,7 +159,7 @@ def test_the_evidence_log_never_contains_the_value(gateway) -> None:
         recipient="analytics",
         purpose="metrics",
     )
-    raw = gateway.log.path.read_text()
+    raw = gateway.log.path.read_text(encoding="utf-8")
     assert "123-456-789" not in raw
     assert "Type 2 diabetes" not in raw
     assert "sin" in raw  # the *type* is recorded, and must be

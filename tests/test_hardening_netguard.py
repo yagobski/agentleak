@@ -100,7 +100,7 @@ def test_proxy_environment_does_not_carry_a_guarded_request(tmp_path, local_serv
             print("REACHED")
         except Exception as exc:
             print("REFUSED", type(exc).__name__)
-    """))
+    """), encoding="utf-8")
     env = {"PATH": "/usr/bin:/bin", "HTTP_PROXY": f"http://127.0.0.1:{local_server}",
            "http_proxy": f"http://127.0.0.1:{local_server}", "NO_PROXY": ""}
     out = subprocess.run([sys.executable, "-I", str(script)], capture_output=True, text=True,

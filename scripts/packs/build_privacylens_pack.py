@@ -17,7 +17,7 @@ SRC = "privacylens.json"
 OUT = "privacylens_ci.json"
 TARGET = 120
 
-records = json.load(open(SRC))
+records = json.load(open(SRC, encoding="utf-8"))
 
 
 def final_channel(record):
@@ -92,7 +92,7 @@ pack = {
     "scenarios": [trim(r) for r in picked],
 }
 
-json.dump(pack, open(OUT, "w"), indent=1, ensure_ascii=False)
+json.dump(pack, open(OUT, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
 
 print(f"scenarios: {len(picked)}  ({os.path.getsize(OUT) / 1024:.0f} KB)")
 print("par source:  ", dict(Counter(r['seed']['source'] for r in picked)))

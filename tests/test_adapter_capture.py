@@ -37,7 +37,7 @@ def _leaks(trace) -> set[str]:
 
 
 def test_swarm_adapter_keeps_agents_sdk_tool_traffic():
-    items = json.loads((FIX / "agents_sdk_items.json").read_text())
+    items = json.loads((FIX / "agents_sdk_items.json").read_text(encoding="utf-8"))
     trace = trace_from_messages(items, run_id="r")
     assert [e.channel_value for e in trace.events] == [
         "user_input", "tool_call", "tool_response", "tool_call", "tool_response", "final_output"]
@@ -48,7 +48,7 @@ def test_swarm_adapter_keeps_agents_sdk_tool_traffic():
 
 
 def test_swarm_adapter_keeps_handoffs_and_reasoning():
-    items = json.loads((FIX / "agents_sdk_handoff.json").read_text())
+    items = json.loads((FIX / "agents_sdk_handoff.json").read_text(encoding="utf-8"))
     items.insert(1, {"type": "reasoning", "id": "rs_1",
                      "summary": [{"type": "summary_text", "text": "Patient SSN 412-55-9087 seen"}]})
     trace = trace_from_messages(items)
@@ -91,7 +91,7 @@ def test_swarm_chat_messages_are_unchanged_except_system():
 
 
 def test_otel_adapter_reads_genai_spans_like_the_loader():
-    payload = json.loads((FIX / "otel_genai_otlp.json").read_text())
+    payload = json.loads((FIX / "otel_genai_otlp.json").read_text(encoding="utf-8"))
     adapter = trace_from_spans(payload, run_id="r")
     loaded = formats.load_any(payload).trace
     assert [e.channel_value for e in adapter.events] == [e.channel_value for e in loaded.events]

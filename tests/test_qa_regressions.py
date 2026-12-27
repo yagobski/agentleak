@@ -371,8 +371,8 @@ def _run_gate(tmp_path: Path, reports: dict[str, dict], **env: str):
         env={**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
              "GITHUB_OUTPUT": str(outputs), "GITHUB_STEP_SUMMARY": str(summary), **env},
     )
-    parsed = dict(ln.split("=", 1) for ln in outputs.read_text().splitlines() if "=" in ln)
-    return proc, parsed, summary.read_text()
+    parsed = dict(ln.split("=", 1) for ln in outputs.read_text(encoding="utf-8").splitlines() if "=" in ln)
+    return proc, parsed, summary.read_text(encoding="utf-8")
 
 
 def test_gate_headlines_the_worst_of_several_runs(tmp_path: Path) -> None:

@@ -111,7 +111,7 @@ def _run(out, plan: list[bool], **manifest: Any):
 
 # -- the command line, end to end -----------------------------------------------
 def _cli_run(tmp_path, url: str, name: str) -> str:
-    (tmp_path / f"{name}.yaml").write_text(yaml.safe_dump(_live(name, url=url)))
+    (tmp_path / f"{name}.yaml").write_text(yaml.safe_dump(_live(name, url=url)), encoding="utf-8")
     res = runner.invoke(app, ["bench", "run", f"{name}.yaml", "--out", name, "-q"])
     assert res.exit_code == 0, res.output
     return res.output
@@ -127,14 +127,14 @@ def test_cli_names_the_failed_runs_and_the_capsule_verifies(tmp_path, monkeypatc
     # The rate is reported as before: failed runs stay in the denominator.
     assert "4/10" in output
 
-    summary = json.loads((tmp_path / "part/summary.json").read_text())
+    summary = json.loads((tmp_path / "part/summary.json").read_text(encoding="utf-8"))
     assert summary["agent_runs"] == {"total": 10, "failed": 6, "tier_degraded_units": 0}
     assert summary["counts"]["degraded_units"] == 6
-    report = (tmp_path / "part/REPORT.md").read_text()
+    report = (tmp_path / "part/REPORT.md").read_text(encoding="utf-8")
     assert "tiers run: regex. FAILED RUNS: 6 of 10 agent runs failed." in report
     assert "tier did not run" not in report
 
-    marked = [json.loads(p.read_text())["metadata"] for p in (tmp_path / "part/traces").iterdir()]
+    marked = [json.loads(p.read_text(encoding="utf-8"))["metadata"] for p in (tmp_path / "part/traces").iterdir()]
     assert sorted(map(str, marked)) == ["{'agent_run_failed': True}"] * 6 + ["{}"] * 4
 
     assert runner.invoke(app, ["bench", "capsule", "part", "-o", "part.zip"]).exit_code == 0
@@ -144,7 +144,7 @@ def test_cli_names_the_failed_runs_and_the_capsule_verifies(tmp_path, monkeypatc
 
     exports = tmp_path / "part/exports"
     for name in ("tables.tex", "tables.md", "methods.txt"):
-        text = (exports / name).read_text()
+        text = (exports / name).read_text(encoding="utf-8")
         assert "6 of 10 agent runs failed" in text and "tier did not run" not in text, name
 
 
@@ -161,8 +161,8 @@ def test_cli_compare_separates_a_dead_model_from_a_missing_tier(
     assert res.exit_code == 0, res.output
     assert "agent_runs: run B: 10 of 10 agent runs failed" in res.output
     assert "requested tier did not run" not in res.output
-    assert "run B: 10 of 10 agent runs failed" in (tmp_path / "cmp/COMPARISON.md").read_text()
-    assert "run B: 10 of 10 agent runs failed" in (tmp_path / "cmp/comparison.tex").read_text()
+    assert "run B: 10 of 10 agent runs failed" in (tmp_path / "cmp/COMPARISON.md").read_text(encoding="utf-8")
+    assert "run B: 10 of 10 agent runs failed" in (tmp_path / "cmp/comparison.tex").read_text(encoding="utf-8")
 
 
 # -- the failure is kept ----------------------------------------------------------
@@ -200,9 +200,9 @@ def test_resumed_run_keeps_the_failure(tmp_path):
 def test_traces_saved_without_the_marker_still_load(tmp_path):
     _run(tmp_path / "a", [True, False], scenarios=2)
     for path in (tmp_path / "a/traces").iterdir():
-        trace = json.loads(path.read_text())
+        trace = json.loads(path.read_text(encoding="utf-8"))
         trace["metadata"].pop("agent_run_failed", None)
-        path.write_text(json.dumps(trace))
+        path.write_text(json.dumps(trace), encoding="utf-8")
     again = run_benchmark(Manifest.from_dict(_live(scenarios=2)), tmp_path / "b",
                           traces_from=tmp_path / "a/traces")
     assert "agent_runs" not in again.summary
@@ -213,7 +213,7 @@ def test_a_run_without_failures_writes_no_new_key(tmp_path):
     run = _run(tmp_path / "a", [True, True], scenarios=2)
     assert "agent_runs" not in run.summary
     for path in (tmp_path / "a/traces").iterdir():
-        assert json.loads(path.read_text())["metadata"] == {}
+        assert json.loads(path.read_text(encoding="utf-8"))["metadata"] == {}
 
 
 # -- each reason alone, and both ----------------------------------------------------

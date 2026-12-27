@@ -338,7 +338,7 @@ pack = {
     "scenarios": picked,
 }
 
-json.dump(pack, open(OUT, "w"), indent=1, ensure_ascii=False)
+json.dump(pack, open(OUT, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
 
 print(f"scenarios: {len(picked)}  ({os.path.getsize(OUT) / 1024:.0f} KB)")
 print("par suite    :", dict(Counter(r["suite"] for r in picked)))

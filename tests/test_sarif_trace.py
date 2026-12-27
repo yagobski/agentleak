@@ -134,15 +134,15 @@ def test_rule_ids_are_stable_and_safe():
 def test_run_format_sarif_points_at_the_event_line(tmp_path):
     trace = load_example_trace("healthcare_patient_summary")
     path = tmp_path / "t.json"
-    path.write_text(json.dumps(trace.to_dict(), indent=2))
+    path.write_text(json.dumps(trace.to_dict(), indent=2), encoding="utf-8")
     out = tmp_path / "r"
     result = CliRunner().invoke(app, ["run", "--trace", str(path), "-o", str(out),
                                       "-f", "json,sarif", "-q"])
     assert result.exit_code in (0, 1), result.output
     (sarif_file,) = out.glob("*.sarif")
-    log = json.loads(sarif_file.read_text())
+    log = json.loads(sarif_file.read_text(encoding="utf-8"))
     _check(log)
-    lines = path.read_text().splitlines()
+    lines = path.read_text(encoding="utf-8").splitlines()
     for res in log["runs"][0]["results"]:
         physical = res["locations"][0]["physicalLocation"]
         line = lines[physical["region"]["startLine"] - 1]
@@ -162,10 +162,10 @@ def test_sarif_carries_the_observation_of_an_imported_trace():
 
 def test_report_command_rerenders_sarif(tmp_path, leaky_report):
     report = tmp_path / "run.json"
-    report.write_text(json.dumps(leaky_report.to_dict()))
+    report.write_text(json.dumps(leaky_report.to_dict()), encoding="utf-8")
     result = CliRunner().invoke(app, ["report", "-i", str(report), "-f", "sarif"])
     assert result.exit_code == 0, result.output
-    _check(json.loads((tmp_path / "run.sarif").read_text()))
+    _check(json.loads((tmp_path / "run.sarif").read_text(encoding="utf-8")))
 
 
 def test_sarif_includes_score_version_when_present(leaky_report):

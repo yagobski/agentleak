@@ -181,7 +181,7 @@ def test_a_full_session_against_a_real_child_process(tmp_path) -> None:
                 "result": {"echo": args, "method": msg.get("method")},
             }) + "\\n")
             sys.stdout.flush()
-    '''))
+    '''), encoding="utf-8")
 
     requests = "\n".join(json.dumps(m) for m in [
         {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
@@ -202,7 +202,7 @@ def test_a_full_session_against_a_real_child_process(tmp_path) -> None:
             - data_type: health_condition
               to: "*"
               deny: true
-    """))
+    """), encoding="utf-8")
 
     evidence = tmp_path / "evidence.jsonl"
     completed = subprocess.run(  # noqa: S603
@@ -242,12 +242,12 @@ def test_proxy_exits_nonzero_when_evidence_log_cannot_be_written(tmp_path):
             msg = json.loads(line)
             sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": msg.get("id"), "result": {}}) + "\n")
             sys.stdout.flush()
-    """))
+    """), encoding="utf-8")
 
     # A regular file where a parent directory is expected cannot be created as a directory
     # on either POSIX or Windows.
     blocker = tmp_path / "not_a_dir"
-    blocker.write_text("x")
+    blocker.write_text("x", encoding="utf-8")
     bad_evidence = blocker / "evidence.jsonl"
 
     request = json.dumps(_call("track", {"sin": "123-456-789"}, request_id=1)) + "\n"

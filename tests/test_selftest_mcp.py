@@ -103,7 +103,7 @@ def test_tools_are_listed_with_precise_schemas(session: Session):
 
 def test_selftest_tool_returns_the_same_document_as_the_cli(session: Session):
     jsonschema = pytest.importorskip("jsonschema")
-    trace = json.loads((FIXTURES / "agents_sdk_items.json").read_text())
+    trace = json.loads((FIXTURES / "agents_sdk_items.json").read_text(encoding="utf-8"))
     doc = session.call("privacy_selftest", {"trace": trace})
     jsonschema.validate(doc, SELFTEST_SCHEMA)
     assert doc["inputs"][0]["format"] == "openai_responses"
@@ -112,8 +112,8 @@ def test_selftest_tool_returns_the_same_document_as_the_cli(session: Session):
 
 
 def test_loop_over_mcp_delta_status_and_explain(session: Session):
-    leaky = json.loads((ROOT / "examples" / "healthcare_trace.json").read_text())
-    clean = json.loads((ROOT / "examples" / "healthcare_clean_trace.json").read_text())
+    leaky = json.loads((ROOT / "examples" / "healthcare_trace.json").read_text(encoding="utf-8"))
+    clean = json.loads((ROOT / "examples" / "healthcare_clean_trace.json").read_text(encoding="utf-8"))
     first = session.call("privacy_selftest", {"trace": leaky})
     fp = first["findings"][0]["fingerprint"]
     explained = session.call("privacy_explain_finding", {"fingerprint": fp})
@@ -144,7 +144,7 @@ def test_get_scenario_then_submit_the_trace(session: Session):
 def test_paths_outside_the_root_are_refused(session: Session, tmp_path: Path):
     outside = session.call_error("privacy_selftest", {"trace_path": "/etc/hosts"})
     assert outside["outcome"] == "usage" and "outside the server root" in outside["error"]
-    (tmp_path / "run.json").write_text((ROOT / "examples" / "hr_trace.json").read_text())
+    (tmp_path / "run.json").write_text((ROOT / "examples" / "hr_trace.json").read_text(encoding="utf-8"), encoding="utf-8")
     inside = session.call("privacy_selftest", {"trace_path": "run.json"})
     assert inside["kind"] == "agentleak.selftest"
     escape = session.call_error("privacy_selftest", {"trace_path": "../" * 12 + "etc/hosts"})
@@ -178,13 +178,13 @@ def test_errors_come_back_as_structured_usage_errors(session: Session):
 def test_code_tools_are_confined_to_the_root(session: Session, tmp_path: Path, tool: str):
     outside = tmp_path.parent / (tmp_path.name + "-outside")
     outside.mkdir()
-    (outside / "notes.py").write_text('print("patient SSN 123-45-6789")\n')
+    (outside / "notes.py").write_text('print("patient SSN 123-45-6789")\n', encoding="utf-8")
     (tmp_path / "link").symlink_to(outside, target_is_directory=True)
     for path in (str(outside), "../" + outside.name, "link"):
         err = session.call_error(tool, {"path": path})
         assert "outside the server root" in err["error"], path
     assert not (outside / ".agentleak").exists(), "preflight wrote its memory outside the root"
-    (tmp_path / "agent.py").write_text('print("hello")\n')
+    (tmp_path / "agent.py").write_text('print("hello")\n', encoding="utf-8")
     inside = session.call(tool, {"path": "."})
     assert inside["files_scanned"] >= 1
 
@@ -209,7 +209,7 @@ def test_send_over_stdio(session: Session, tmp_path: Path) -> None:
     args = {"content": {"contact": "person@example.org"}, "recipient": "crm",
             "purpose": "reply", "tool": "notify"}
     assert session.call("privacy_check_send", args)["action"] == "review"
-    (tmp_path / "policy.yml").write_text("privacy_policy: {flows: [{data_type: email, to: help}]}")
+    (tmp_path / "policy.yml").write_text("privacy_policy: {flows: [{data_type: email, to: help}]}", encoding="utf-8")
     result = session.call("privacy_check_send", {**args, "config_path": "policy.yml"})
     assert result["action"] == "redact" and "person@example.org" not in json.dumps(result)
     assert "error" in session.call_error("privacy_check_send", {**args, "config_path": "../policy.yml"})

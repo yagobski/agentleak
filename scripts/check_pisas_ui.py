@@ -68,7 +68,7 @@ def exercise(url: str, args: argparse.Namespace) -> None:
         assert done.is_visible(), failed.first.inner_text()
         with page.expect_download() as download:
             page.get_by_role("button", name="Export report").click()
-        pack = json.loads(download.value.path().read_text())["packs"][0]
+        pack = json.loads(download.value.path().read_text(encoding="utf-8"))["packs"][0]
         row = pack["runs"][0]
         assert row["mode"] == "live" and row["model"] == args.model
         assert "inter_agent_message" in row["observed"]

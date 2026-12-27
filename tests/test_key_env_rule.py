@@ -172,7 +172,8 @@ def _run_with_judge(tmp_path: Path, url: str, key_env: str) -> list[str]:
         "    enabled: true\n"
         f"    base_url: {url}\n"
         "    model: m\n"
-        f"    api_key_env: {key_env}\n"
+        f"    api_key_env: {key_env}\n",
+        encoding="utf-8",
     )
     trace = load_example_trace("healthcare_patient_summary")
     assert isinstance(trace, Trace)

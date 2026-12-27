@@ -24,7 +24,7 @@ import yaml
 
 from examples.otlp_dual_export import check
 
-PAGE = (Path(__file__).parents[1] / "docs/otlp-dual-export.md").read_text()
+PAGE = (Path(__file__).parents[1] / "docs/otlp-dual-export.md").read_text(encoding="utf-8")
 SETUP, *RECIPES = re.findall(r"```python\n(.*?)\n```", PAGE, re.DOTALL)
 CONFIGS = re.findall(r"```yaml\n(.*?)\n```", PAGE, re.DOTALL)
 BACKENDS = ["langfuse", "phoenix", "langsmith", "traceloop"]
@@ -117,7 +117,7 @@ def _collector(config, tmp_path):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     path = tmp_path / "collector.yaml"
-    path.write_text(config.replace("127.0.0.1:4318", f"127.0.0.1:{port}"))
+    path.write_text(config.replace("127.0.0.1:4318", f"127.0.0.1:{port}"), encoding="utf-8")
     cmd = [os.environ["AGENTLEAK_TEST_OTELCOL"], "--config", str(path)]
     with subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as process:
         try:

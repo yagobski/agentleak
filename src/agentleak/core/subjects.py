@@ -67,10 +67,10 @@ def _salt(path: Path) -> str:
     """
     salt_path = path.with_suffix(".salt")
     if salt_path.exists():
-        return salt_path.read_text().strip()
+        return salt_path.read_text(encoding="utf-8").strip()
     salt = os.urandom(32).hex()
     salt_path.parent.mkdir(parents=True, exist_ok=True)
-    salt_path.write_text(salt)
+    salt_path.write_text(salt, encoding="utf-8")
     try:
         salt_path.chmod(0o600)
     except OSError:  # pragma: no cover - filesystem without chmod

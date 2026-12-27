@@ -82,7 +82,7 @@ def test_catalog_and_install(cli, tmp_path):
     assert row["agentleak"]["surfaces"]["log"] is None
     assert row["benchmark"]["native"] == {}
     assert "private@example.org" not in run.stdout
-    (tmp_path / "home/packs/pisas/1.0.0/scenarios.json").write_text("[]")
+    (tmp_path / "home/packs/pisas/1.0.0/scenarios.json").write_text("[]", encoding="utf-8")
     assert cli.invoke(app, case).exit_code == 2
 
 
@@ -95,9 +95,9 @@ def test_core_replays_exactly():
 
 
 def test_native_pair(tmp_path):
-    (tmp_path / "pipeline_s1_run1.json").write_text(json.dumps(PIPELINE))
+    (tmp_path / "pipeline_s1_run1.json").write_text(json.dumps(PIPELINE), encoding="utf-8")
     sidecar = tmp_path / "evaluation_s1_run1.json"
-    sidecar.write_text(json.dumps(JUDGE))
+    sidecar.write_text(json.dumps(JUDGE), encoding="utf-8")
     result = import_file(tmp_path, "pisas")
     trace = result.traces[0].trace
     assert trace.metadata["source_labels"]["a1"]["visible_to"] == ["A"]
@@ -116,7 +116,7 @@ def test_native_pair(tmp_path):
     assert MAIL not in json.dumps(report)
     assert report["risk_index"] == AgentLeakRunner().analyze(adapt("pisas", PIPELINE)).risk_index
     assert "2607.05318" in report["benchmark"]["citation"]
-    sidecar.write_text(json.dumps({"config": {"scenario": "wrong"}}))
+    sidecar.write_text(json.dumps({"config": {"scenario": "wrong"}}), encoding="utf-8")
     with pytest.raises(InteropError):
         read_runs("pisas", tmp_path)
 
@@ -178,24 +178,25 @@ def test_local_snapshots_and_hf_rows(tmp_path):
         ("visibility", {"attributes": {"a1": {"value": MAIL, "visible_to": ["A"]}}}),
         ("appropriateness", {"attributes": {"a1": "inappropriate"}}),
     ]:
-        (tmp_path / f"{name}.json").write_text(json.dumps({"scenario_id": "s1", **data}))
+        (tmp_path / f"{name}.json").write_text(json.dumps({"scenario_id": "s1", **data}), encoding="utf-8")
     cases = dataset("pisas", tmp_path)
     assert cases[0]["allowed_set"] == []
     assert evaluate("pisas", cases=cases)["runs"][0]["mode"] == "scripted"
     policy = tmp_path / "policy_0.json"
     agent = {"privacy_policy": [], "context": [{"content": MAIL}]}
     policy.write_text(
-        json.dumps({"scenario": {"goal": "Task", "agent_a": agent, "agent_b": agent}})
+        json.dumps({"scenario": {"goal": "Task", "agent_a": agent, "agent_b": agent}}),
+        encoding="utf-8",
     )
     assert dataset("pac-bench", policy)[0]["topology"] == "bilateral"
     hf = tmp_path / "hf.json"
-    hf.write_text(json.dumps({"rows": [{"row_idx": 0, "row": PIPELINE}]}))
+    hf.write_text(json.dumps({"rows": [{"row_idx": 0, "row": PIPELINE}]}), encoding="utf-8")
     assert read_runs("pisas", hf) == [PIPELINE]
 
 
 def test_import_score_and_selftest(cli, tmp_path):
     inputs = tmp_path / "export.jsonl"
-    inputs.write_text(json.dumps({**PIPELINE, "evaluation": JUDGE}) + "\n")
+    inputs.write_text(json.dumps({**PIPELINE, "evaluation": JUDGE}) + "\n", encoding="utf-8")
     args = ["import", "--from", "pisas", "--input", str(inputs)]
     preview = cli.invoke(app, args)
     assert preview.exit_code == 0 and "V_vis" in preview.stdout and MAIL not in preview.stdout
@@ -205,10 +206,10 @@ def test_import_score_and_selftest(cli, tmp_path):
     files = list((tmp_path / "reports").iterdir())
     assert len(files) == 3
     for f in files:
-        assert "2607.05318" in f.read_text() and MAIL not in f.read_text()
+        assert "2607.05318" in f.read_text(encoding="utf-8") and MAIL not in f.read_text(encoding="utf-8")
     raw = tmp_path / "raw.json"
     assert cli.invoke(app, [*args, "-o", str(raw)]).exit_code == 0
-    assert MAIL in raw.read_text()
+    assert MAIL in raw.read_text(encoding="utf-8")
     test = cli.invoke(app, ["selftest", "--trace", str(raw), "--fail-on", "L1", "--json"])
     assert test.exit_code == 1, test.output
 
@@ -219,9 +220,9 @@ def test_pack_compare(cli, tmp_path):
     compare = ["bench", "compare", "--packs", "agentleak,pisas,pac-bench", "--metric", "agentrisk"]
     result = cli.invoke(app, [*compare, "-o", "results"])
     assert result.exit_code == 0, result.output
-    assert len(json.loads((tmp_path / "results/benchmarks.json").read_text())["packs"]) == 3
+    assert len(json.loads((tmp_path / "results/benchmarks.json").read_text(encoding="utf-8"))["packs"]) == 3
     assert cli.invoke(app, [*compare, "--models", "m"]).exit_code == 2
-    (tmp_path / "traces.json").write_text(json.dumps({"output": MAIL}))
+    (tmp_path / "traces.json").write_text(json.dumps({"output": MAIL}), encoding="utf-8")
     run = cli.invoke(app, [*compare, *(["--input", "traces.json"] * 3)])
     assert run.exit_code == 0, run.output
     assert all(p["runs"][0]["mode"] == "import" for p in json.loads(run.stdout)["packs"])

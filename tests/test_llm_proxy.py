@@ -155,6 +155,6 @@ def test_a_stream_is_relayed_and_its_request_still_judged(stack):
 def test_decisions_land_in_the_evidence_log(stack, tmp_path):
     _upstream, base = stack()
     _post(base, _chat(f"SIN {SIN}"))
-    entries = [json.loads(x) for x in (tmp_path / "e.jsonl").read_text().splitlines()]
+    entries = [json.loads(x) for x in (tmp_path / "e.jsonl").read_text(encoding="utf-8").splitlines()]
     assert entries[-1]["action"] == "redact" and entries[-1]["recipient"] == "openai"
-    assert SIN not in (tmp_path / "e.jsonl").read_text()
+    assert SIN not in (tmp_path / "e.jsonl").read_text(encoding="utf-8")

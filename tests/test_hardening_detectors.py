@@ -38,7 +38,7 @@ def test_sanitizer_still_redacts_inside_and_whole() -> None:
 def _scan_seconds(tmp_path, text: str) -> tuple[float, object]:
     from agentleak.core.codescan import scan_path
 
-    (tmp_path / "a.py").write_text(text)
+    (tmp_path / "a.py").write_text(text, encoding="utf-8")
     start = time.perf_counter()
     result = scan_path(tmp_path)
     return time.perf_counter() - start, result

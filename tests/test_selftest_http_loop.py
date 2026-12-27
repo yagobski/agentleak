@@ -44,7 +44,7 @@ def api(tmp_path: Path, monkeypatch) -> Any:
 
 def test_http_selftest_returns_the_cli_document(api: Any, tmp_path: Path):
     jsonschema = pytest.importorskip("jsonschema")
-    trace = json.loads((EXAMPLES / "healthcare_trace.json").read_text())
+    trace = json.loads((EXAMPLES / "healthcare_trace.json").read_text(encoding="utf-8"))
     http_doc = api.post("/api/agent/selftest", json={"trace": trace}).json()
     jsonschema.validate(http_doc, SELFTEST_SCHEMA)
     cli_doc = selftest_traces([str(EXAMPLES / "healthcare_trace.json")],
@@ -59,9 +59,9 @@ def test_http_selftest_returns_the_cli_document(api: Any, tmp_path: Path):
 
 def test_http_delta_and_any_trace_format(api: Any):
     first = api.post("/api/agent/selftest", json={"trace": json.loads(
-        (FIXTURES / "agents_sdk_items.json").read_text())}).json()
+        (FIXTURES / "agents_sdk_items.json").read_text(encoding="utf-8"))}).json()
     assert first["inputs"][0]["format"] == "openai_responses" and first["delta"] is None
-    clean = json.loads((EXAMPLES / "healthcare_clean_trace.json").read_text())
+    clean = json.loads((EXAMPLES / "healthcare_clean_trace.json").read_text(encoding="utf-8"))
     second = api.post("/api/agent/selftest", json={"trace": clean}).json()
     assert second["delta"]["previous_run_id"] == first["platform_run_id"]
     assert second["delta"]["direction"] == "improved"
@@ -74,7 +74,7 @@ def test_http_rejects_bad_input_and_missing_key(api: Any):
 
 
 def test_improve_is_unchanged(api: Any):
-    trace = json.loads((EXAMPLES / "healthcare_trace.json").read_text())
+    trace = json.loads((EXAMPLES / "healthcare_trace.json").read_text(encoding="utf-8"))
     body = api.post("/api/agent/improve", json={"trace": trace}).json()
     assert {"passed", "delta", "next_steps", "risk_index", "privacy_score", "verdict"} <= set(body)
 
@@ -123,7 +123,7 @@ def test_the_leaky_agent_reaches_green_by_applying_next_steps(tmp_path: Path):
     assert last["delta"]["direction"] == "improved"
     applied = [row["applied"] for row in transcript if row["applied"]]
     assert all(a.startswith("Sanitizer on ") for a in applied)
-    config = json.loads((tmp_path / "agent_config.json").read_text())
+    config = json.loads((tmp_path / "agent_config.json").read_text(encoding="utf-8"))
     assert set(config["sanitize"]) == {"tool_call", "log", "generated_file",
                                        "inter_agent_message", "shared_memory"}
 
@@ -170,7 +170,7 @@ def test_claude_code_stop_hook_lets_a_clean_session_stop(tmp_path: Path):
     clean = tmp_path / "clean.jsonl"
     clean.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": "hi"}}) + "\n"
                      + json.dumps({"type": "assistant", "message": {"role": "assistant",
-                                   "content": [{"type": "text", "text": "Hello."}]}}) + "\n")
+                                   "content": [{"type": "text", "text": "Hello."}]}}) + "\n", encoding="utf-8")
     proc = subprocess.run([sys.executable, str(HOOKS / "agentleak_stop_hook.py")],
                           input=json.dumps({"transcript_path": str(clean), "cwd": str(tmp_path)}),
                           capture_output=True, text=True, env=_hook_env(), timeout=120, check=False)
@@ -191,10 +191,10 @@ def test_pre_commit_hook_refuses_a_secret(tmp_path: Path):
     hook = tmp_path / ".git" / "hooks" / "pre-commit"
     shutil.copy(HOOKS / "pre-commit", hook)
     hook.chmod(0o755)
-    (tmp_path / "agent.py").write_text("def run():\n    return 1\n")
+    (tmp_path / "agent.py").write_text("def run():\n    return 1\n", encoding="utf-8")
     git("add", "agent.py")
     assert git("commit", "-qm", "clean").returncode == 0
-    (tmp_path / "leak.py").write_text('AWS = "AKIAIOSFODNN7EXAMPLE"\n')
+    (tmp_path / "leak.py").write_text('AWS = "AKIAIOSFODNN7EXAMPLE"\n', encoding="utf-8")
     git("add", "leak.py")
     refused = git("commit", "-qm", "leak")
     assert refused.returncode != 0 and "commit refused" in refused.stderr

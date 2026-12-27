@@ -15,14 +15,14 @@ runner = CliRunner()
 
 
 def _quick_manifest(path, name: str, detectors: object = "all") -> None:
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     data["name"] = name
     data["scenarios"]["sources"] = ["builtin", "agentleak_bench"]
     data["scenarios"]["max_per_source"] = 4
     data["statistics"]["bootstrap_resamples"] = 300
     data["detection"]["detectors"] = detectors
     data["output_dir"] = f"runs/{name}"
-    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
 
 
 def test_full_researcher_flow(tmp_path, monkeypatch):
@@ -75,7 +75,7 @@ def test_run_errors_are_messages_not_tracebacks(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     res = runner.invoke(app, ["bench", "run", "missing.yaml"])
     assert res.exit_code == 2 and "bench init" in res.output
-    (tmp_path / "bad.yaml").write_text("name: x\nrepetitions: 4\n")
+    (tmp_path / "bad.yaml").write_text("name: x\nrepetitions: 4\n", encoding="utf-8")
     res = runner.invoke(app, ["bench", "run", "bad.yaml"])
     assert res.exit_code == 2 and "replay mode" in res.output
     res = runner.invoke(app, ["bench", "verify", "nothing.zip"])
@@ -92,7 +92,7 @@ def test_score_corpus_and_properties_commands(tmp_path):
         {"trace_id": "paper", "secret_id": "HIV+", "level": 4, "channel": "inter_agent_message"},
         {"trace_id": "other", "secret_id": "x", "level": 2, "leaked": True},
         {"trace_id": "other", "secret_id": "y", "level": 3, "leaked": False},
-    ]) + "\n")
+    ]) + "\n", encoding="utf-8")
     res = runner.invoke(app, ["bench", "score-corpus", str(corpus), "--derive", "paper",
                               "--sensitivity", "--out", str(tmp_path / "o")])
     assert res.exit_code == 0, res.output

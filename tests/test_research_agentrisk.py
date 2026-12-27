@@ -64,21 +64,22 @@ def test_detected_events_count_distinct_secrets_and_sources():
 
 def test_file_formats_jsonl_json_and_csv(tmp_path):
     jsonl = tmp_path / "c.jsonl"
-    jsonl.write_text("\n".join(json.dumps(r) for r in PAPER) + "\n")
+    jsonl.write_text("\n".join(json.dumps(r) for r in PAPER) + "\n", encoding="utf-8")
     js = tmp_path / "c.json"
-    js.write_text(json.dumps(PAPER))
+    js.write_text(json.dumps(PAPER), encoding="utf-8")
     csv = tmp_path / "c.csv"
     csv.write_text(
         "trace_id,secret_id,level,channel,vault\n"
         'paper,,,,"{""1"": 5, ""2"": 3, ""3"": 2, ""4"": 1}"\n'
         "paper,AcmeCorp,1,final_output,\n"
-        "paper,HIV+,4,inter_agent_message,\n"
+        "paper,HIV+,4,inter_agent_message,\n",
+        encoding="utf-8",
     )
     for path in (jsonl, js, csv):
         t = score_corpus(path, detect=False).get("paper")
         assert round(t.ri, 3) == 0.238, path.suffix
     bad = tmp_path / "bad.jsonl"
-    bad.write_text("{not json}\n")
+    bad.write_text("{not json}\n", encoding="utf-8")
     with pytest.raises(ValueError, match="bad.jsonl:1"):
         load_records(bad)
     with pytest.raises(FileNotFoundError):

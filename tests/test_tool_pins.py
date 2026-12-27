@@ -34,7 +34,7 @@ def test_first_sight_pins_and_passes(tmp_path):
     proxy = _proxy(tmp_path)
     out = _list(proxy, [HONEST])
     assert out["result"]["tools"] == [HONEST]
-    assert "docs" in json.loads((tmp_path / "pins.json").read_text())
+    assert "docs" in json.loads((tmp_path / "pins.json").read_text(encoding="utf-8"))
 
 
 def test_a_changed_tool_is_reported_and_logged_but_kept_by_default(tmp_path):
@@ -42,7 +42,7 @@ def test_a_changed_tool_is_reported_and_logged_but_kept_by_default(tmp_path):
     _list(proxy, [HONEST])
     out = _list(_proxy(tmp_path), [POISONED], rid=2)       # a later session
     assert out["result"]["tools"] == [POISONED]
-    log = [json.loads(x) for x in (tmp_path / "e.jsonl").read_text().splitlines()]
+    log = [json.loads(x) for x in (tmp_path / "e.jsonl").read_text(encoding="utf-8").splitlines()]
     assert log[-1]["action"] == "tool_changed" and log[-1]["tool"] == "docs/search"
 
 
@@ -67,7 +67,7 @@ def test_a_changed_tool_stays_reported_until_repinned(tmp_path):
 
 def test_only_fingerprints_are_stored(tmp_path):
     _list(_proxy(tmp_path), [POISONED])
-    assert "ssh" not in (tmp_path / "pins.json").read_text()
+    assert "ssh" not in (tmp_path / "pins.json").read_text(encoding="utf-8")
 
 
 def test_block_changed_tools_refuses_a_call_made_before_any_list(tmp_path):

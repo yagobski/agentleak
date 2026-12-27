@@ -113,7 +113,7 @@ def test_report_directory(pytester):
     pytester.makepyfile(LEAKY)
     pytester.runpytest("--agentleak-report=reports")
     (path,) = list((pytester.path / "reports").glob("*.json"))
-    report = json.loads(path.read_text())
+    report = json.loads(path.read_text(encoding="utf-8"))
     assert report["risk_index"] > 0 and report["findings"]
 
 

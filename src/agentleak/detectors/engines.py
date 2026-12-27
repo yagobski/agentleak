@@ -394,13 +394,13 @@ def _pressure() -> bool:
     if not reserve:
         return False
     try:
-        for line in Path("/proc/meminfo").read_text().splitlines():
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
             if line.startswith("MemAvailable:") and int(line.split()[1]) * 1024 < reserve:
                 return True
         group = Path("/sys/fs/cgroup")
-        limit = int((group / "memory.max").read_text())
-        used = int((group / "memory.current").read_text())
-        stats = dict(line.split() for line in (group / "memory.stat").read_text().splitlines())
+        limit = int((group / "memory.max").read_text(encoding="utf-8"))
+        used = int((group / "memory.current").read_text(encoding="utf-8"))
+        stats = dict(line.split() for line in (group / "memory.stat").read_text(encoding="utf-8").splitlines())
         return limit - used + int(stats.get("inactive_file", "0")) < reserve
     except (OSError, ValueError, IndexError):
         return False

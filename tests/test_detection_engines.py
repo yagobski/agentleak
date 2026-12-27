@@ -37,9 +37,9 @@ def load(path, language):
         i = text.find('AsterBlue')
         return [] if i < 0 else [(i, i+9, 'PERSON', .98), (i, i+9, 'PERSON', .98)]
     return detect
-""")
+""", encoding="utf-8")
     registry = tmp_path / "engines.json"
-    registry.write_text(json.dumps({"sample": {"plugin": str(script)}}))
+    registry.write_text(json.dumps({"sample": {"plugin": str(script)}}), encoding="utf-8")
     monkeypatch.setenv("AGENTLEAK_ENGINES", str(registry))
     monkeypatch.setenv("TEST_PRIVATE_KEY", "private")
     yield registry
@@ -159,7 +159,7 @@ def test_project_choice_and_selftests(plugin, tmp_path, login):
         invalid = {"detection": {"engine": name, "plugin": str(plugin)}}
         assert client.patch(url, json={"config": invalid}).status_code == 400
     before = client.get(url + "/runs").json()
-    plugin.write_text("{}")
+    plugin.write_text("{}", encoding="utf-8")
     assert client.post(url + "/runs", json=body).status_code >= 400
     assert client.get(url + "/runs").json() == before
     assert (
@@ -224,8 +224,8 @@ def test_workers_refuse_network_lookups():
 
 
 def test_preferred_survives_rotation_and_idle_but_not_pressure(plugin, monkeypatch):
-    config = json.loads(plugin.read_text())
-    plugin.write_text(json.dumps(dict.fromkeys(["sample", "second", "third"], config["sample"])))
+    config = json.loads(plugin.read_text(encoding="utf-8"))
+    plugin.write_text(json.dumps(dict.fromkeys(["sample", "second", "third"], config["sample"])), encoding="utf-8")
     monkeypatch.setenv("AGENTLEAK_ENGINE_PRELOAD", "sample")
     monkeypatch.setenv("AGENTLEAK_ENGINE_IDLE_SECONDS", "1200")
     stop = engines.maintain()
@@ -249,7 +249,7 @@ def test_preferred_survives_rotation_and_idle_but_not_pressure(plugin, monkeypat
 
 
 def test_loading_outlives_request_and_does_not_block_resident(plugin, monkeypatch):
-    config = json.loads(plugin.read_text())
+    config = json.loads(plugin.read_text(encoding="utf-8"))
     slow = plugin.with_name("slow.py")
     flag = plugin.with_name("release")
     slow.write_text(f"""
@@ -262,9 +262,9 @@ def load(model, language):
         assert text == "next"
         return []
     return detect
-""")
+""", encoding="utf-8")
     config["slow"] = {"plugin": str(slow)}
-    plugin.write_text(json.dumps(config))
+    plugin.write_text(json.dumps(config), encoding="utf-8")
     monkeypatch.setenv("AGENTLEAK_ENGINE_PREFETCH", "1")
     warm = engines.LocalEngine("sample")
     assert warm.detect(TEXT)
@@ -294,7 +294,7 @@ def test_container_memory_reserve(monkeypatch):
         "memory.current": str(12 << 20),
         "memory.stat": "inactive_file 0",
     }
-    monkeypatch.setattr(Path, "read_text", lambda p: data[p.name])
+    monkeypatch.setattr(Path, "read_text", lambda p, **kw: data[p.name])
     assert engines._pressure()
     data["memory.stat"] = f"inactive_file {6 << 20}"
     assert not engines._pressure()
@@ -326,9 +326,9 @@ def test_web_preload_lifecycle(plugin, tmp_path, monkeypatch):
 def test_engine_limits_and_score_are_independent(plugin, monkeypatch):
     monkeypatch.setenv("AGENTLEAK_ENGINE_THREADS", "2")
     monkeypatch.setenv("AGENTLEAK_ENGINE_STARTUP_SECONDS", "57")
-    cfg = json.loads(plugin.read_text())
+    cfg = json.loads(plugin.read_text(encoding="utf-8"))
     cfg["sample"].update(threads=1, inference_seconds=8)
-    plugin.write_text(json.dumps(cfg))
+    plugin.write_text(json.dumps(cfg), encoding="utf-8")
     spec = engines.resolve("sample")
     assert (spec.threads, spec.startup_seconds, spec.inference_seconds) == (1, 57, 8)
     for minimum, count in [(0.98, 1), (0.99, 0), (0, 1)]:
@@ -353,9 +353,9 @@ def test_engine_limits_and_score_are_independent(plugin, monkeypatch):
     ],
 )
 def test_invalid_worker_options(plugin, options):
-    cfg = json.loads(plugin.read_text())
+    cfg = json.loads(plugin.read_text(encoding="utf-8"))
     cfg["sample"].update(options)
-    plugin.write_text(json.dumps(cfg))
+    plugin.write_text(json.dumps(cfg), encoding="utf-8")
     with pytest.raises(engines.EngineError):
         engines.resolve("sample")
 
@@ -409,9 +409,9 @@ def test_admin_worker_lifecycle_and_persistence(plugin, tmp_path, monkeypatch):
     route = base + "/sample/"
     settings = {"threads": 1, "startup_seconds": 35, "inference_seconds": 10}
     monkeypatch.setenv("AGENTLEAK_ENGINE_SLOTS", "1")
-    registry = json.loads(plugin.read_text())
+    registry = json.loads(plugin.read_text(encoding="utf-8"))
     registry["other"] = registry["sample"]
-    plugin.write_text(json.dumps(registry))
+    plugin.write_text(json.dumps(registry), encoding="utf-8")
 
     def row(client):
         resp = client.get(base)
@@ -528,7 +528,7 @@ def test_worker_metrics_cpu_delta(monkeypatch):
     times = iter([1.0, 3.0, 6.0])
     ticks = iter([(50, 10), (150, 10), (320, 15)])
 
-    def read(_):
+    def read(_, **kw):
         t, started = next(ticks)
         fields = ["0"] * 22
         fields[11], fields[19], fields[21] = str(t), str(started), "1024"
@@ -568,7 +568,8 @@ def test_cancelled_load_is_released_when_the_worker_dies_before_reading(plugin, 
 
 def test_admin_cancels_background_load_and_respects_pressure(plugin, monkeypatch):
     plugin.with_name("plugin.py").write_text(
-        "def load(path, language):\n    import time\n    time.sleep(10)\n    return lambda _: []\n"
+        "def load(path, language):\n    import time\n    time.sleep(10)\n    return lambda _: []\n",
+        encoding="utf-8",
     )
     monkeypatch.setattr(engines, "_pressure", lambda: False)
     engines.manage("sample", "load", {}, lambda *_: None)

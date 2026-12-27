@@ -70,7 +70,7 @@ def test_fingerprints_are_keyed_and_no_raw_value_is_stored(env) -> None:
     _decide(env["alice"], run["id"], [run["report"]["findings"][0]["finding_id"]], "false_positive")
     blob = b"".join(p.read_bytes() for p in Path(env["path"]).parent.glob("t.db*"))
     assert SSN.encode() not in blob
-    assert key_file.read_text().strip().encode() not in blob
+    assert key_file.read_text(encoding="utf-8").strip().encode() not in blob
 
 
 def test_fingerprint_is_project_scoped_and_needs_the_key() -> None:
@@ -433,11 +433,11 @@ def test_b6_index_is_reread_after_a_rebuild(tmp_path, monkeypatch) -> None:
     static = tmp_path / "static"
     (static / "assets").mkdir(parents=True)
     index = static / "index.html"
-    index.write_text("<html><head><title>x</title></head><body>build-one</body></html>")
+    index.write_text("<html><head><title>x</title></head><body>build-one</body></html>", encoding="utf-8")
     monkeypatch.setattr(app_module, "_STATIC_DIR", static)
     client = TestClient(app_module.create_app(store=Store(str(tmp_path / "s.db")), serve_ui=True))
     assert "build-one" in client.get("/app/").text
-    index.write_text("<html><head><title>x</title></head><body>build-two</body></html>")
+    index.write_text("<html><head><title>x</title></head><body>build-two</body></html>", encoding="utf-8")
     import os
 
     st = index.stat()

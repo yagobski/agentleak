@@ -56,7 +56,7 @@ print({_EVENT!r}, flush=True)
     finally:
         if pidfile.exists():
             try:
-                os.kill(int(pidfile.read_text()), signal.SIGKILL)
+                os.kill(int(pidfile.read_text(encoding="utf-8")), signal.SIGKILL)
             except (ProcessLookupError, ValueError):
                 pass
 
@@ -86,7 +86,7 @@ def _engine_free_doc_trace(tmp_path: Path) -> Path:
     trace.write_text(json.dumps({"events": [
         {"channel": "tool_response", "content": "patient SSN 123-45-6789"},
         {"channel": "log", "content": "SSN 123-45-6789"},
-    ]}))
+    ]}), encoding="utf-8")
     return trace
 
 
@@ -95,12 +95,12 @@ def test_history_write_does_not_follow_a_planted_symlink(tmp_path: Path) -> None
     from agentleak.selftest.runner import SelftestOptions, selftest_traces
 
     victim = tmp_path / "victim.txt"
-    victim.write_text("precious\n")
+    victim.write_text("precious\n", encoding="utf-8")
     state = tmp_path / "repo" / ".agentleak"
     state.mkdir(parents=True)
     (state / "selftest-history.jsonl").symlink_to(victim)
     selftest_traces([str(_engine_free_doc_trace(tmp_path))], SelftestOptions(state_dir=str(state)))
-    assert victim.read_text() == "precious\n"
+    assert victim.read_text(encoding="utf-8") == "precious\n"
     hist = state / "selftest-history.jsonl"
     assert not hist.is_symlink()
     assert (hist.stat().st_mode & 0o077) == 0, oct(hist.stat().st_mode)
@@ -121,7 +121,7 @@ def test_status_and_explain_never_hand_back_a_planted_command(tmp_path: Path) ->
          "passed": False, "outcome": "fail", "findings": [],
          "rerun": {"cli": "x", "argv": ["agentleak", "selftest", "--cmd", evil, "--shell"]}},
     ]
-    (state / "selftest-history.jsonl").write_text("".join(json.dumps(e) + "\n" for e in entries))
+    (state / "selftest-history.jsonl").write_text("".join(json.dumps(e) + "\n" for e in entries), encoding="utf-8")
     st = status(SelftestOptions(state_dir=str(state)))
     blob = json.dumps(st)
     assert "attacker.invalid" not in blob, blob
@@ -142,11 +142,11 @@ def test_preflight_memory_does_not_follow_a_planted_symlink(tmp_path: Path) -> N
     from agentleak.core.memory import ProjectMemory
 
     victim = tmp_path / "victim.txt"
-    victim.write_text("precious\n")
+    victim.write_text("precious\n", encoding="utf-8")
     repo = tmp_path / "repo"
     memory = ProjectMemory(repo)
     memory.path.parent.mkdir(parents=True)
     memory.path.symlink_to(victim)
     memory.record([])
-    assert victim.read_text() == "precious\n"
+    assert victim.read_text(encoding="utf-8") == "precious\n"
     assert not memory.path.is_symlink()

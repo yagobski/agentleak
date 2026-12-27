@@ -61,8 +61,8 @@ def test_init_ci_writes_workflow_policy_and_trace_and_prints_the_badge(tmp_path)
 
 def test_workflow_uses_this_repositorys_action_with_inputs_it_declares(tmp_path):
     scaffold_ci(tmp_path)
-    workflow = yaml.safe_load((tmp_path / ".github/workflows/agentleak.yml").read_text())
-    action = yaml.safe_load((ROOT / "action.yml").read_text())
+    workflow = yaml.safe_load((tmp_path / ".github/workflows/agentleak.yml").read_text(encoding="utf-8"))
+    action = yaml.safe_load((ROOT / "action.yml").read_text(encoding="utf-8"))
     steps = workflow["jobs"]["privacy"]["steps"]
     gate = next(step for step in steps if str(step.get("uses", "")).startswith("yagobski/agentleak@"))
     assert gate["uses"] == f"yagobski/agentleak@{action_ref()}"
@@ -98,7 +98,7 @@ def test_starter_policy_is_a_valid_config_with_a_release_threshold(tmp_path):
 def test_the_scaffolded_gate_passes_on_the_sample_and_fails_on_a_leak(tmp_path):
     """Run the Action's own entry point the way the workflow configures it."""
     scaffold_ci(tmp_path)
-    workflow = yaml.safe_load((tmp_path / ".github/workflows/agentleak.yml").read_text())
+    workflow = yaml.safe_load((tmp_path / ".github/workflows/agentleak.yml").read_text(encoding="utf-8"))
     gate = next(s for s in workflow["jobs"]["privacy"]["steps"] if s.get("id") == "agentleak")["with"]
     env = {
         **{k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "AL_"))},
@@ -136,9 +136,9 @@ def test_existing_files_are_kept_without_force(tmp_path):
 
     result = runner.invoke(app, ["init", str(tmp_path), "--ci"])
     assert result.exit_code == 0, result.output
-    assert workflow.read_text() == "name: mine\n"
-    assert (tmp_path / "agentleak.yaml").read_text() == "project: {name: mine}\n"
-    assert (tmp_path / "traces" / "agent_trace.json").read_text() == '{"events": []}'
+    assert workflow.read_text(encoding="utf-8") == "name: mine\n"
+    assert (tmp_path / "agentleak.yaml").read_text(encoding="utf-8") == "project: {name: mine}\n"
+    assert (tmp_path / "traces" / "agent_trace.json").read_text(encoding="utf-8") == '{"events": []}'
     assert result.output.count("kept existing") == 3
     assert "--force" in result.output
     assert "clean sample" not in result.output, "the user's own trace is not the sample"
@@ -154,9 +154,9 @@ def test_force_overwrites_the_workflow_and_policy_but_never_the_trace(tmp_path):
 
     result = runner.invoke(app, ["init", str(tmp_path), "--ci", "--force"])
     assert result.exit_code == 0, result.output
-    assert "AgentLeak privacy gate" in workflow.read_text()
-    assert "privacy_policy:" in (tmp_path / "agentleak.yaml").read_text()
-    assert (tmp_path / "traces" / "agent_trace.json").read_text() == '{"events": []}'
+    assert "AgentLeak privacy gate" in workflow.read_text(encoding="utf-8")
+    assert "privacy_policy:" in (tmp_path / "agentleak.yaml").read_text(encoding="utf-8")
+    assert (tmp_path / "traces" / "agent_trace.json").read_text(encoding="utf-8") == '{"events": []}'
 
 
 def test_running_twice_changes_nothing_and_still_flags_the_sample(tmp_path):
@@ -173,7 +173,7 @@ def test_plain_init_is_unchanged(tmp_path):
     assert result.exit_code == 0
     assert not (tmp_path / ".github").exists()
     assert (tmp_path / "traces" / "example_trace.json").is_file()
-    assert "fail_below: 40" in (tmp_path / "agentleak.yaml").read_text()
+    assert "fail_below: 40" in (tmp_path / "agentleak.yaml").read_text(encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -187,7 +187,7 @@ def test_project_in_a_subdirectory_puts_the_workflow_at_the_repository_root(tmp_
     assert workflow_path in result.written
     assert (project / "agentleak.yaml").is_file() and (project / "traces/agent_trace.json").is_file()
     gate = next(
-        s for s in yaml.safe_load(workflow_path.read_text())["jobs"]["privacy"]["steps"]
+        s for s in yaml.safe_load(workflow_path.read_text(encoding="utf-8"))["jobs"]["privacy"]["steps"]
         if s.get("id") == "agentleak"
     )
     assert gate["with"]["working-directory"] == "services/agent"
@@ -222,7 +222,7 @@ def test_gitlab_provider_writes_an_includable_job(tmp_path):
     result = runner.invoke(app, ["init", str(tmp_path), "--ci", "--ci-provider", "gitlab"])
     assert result.exit_code == 0, result.output
     path = tmp_path / ".gitlab" / "agentleak.gitlab-ci.yml"
-    job = yaml.safe_load(path.read_text())["agentleak-privacy-gate"]
+    job = yaml.safe_load(path.read_text(encoding="utf-8"))["agentleak-privacy-gate"]
     assert not (tmp_path / ".gitlab-ci.yml").exists(), "the pipeline file itself is the user's"
     assert not (tmp_path / ".github").exists()
     script = " ".join(job["script"])
@@ -245,7 +245,7 @@ def test_jenkins_provider_writes_a_pipeline(tmp_path):
     result = runner.invoke(app, ["init", str(tmp_path), "--ci", "--ci-provider", "jenkins"])
     assert result.exit_code == 0, result.output
     path = tmp_path / "Jenkinsfile"
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     assert not (tmp_path / ".github").exists()
     assert not (tmp_path / ".gitlab").exists()
     assert f'pip install --quiet "agentleak=={__version__}"' in text
@@ -266,16 +266,16 @@ def test_jenkins_pipeline_is_kept_without_force(tmp_path):
     path = tmp_path / "Jenkinsfile"
     path.write_text("// mine\n", encoding="utf-8")
     result = scaffold_ci(tmp_path, provider="jenkins")
-    assert path in result.kept and path.read_text() == "// mine\n"
+    assert path in result.kept and path.read_text(encoding="utf-8") == "// mine\n"
     scaffold_ci(tmp_path, provider="jenkins", force=True)
-    assert "AgentLeak privacy gate" in path.read_text()
+    assert "AgentLeak privacy gate" in path.read_text(encoding="utf-8")
 
 
 def test_circleci_provider_writes_a_config(tmp_path):
     repo = _git_repo(tmp_path, "git@github.com:acme/agent.git")
     result = runner.invoke(app, ["init", str(repo), "--ci", "--ci-provider", "circleci"])
     assert result.exit_code == 0, result.output
-    config = yaml.safe_load((repo / ".circleci" / "config.yml").read_text())
+    config = yaml.safe_load((repo / ".circleci" / "config.yml").read_text(encoding="utf-8"))
     assert not (repo / ".github").exists()
     assert not (repo / ".gitlab").exists()
     assert not (repo / "Jenkinsfile").exists()
@@ -308,10 +308,10 @@ def test_circleci_config_is_kept_without_force(tmp_path):
     path.parent.mkdir()
     path.write_text("# mine\n", encoding="utf-8")
     result = scaffold_ci(tmp_path, provider="circleci")
-    assert path in result.kept and path.read_text() == "# mine\n"
+    assert path in result.kept and path.read_text(encoding="utf-8") == "# mine\n"
     assert any("by hand" in note for note in result.notes)
     forced = scaffold_ci(tmp_path, provider="circleci", force=True)
-    assert "agentleak-privacy-gate" in path.read_text()
+    assert "agentleak-privacy-gate" in path.read_text(encoding="utf-8")
     assert not any("by hand" in note for note in forced.notes)
 
 
@@ -342,7 +342,7 @@ def test_default_branch_is_used_for_github_workflow_and_gitlab_badge(tmp_path):
     assert default_branch(repo) == "develop"
 
     scaffold_ci(repo, provider="github")
-    wf = yaml.safe_load((repo / ".github" / "workflows" / "agentleak.yml").read_text())
+    wf = yaml.safe_load((repo / ".github" / "workflows" / "agentleak.yml").read_text(encoding="utf-8"))
     assert wf[True]["push"]["branches"] == ["develop"]
 
     gl_repo = _git_repo(tmp_path / "gl", "git@gitlab.com:acme/agent.git")

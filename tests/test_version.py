@@ -31,7 +31,7 @@ def _declared_version(text: str) -> str:
 
 def test_the_declared_version_matches_the_packaged_one() -> None:
     pyproject = pathlib.Path(__file__).resolve().parents[1] / "pyproject.toml"
-    declared = _declared_version(pyproject.read_text())
+    declared = _declared_version(pyproject.read_text(encoding="utf-8"))
     assert declared == __version__, (
         f"pyproject says {declared}, agentleak.__version__ says {__version__}. "
         "A release would publish one number and report the other."

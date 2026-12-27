@@ -72,7 +72,7 @@ def test_paired_comparison_reports_tests_intervals_and_flips(runs, tmp_path):
                for m in doc["metrics"])
     for name in ("comparison.json", "COMPARISON.md", "comparison.tex"):
         assert (tmp_path / "cmp" / name).exists()
-    md = (tmp_path / "cmp" / "COMPARISON.md").read_text()
+    md = (tmp_path / "cmp" / "COMPARISON.md").read_text(encoding="utf-8")
     assert "Scenarios that flipped" in md and "p (Holm)" in md
     # Different detectors change the observed vault: the comparison says so.
     assert any(c["check"] == "vault_denominator" and c["status"] == "warn" for c in doc["checks"])
@@ -84,9 +84,9 @@ def test_incomparable_runs_are_refused_unless_forced(runs, tmp_path):
     other.mkdir()
     for name in ("rows.csv", "summary.json", "manifest.lock.json"):
         (other / name).write_bytes((a.out_dir / name).read_bytes())
-    lock = json.loads((other / "manifest.lock.json").read_text())
+    lock = json.loads((other / "manifest.lock.json").read_text(encoding="utf-8"))
     lock["sources"][1]["sha256"] = "0" * 64
-    (other / "manifest.lock.json").write_text(json.dumps(lock))
+    (other / "manifest.lock.json").write_text(json.dumps(lock), encoding="utf-8")
     with pytest.raises(ComparisonError, match="sources"):
         compare_runs(a.out_dir, other)
     doc = compare_runs(a.out_dir, other, force=True)
@@ -106,7 +106,7 @@ def test_degraded_and_tier_differences_are_warned(runs, tmp_path):
     status = {c["check"]: c["status"] for c in doc["checks"]}
     if std.summary["detector"]["degraded"]:  # Presidio not installed in the test env
         assert status["degraded"] == "warn"
-        assert "DEGRADED" in (std.out_dir / "REPORT.md").read_text()
+        assert "DEGRADED" in (std.out_dir / "REPORT.md").read_text(encoding="utf-8")
     assert std.summary["detector"]["tiers_requested"] == ["regex", "presidio"]
 
 
@@ -116,15 +116,15 @@ def test_exports_are_written_with_provenance(runs):
     written = export_run(a)
     assert set(written) == {"tables.tex", "tables.md", "metrics.csv", "scenarios.csv",
                             "methods.txt", "references.bib"}
-    tex = written["tables.tex"].read_text()
+    tex = written["tables.tex"].read_text(encoding="utf-8")
     assert "\\toprule" in tex and "\\bottomrule" in tex and "\\caption{" in tex
     assert "never pooled" in tex and "Wilson score" in tex
     assert "agentleak\\_bench" in tex  # escaped
-    csv_text = written["metrics.csv"].read_text().splitlines()
+    csv_text = written["metrics.csv"].read_text(encoding="utf-8").splitlines()
     header = csv_text[0].split(",")
     for col in ("numerator", "denominator", "agentleak_version", "tiers_run", "provenance"):
         assert col in header
-    methods = written["methods.txt"].read_text()
+    methods = written["methods.txt"].read_text(encoding="utf-8")
     assert a.summary["software"]["agentleak_version"] in methods
     assert "received no ground truth" in methods and "never pooled" in methods
 
@@ -222,7 +222,7 @@ def test_comparison_outputs_carry_version_tier_and_provenance(runs, tmp_path):
     for side in ("a", "b"):
         assert doc[side]["agentleak_version"] and doc[side]["detector"]["tiers_run"]
         assert {p["source"] for p in doc[side]["provenance"]} >= {"builtin"}
-    md = (tmp_path / "c" / "COMPARISON.md").read_text()
-    tex = (tmp_path / "c" / "comparison.tex").read_text()
+    md = (tmp_path / "c" / "COMPARISON.md").read_text(encoding="utf-8")
+    tex = (tmp_path / "c" / "comparison.tex").read_text(encoding="utf-8")
     for text in (md, tex):
         assert "sha256" in text and "agentleak" in text

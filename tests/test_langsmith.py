@@ -152,7 +152,7 @@ def test_separate_traces_and_in_memory_import(
         load_any(rows)
     assert [t.run_id for t in traces_from_runs(rows)] == ["r", "second"]
     path = tmp_path / "runs.jsonl"
-    path.write_text("\n".join(json.dumps(row) for row in rows))
+    path.write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
     imported = import_file(path)
     assert imported.tool == "langsmith"
     assert [len(i.trace.events) for i in imported.traces] == [4, 2]
@@ -166,7 +166,7 @@ def test_separate_traces_and_in_memory_import(
         assert EMAIL not in result.output
         assert not (tmp_path / "agentleak-imported").exists()
     reports = list((tmp_path / "reports").glob("*.json"))
-    assert len(reports) == 2 and all(EMAIL not in p.read_text() for p in reports)
+    assert len(reports) == 2 and all(EMAIL not in p.read_text(encoding="utf-8") for p in reports)
     assert cli.invoke(app, ["import", str(path), "-o", "raw"]).exit_code == 0
     assert len(list((tmp_path / "raw").glob("*.json"))) == 2
 
@@ -175,7 +175,7 @@ def test_cli_and_connect(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.chdir(tmp_path)
     data = {**_root(), "child_runs": [_tool()]}
     path = tmp_path / "run.json"
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     cli = CliRunner()
     result = cli.invoke(app, ["selftest", "--trace", str(path), "--trace-format", "langsmith"])
     assert json.loads(result.stdout)["inputs"][0]["format"] == "langsmith"

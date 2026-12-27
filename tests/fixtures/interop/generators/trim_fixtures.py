@@ -29,7 +29,7 @@ def dump(name: str, data: object) -> None:
 
 # promptfoo 0.125.1 ------------------------------------------------------
 for run, name in (("run1", "promptfoo_0.125.1_plain.json"), ("run2", "promptfoo_0.125.1_traced.json")):
-    data = json.loads((scratch / "promptfoo" / run / "results.json").read_text())
+    data = json.loads((scratch / "promptfoo" / run / "results.json").read_text(encoding="utf-8"))
     data["config"].pop("basePath", None)
     for row in data["results"]["results"]:
         for key in ("tokenUsage",):
@@ -51,7 +51,7 @@ with zipfile.ZipFile(src) as zin, zipfile.ZipFile(out / "inspect_0.3.290_deflate
                                                   compression=zipfile.ZIP_DEFLATED) as zout:
     for info in zin.infolist():                                  # same members, deflate
         zout.writestr(info.filename, zin.read(info.filename))
-log = json.loads(Path(glob.glob(str(scratch / "inspect" / "run" / "logs2_json" / "*.json"))[0]).read_text())
+log = json.loads(Path(glob.glob(str(scratch / "inspect" / "run" / "logs2_json" / "*.json"))[0]).read_text(encoding="utf-8"))
 log["eval"]["model_args"] = {}
 for sample in log.get("samples", []):
     for key in ("events", "events_data", "model_usage", "role_usage"):
@@ -61,7 +61,7 @@ dump("inspect_0.3.290.json", log)
 # garak 0.17.1 -----------------------------------------------------------
 rows = [json.loads(line) for line in
         (scratch / "garak" / "run" / "xdg_data" / "garak" / "garak_runs" / "sample.report.jsonl")
-        .read_text().splitlines() if line.strip()]
+        .read_text(encoding="utf-8").splitlines() if line.strip()]
 kept = []
 for row in rows:
     kind = row.get("entry_type")
@@ -86,5 +86,5 @@ for row in rows:
 
 # PyRIT 1.2.0 ------------------------------------------------------------
 for name in ("scenario_conversations.json", "conversation.json"):
-    data = json.loads((scratch / "pyrit" / "run" / name).read_text())
+    data = json.loads((scratch / "pyrit" / "run" / name).read_text(encoding="utf-8"))
     dump(f"pyrit_1.2.0_{name}", data)

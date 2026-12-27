@@ -76,7 +76,7 @@ def test_outputs_cannot_inject_another_output(gh_gate, tmp_path, monkeypatch):
     out = tmp_path / "out"
     monkeypatch.setenv("GITHUB_OUTPUT", str(out))
     gh_gate._set_output("verdict", "Fail\nscore=100\r\nx<<EOF")
-    lines = out.read_text().splitlines()
+    lines = out.read_text(encoding="utf-8").splitlines()
     assert lines == ["verdict=Fail score=100  x<<EOF"]
 
 
@@ -116,7 +116,7 @@ class _FakeResponse:
 
 def _event(tmp_path, number=7):
     path = tmp_path / "event.json"
-    path.write_text(json.dumps({"pull_request": {"number": number}}))
+    path.write_text(json.dumps({"pull_request": {"number": number}}), encoding="utf-8")
     return path
 
 
@@ -173,7 +173,7 @@ def test_sticky_comment_refuses_odd_settings(gh_gate, tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_API_URL", "http://insecure.example")
     assert gh_gate._post_sticky_comment("b").startswith("skipped")
     monkeypatch.delenv("GITHUB_API_URL")
-    (tmp_path / "event.json").write_text(json.dumps({"push": {}}))
+    (tmp_path / "event.json").write_text(json.dumps({"push": {}}), encoding="utf-8")
     assert gh_gate._post_sticky_comment("b") == "skipped: not a pull_request event"
 
 
@@ -221,9 +221,9 @@ def test_gate_writes_merged_sarif_and_fences_cli_output(tmp_path):
     end = lines.index(f"::{token}::")
     assert start < lines.index("::error::injected-by-trace") < end
     assert not any(ln.startswith("::error::from-file-name") for ln in lines)
-    merged = json.loads((tmp_path / "agentleak.sarif").read_text())
+    merged = json.loads((tmp_path / "agentleak.sarif").read_text(encoding="utf-8"))
     assert len(merged["runs"]) == 2
-    parsed = dict(ln.split("=", 1) for ln in outputs.read_text().splitlines())
+    parsed = dict(ln.split("=", 1) for ln in outputs.read_text(encoding="utf-8").splitlines())
     assert parsed["sarif"].endswith("agentleak.sarif")
     assert parsed["comment"].startswith("skipped")   # no token, no PR event: never fatal
 
@@ -270,7 +270,7 @@ def test_cli_does_not_inherit_the_comment_token(tmp_path):
              "AL_TRACE": "t.json", "AL_PR_COMMENT": "true", "AL_GITHUB_TOKEN": token},
     )
     assert proc.returncode == 1
-    names = json.loads(seen.read_text())
+    names = json.loads(seen.read_text(encoding="utf-8"))
     assert "AL_GITHUB_TOKEN" not in names
     assert "PATH" in names and "AL_TRACE" in names
     assert token not in proc.stdout + proc.stderr

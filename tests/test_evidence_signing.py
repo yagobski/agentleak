@@ -50,14 +50,14 @@ def test_a_rewritten_chain_passes_hashes_but_fails_signatures(tmp_path, keys):
     path = tmp_path / "e.jsonl"
     _write(path, Signer(private))
     # Forge: change an entry and recompute every hash, as a writer without the key could.
-    lines = [json.loads(x) for x in path.read_text().splitlines()]
+    lines = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
     lines[1]["action"] = "block"
     previous = "0" * 64
     for line in lines:
         line["previous"] = previous
         body = {k: v for k, v in line.items() if k not in ("hash", "signature", "key_id")}
         line["hash"] = previous = chain_hash(body)
-    path.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+    path.write_text("\n".join(json.dumps(x) for x in lines) + "\n", encoding="utf-8")
     assert verify(path).ok                                  # the chain alone is fooled
     assert not verify(path, public_key=load_public_key(public)).ok
 
@@ -66,10 +66,10 @@ def test_stripping_signatures_fails(tmp_path, keys):
     private, public = keys
     path = tmp_path / "e.jsonl"
     _write(path, Signer(private))
-    lines = [json.loads(x) for x in path.read_text().splitlines()]
+    lines = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
     for line in lines:
         line.pop("signature")
-    path.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+    path.write_text("\n".join(json.dumps(x) for x in lines) + "\n", encoding="utf-8")
     result = verify(path, public_key=load_public_key(public))
     assert not result.ok and "not signed" in result.detail
 

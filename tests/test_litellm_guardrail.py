@@ -58,7 +58,7 @@ def test_tokens_are_restored_in_the_answer():
 
 def test_config_comes_from_the_environment(tmp_path, monkeypatch):
     cfg = tmp_path / "agentleak.yaml"
-    cfg.write_text("privacy_policy:\n  flows:\n    - data_type: email\n      to: '*'\n      deny: true\n")
+    cfg.write_text("privacy_policy:\n  flows:\n    - data_type: email\n      to: '*'\n      deny: true\n", encoding="utf-8")
     monkeypatch.setenv("AGENTLEAK_CONFIG", str(cfg))
     with pytest.raises(ValueError):
         _pre(AgentLeakGuardrail(guardrail_name="agentleak"), "mail jean@example.com")
