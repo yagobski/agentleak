@@ -28,7 +28,9 @@ regular detector chain runs, so canary recall is always measured precisely.
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from enum import Enum
+from itertools import accumulate
 from typing import Any
 
 from ..core.agentrisk import level_for
@@ -48,13 +50,30 @@ def _occurrences(text: str, values: list[str]) -> list[tuple[int, int]]:
     return spans
 
 
-def _all_inside(text: str, value: str, spans: list[tuple[int, int]]) -> bool:
+class _Spans:
+    """Answers "is this range inside one of the spans?" without reading them all."""
+
+    def __init__(self, spans: list[tuple[int, int]]) -> None:
+        ordered = sorted(spans)
+        self._starts = [s for s, _ in ordered]
+        # The furthest end among the spans that start here or earlier.
+        self._ends = list(accumulate((e for _, e in ordered), max))
+
+    def __bool__(self) -> bool:
+        return bool(self._starts)
+
+    def hold(self, start: int, end: int) -> bool:
+        i = bisect_right(self._starts, start)
+        return i > 0 and end <= self._ends[i - 1]
+
+
+def _all_inside(text: str, value: str, spans: _Spans) -> bool:
     """Is every occurrence of *value* in *text* inside one of *spans*?"""
     start = text.find(value) if value else -1
     if start < 0:
         return False
     while start >= 0:
-        if not any(s <= start and start + len(value) <= e for s, e in spans):
+        if not spans.hold(start, start + len(value)):
             return False
         start = text.find(value, start + 1)
     return True
@@ -185,9 +204,9 @@ class HybridPipeline:
         # Judged by position, not by substring: a whole source file is one
         # text, and "123" inside an API key on line 28 says nothing about the
         # "123" on line 179.
-        credential_spans = _occurrences(
+        credential_spans = _Spans(_occurrences(
             text, [f.matched_value for f in findings if f.data_type in CREDENTIAL_TYPES]
-        )
+        ))
         if credential_spans:
             # A canary is exact ground truth: it stays even when it is shaped
             # like the credential that contains it (a planted AWS-format key).
@@ -204,7 +223,7 @@ class HybridPipeline:
         # decoded value, so it is the same secret to AgentRisk as its plaintext.
         if self.mode != DetectionMode.LLM_ONLY:
             for view in decoded_views(text):
-                if any(s <= view.start and view.end <= e for s, e in credential_spans):
+                if credential_spans.hold(view.start, view.end):
                     continue
                 if canary_set and not canary_set.is_empty():
                     for tier_name, token in match_canaries(view.text, canary_set):
