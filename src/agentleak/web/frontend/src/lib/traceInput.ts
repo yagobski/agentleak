@@ -17,6 +17,7 @@ export const FORMATS: { id: string; label: string; from: string }[] = [
   { id: "openai_chat", label: "OpenAI chat messages", from: "the messages list of a chat-completions call" },
   { id: "openai_responses", label: "OpenAI Responses or Agents SDK items", from: "result.to_input_list() or response.output" },
   { id: "claude_code", label: "Claude Code transcript", from: "a session .jsonl file" },
+  { id: "langsmith", label: "LangSmith runs", from: "a run tree or JSON/JSONL runs for one trace" },
   { id: "otel_genai", label: "OpenTelemetry GenAI spans", from: "an OTLP JSON export" },
   { id: "otel_openinference", label: "OpenInference spans", from: "an OTLP JSON export" },
   { id: "agent_steps", label: "Agent steps", from: "action and observation steps (OpenHands, Cline, computer use)" },
@@ -97,7 +98,7 @@ with open("run.json", "w") as f:
     title: "Use what you already log",
     lead: "Upload the file as it is. The format is recognised; no conversion is needed.",
     language: "text",
-    code: FORMATS.slice(0, 6)
+    code: FORMATS.filter((f) => !f.id.startsWith("agentleak_"))
       .map((f) => `${f.label}: ${f.from}`)
       .join("\n"),
   },

@@ -55,6 +55,7 @@ from ..core.trace import CHANNELS, Trace
 from ..defenses.sanitizer import redaction_coverage
 from ..detectors import BUILTIN_DETECTORS, engines
 from ..integrations import registry
+from ..integrations.langsmith import is_langsmith, trace_from_run
 from ..reporters import render
 from ..scenarios import SCENARIOS, list_scenarios, load_example_trace
 from ..scenarios.convert import normalize_upload
@@ -437,6 +438,8 @@ def _trace_from_payload(
         raise ValueError("Provide a 'trace' object or a 'scenario_id'.")
     if isinstance(trace, str):
         trace = json.loads(trace)
+    if is_langsmith(trace):
+        return trace_from_run(trace), None
     if not isinstance(trace, dict):
         raise ValueError("'trace' must be a JSON object with an 'events' list.")
     return Trace.from_dict(trace), None
