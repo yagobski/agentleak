@@ -155,6 +155,18 @@ def test_the_recipient_name_comes_from_the_server_command() -> None:
     assert _server_name([]) == "mcp"
 
 
+def test_a_wrapper_subcommand_is_not_the_server_name() -> None:
+    """Wrappers launch the server through a subcommand: ``uv run X``,
+    ``docker run X``, ``npm exec X``. Naming that subcommand as the recipient
+    would put "run" in everybody's policy surface, so every flow rule written
+    against the real server would silently stop matching.
+    """
+    assert _server_name(["uv", "run", "mcp-server-weather"]) == "mcp-server-weather"
+    assert _server_name(["docker", "run", "--rm", "mcp-image"]) == "mcp-image"
+    assert _server_name(["npm", "exec", "--yes", "@acme/mcp-server"]) == "mcp-server"
+    assert _server_name(["uv", "run"]) == "mcp"
+
+
 def test_a_proxy_needs_a_server_command() -> None:
     with pytest.raises(ValueError, match="server command"):
         McpProxy([], gateway=Gateway())

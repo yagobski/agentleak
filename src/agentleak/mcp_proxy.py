@@ -52,21 +52,32 @@ _RUNNERS = {
     "node", "deno", "python", "python3", "uv", "uvx", "pipx", "docker",
 }
 
+# Subcommands these wrappers take before the server itself:
+# ``uv run X``, ``docker run X``, ``npm exec X``, ``pnpm exec X``. Without
+# skipping them the server behind ``uv run my-server`` would be named "run",
+# and every flow rule written against the real recipient would silently stop
+# matching.
+_RUN_SUBCOMMANDS = {"run", "exec", "x"}
+
 
 def _server_name(command: list[str]) -> str:
     """A stable recipient name for the server behind this proxy.
 
     Flow rules are written against recipients, so this string is policy surface,
     not a label: get it wrong and every rule silently stops matching. Scanning
-    is forward and skips wrappers and flags, because scanning backward picks up
-    an option's *value* — ``["my-server", "--port", "3000"]`` would be named
-    "3000". Pass ``--recipient`` when the guess is wrong.
+    is forward and skips wrappers, their subcommands (``run``, ``exec``) and
+    flags, because scanning backward picks up an option's *value* —
+    ``["my-server", "--port", "3000"]`` would be named "3000". Pass
+    ``--recipient`` when the guess is wrong.
     """
     for part in command:
         if not part or part.startswith("-"):
             continue
         base = part.rsplit("/", 1)[-1]
-        if base.lower() in _RUNNERS or base.lower().rstrip("0123456789.") in _RUNNERS:
+        lowered = base.lower()
+        if lowered in _RUNNERS or lowered.rstrip("0123456789.") in _RUNNERS:
+            continue
+        if lowered in _RUN_SUBCOMMANDS:
             continue
         return base
     return "mcp"
