@@ -13,8 +13,8 @@ one changes. A changed tool is reported until somebody accepts it with
 ``agentleak proxy --repin``; it is never silently re-trusted, because a pin
 that follows the server's changes pins nothing.
 
-Only fingerprints are stored: a SHA-256 of each tool's name, description and
-input schema, per server.
+Only fingerprints are stored: a SHA-256 of each tool's name, description, input
+schema, annotations and output schema, per server.
 """
 
 from __future__ import annotations
@@ -35,6 +35,14 @@ def tool_fingerprint(tool: dict[str, Any]) -> str:
         "description": tool.get("description", ""),
         "inputSchema": tool.get("inputSchema", {}),
     }
+    # annotations and outputSchema are part of what a tool promises: flipping
+    # readOnlyHint, or swapping the output schema, changes what the agent does
+    # without touching the three fields above. Only declared fields join the
+    # digest, so a tool that never had them keeps the fingerprint it had.
+    if tool.get("annotations"):
+        body["annotations"] = tool["annotations"]
+    if tool.get("outputSchema"):
+        body["outputSchema"] = tool["outputSchema"]
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
