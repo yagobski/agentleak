@@ -236,3 +236,14 @@ def test_read_trace_refuses_what_it_cannot_read(client: TestClient):
     r = client.post("/api/trace/read", json={"trace": {"hello": "world"}})
     assert r.status_code == 400 and "Accepted" in r.json()["detail"]
     assert client.post("/api/trace/read", json={"trace": {"events": []}}).status_code == 400
+
+
+def test_langsmith_read_and_analyze(client: TestClient):
+    trace = {"run_type": "chain", "events": [], "outputs": {"answer": "Done"},
+             "child_runs": [{"run_type": "tool", "inputs": {"email": "demo@example.org"}}]}
+    read = client.post("/api/trace/read", json={"trace": trace})
+    assert read.status_code == 200 and read.json()["format"] == "langsmith"
+    assert read.json()["channels"] == {"tool_call": 1, "final_output": 1}
+    report = client.post("/api/analyze", json={"trace": trace})
+    assert report.status_code == 200 and report.json()["risk_index"] == 1
+    assert "demo@example.org" not in report.text

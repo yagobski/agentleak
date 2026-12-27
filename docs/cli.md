@@ -109,6 +109,7 @@ channel and level in its properties, the event as a logical location and, with
 ## Import
 
 ```bash
+agentleak import runs.jsonl --from langsmith --score
 agentleak import promptfoo-results.json --score
 agentleak import logs/2026-11-15_task.eval --from inspect -o traces/
 agentleak import garak.report.jsonl --score --format json,sarif --fail-under 80

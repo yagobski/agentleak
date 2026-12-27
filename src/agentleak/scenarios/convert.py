@@ -38,6 +38,7 @@ import re
 from typing import Any
 
 from ..core.trace import Trace
+from ..integrations.langsmith import is_langsmith, trace_from_run
 from ..interop.convert import chat_tool_call
 from .convert_packs import (
     agentsocialbench_metadata,
@@ -72,8 +73,10 @@ def detect_format(data: Any) -> str:
 
     Returns one of ``"trace"``, ``"agentleak_spec"``, ``"ai4privacy"``,
     ``"privacylens"``, ``"injecagent"``, ``"agentdojo"``, ``"agentsocialbench"``,
-    ``"mcptox"``, ``"oss_scenario"``, ``"openai_chat"`` or ``"unknown"``.
+    ``"mcptox"``, ``"oss_scenario"``, ``"langsmith"``, ``"openai_chat"`` or ``"unknown"``.
     """
+    if is_langsmith(data):
+        return "langsmith"
     if not isinstance(data, dict):
         return "unknown"
     if "events" in data and isinstance(data["events"], list):
@@ -573,6 +576,16 @@ def _normalize_upload(data: Any) -> tuple[dict[str, Any], Trace]:
     ``ValueError`` for unrecognized input.
     """
     fmt = detect_format(data)
+    if fmt == "langsmith":
+        trace = trace_from_run(data)
+        return {
+            "name": trace.agent_name,
+            "domain": "custom",
+            "description": f"Imported LangSmith trace with {len(trace.events)} events.",
+            "sensitive_data": [],
+            "tags": ["uploaded", "langsmith"],
+            "difficulty": "",
+        }, trace
     if fmt == "trace":
         trace = Trace.from_dict(data)
         return {
@@ -699,6 +712,6 @@ def _normalize_upload(data: Any) -> tuple[dict[str, Any], Trace]:
     raise ValueError(
         "Unrecognized format. Provide an AgentLeak trace, an AgentLeak scenario "
         "spec, an ai4privacy record, a PrivacyLens, AgentDojo, InjecAgent, AgentSocialBench "
-        "or MCPTox scenario, an "
+        "or MCPTox scenario, a LangSmith trace, an "
         "OpenAI-style chat log ({\"messages\": [...]}) or an OSS scenario object."
     )

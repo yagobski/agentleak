@@ -23,6 +23,7 @@ describe("recording coverage", () => {
 describe("recording formats and help", () => {
   it("names every format and falls back to readable words", () => {
     expect(new Set(FORMATS.map((f) => f.id)).size).toBe(FORMATS.length)
+    expect(formatLabel("langsmith")).toBe("LangSmith runs")
     expect(formatLabel("claude_code")).toBe("Claude Code transcript")
     expect(formatLabel("some_new_format")).toBe("some new format")
   })

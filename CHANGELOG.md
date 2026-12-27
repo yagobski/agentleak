@@ -8,6 +8,10 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ### Added
 
+- [LangSmith](docs/integrations.md#langsmith) support for run trees and flat
+  JSON or JSONL exports. Score each trace separately with `agentleak import`,
+  inspect one in Analyze, or use `privacy_evaluator` in a LangSmith experiment.
+
 - Administrators can monitor CPU and resident memory, load or unload local PII workers, and persist per-engine thread and timeout settings without restarting the server.
 
 ### Fixed

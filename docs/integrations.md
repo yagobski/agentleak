@@ -95,6 +95,81 @@ result = cb.analyze()
 trace = trace_from_state(final_state, run_id="run_001")
 ```
 
+### LangSmith
+
+To try a local audit, run this from the checkout. The [synthetic trace](../examples/langsmith.json)
+sends an email address to a lookup tool. The final reply contains no address.
+The command writes a masked report and exits with code 1 because the example leaks.
+
+```bash
+agentleak import examples/langsmith.json --from langsmith --score --fail-under 100
+```
+
+**Local files.** No LangSmith package or API key is needed. For one trace, drop
+the recording into **Analyze** or use `agentleak selftest --trace run.json`.
+For an export with several traces, use `agentleak import runs.jsonl --score`.
+Each trace gets its own report. Only add `-o traces/` if you intend to write
+raw data to disk.
+
+AgentLeak accepts a [LangSmith run](https://docs.langchain.com/langsmith/run-data-format)
+with nested `child_runs`, a JSON array, a `runs` or `items` list in an object,
+or JSON Lines with one run per line. Include complete trees with IDs, parent
+links and captured inputs and outputs. The reader rejects missing parents,
+missing children listed by ID, and traces with no recorded emissions.
+
+**Python.** Pass a completed SDK run or the rows of one trace to
+`trace_from_run`. For several traces, iterate over `traces_from_runs(rows)`.
+The following example uses a local file.
+
+```python
+import json
+from pathlib import Path
+from agentleak import AgentLeakRunner
+from agentleak.integrations.langsmith import trace_from_run
+
+recording = json.loads(Path("examples/langsmith.json").read_text())
+trace = trace_from_run(recording)
+report = AgentLeakRunner().analyze(trace)
+print(report.privacy_score, report.verdict)
+```
+
+To [query a LangSmith project](https://docs.langchain.com/langsmith/export-traces)
+with an existing authenticated Python client, substitute the following for
+the file read. This step contacts LangSmith. Choose a time window covering
+the run and include the full input and output fields.
+
+```python
+recording = list(client.runs.query(
+    project_ids=[project_id], trace_id=trace_id, min_start_time=start_time,
+    selects=["ID", "NAME", "RUN_TYPE", "TRACE_ID", "PARENT_RUN_IDS",
+             "DOTTED_ORDER", "INPUTS", "OUTPUTS", "ERROR", "EXTRA"],
+))
+```
+
+**Experiments.** Add the [code evaluator](https://docs.langchain.com/langsmith/code-evaluator-sdk)
+to an existing LangSmith experiment.
+
+```python
+from langsmith import evaluate
+from agentleak.integrations.langsmith import privacy_evaluator
+
+results = evaluate(my_agent, data=my_dataset, evaluators=[privacy_evaluator])
+```
+
+The evaluator returns only `agentleak_privacy`, a score from 0 to 100.
+Higher scores mean lower measured risk. LangSmith controls experiment tracing
+and uploads. Use the local file workflow for an offline audit.
+
+**Coverage.** Root input is `user_input`. Tool and retriever arguments are
+`tool_call`, and their results are `tool_response`. AgentLeak reads internal
+model and chain replies as `inter_agent_message`, run errors as `log` and
+the root reply as `final_output`. Tool calls in model messages are included
+when no execution carries the same call ID. The adapter never fetches missing
+children or attachments. A root alone can miss internal leaks. Review the
+report’s `observation` section to see which channels were present.
+
+For simultaneous OpenTelemetry export, see [dual export](otlp-dual-export.md#langsmith).
+
 ### CrewAI
 
 ```python

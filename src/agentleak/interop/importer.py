@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from . import garak, inspect_ai, promptfoo, pyrit
+from . import garak, inspect_ai, langsmith, promptfoo, pyrit
 from .base import ImportResult, InteropError
 from .source import Source, load_source
 
@@ -18,6 +18,7 @@ _Convert = Callable[[Source, str], ImportResult]
 SOURCES: dict[str, tuple[_Sniff, _Convert]] = {
     "promptfoo": (promptfoo.sniff, promptfoo.convert),
     "inspect": (inspect_ai.sniff, inspect_ai.convert),
+    "langsmith": (langsmith.sniff, langsmith.convert),
     "garak": (garak.sniff, garak.convert),
     "pyrit": (pyrit.sniff, pyrit.convert),
 }

@@ -1,0 +1,21 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "trace_id": "00000000-0000-4000-8000-000000000001",
+  "run_type": "chain",
+  "name": "support",
+  "start_time": "2026-12-01T10:00:00Z",
+  "inputs": {"question": "Check the order for sam@example.org"},
+  "child_runs": [
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "trace_id": "00000000-0000-4000-8000-000000000001",
+      "parent_run_id": "00000000-0000-4000-8000-000000000001",
+      "run_type": "tool",
+      "name": "lookup",
+      "start_time": "2026-12-01T10:00:01Z",
+      "inputs": {"email": "sam@example.org"},
+      "outputs": {"status": "shipped"}
+    }
+  ],
+  "outputs": {"answer": "Your order has shipped."}
+}

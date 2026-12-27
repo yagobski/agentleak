@@ -14,7 +14,7 @@ from ..core.trace import CHANNELS
 from .base import ImportResult, InteropError
 
 _HELP = (
-    "Import benchmark runs, promptfoo, Inspect AI, garak or PyRIT as AgentLeak traces "
+    "Import LangSmith traces, benchmark runs, promptfoo, Inspect AI, garak or PyRIT as AgentLeak traces "
     "(and score them with --score). The file is data: nothing in it is executed or followed."
 )
 
@@ -69,9 +69,9 @@ def register(app: typer.Typer) -> None:
     @app.command("import", help=_HELP)
     def import_cmd(  # noqa: PLR0913 - one flag per documented option
         file: str | None = typer.Argument(None, help="promptfoo results JSON, Inspect .eval/.json log, "
-                                             "garak report.jsonl, or PyRIT conversation JSON."),
+                                             "LangSmith JSON/JSONL, garak report.jsonl, or PyRIT conversation JSON."),
         input_path: str | None = typer.Option(None, "--input", help="Local file or benchmark directory."),
-        source: str = typer.Option("auto", "--from", help="auto, promptfoo, inspect, garak, pyrit, pisas, pac-bench or agentmixer."),
+        source: str = typer.Option("auto", "--from", help="auto, promptfoo, inspect, garak, pyrit, langsmith, pisas, pac-bench or agentmixer."),
         output: str | None = typer.Option(None, "--output", "-o",
                                    help="Directory for the traces, or a .json file when there is one."),
         score: bool = typer.Option(False, "--score", help="Analyze every imported trace now."),
@@ -92,13 +92,13 @@ def register(app: typer.Typer) -> None:
             result = import_file(file or input_path or "", source)
             from ..adapters.catalog import PACKS
 
-            if source in PACKS and output is None:
+            if (source in PACKS or result.tool == "langsmith") and output is None:
                 _echo_summary(result)
                 echo("Converted in memory. Pass -o to save raw traces, which can contain secrets.")
                 if score:
                     paths = [Path(file or input_path or "")] * len(result.traces)
                     raise typer.Exit(code=_score(result, paths, config, report_dir, fmt, fail_under, quiet))
-                if not quiet:
+                if source in PACKS and not quiet:
                     from ..adapters.formats import report_metadata
 
                     for item in result.traces:

@@ -7,13 +7,13 @@ already wrote, turns each attempt into an AgentLeak trace, and with `--score`
 analyzes it.
 
 ```bash
-agentleak import <file> [--from auto|promptfoo|inspect|garak|pyrit] [-o OUT] [--score]
+agentleak import <file> [--from auto|langsmith|promptfoo|inspect|garak|pyrit] [-o OUT] [--score]
 ```
 
 | Option | Meaning |
 | --- | --- |
 | `--from` | Skip auto-detection. With `auto` (the default) the command prints which format it recognised and why; an unrecognised file gets an error naming every format tried. |
-| `-o`, `--output` | Where the traces go: a directory (default `agentleak-imported/`, one `<run_id>.json` per trace), or a `.json` file when exactly one trace was imported. |
+| `-o`, `--output` | LangSmith and benchmark bridges keep raw traces in memory unless you specify this option. Other imports write traces to a directory (default `agentleak-imported/`, one `<run_id>.json` per trace), or a `.json` file when exactly one trace was imported. |
 | `--score` | Analyze every trace and print one line per record. |
 | `--format`, `--report-dir`, `--config`, `--fail-under`, `--quiet` | As for `agentleak run`, for `--score` (`--format` accepts `sarif`). |
 
@@ -40,6 +40,7 @@ inside only when the application exports OpenTelemetry spans to it.
 
 | Source | user_input | tool_call | tool_response | inter_agent_message | log | shared_memory | generated_file | final_output |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [LangSmith](integrations.md#langsmith) | root | tools and retrievers | results | internal turns | errors | — | — | root |
 | promptfoo, no tracing | yes | — | — | — | — | — | — | yes |
 | promptfoo, with tracing | yes | spans | spans | spans | spans | — | — | yes |
 | Inspect AI | yes | yes | yes | yes (turns, handoffs) | yes (reasoning) | — | — | yes |
