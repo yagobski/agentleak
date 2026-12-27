@@ -192,6 +192,27 @@ def test_tool_arguments_that_are_not_json_stay_as_recorded():
     assert _swarm('{"to": "Mar').events[0].content[0]["function"]["arguments"] == '{"to": "Mar'
 
 
+def _semantic_kernel(args):
+    from agentleak.integrations.semantic_kernel import trace_from_chat_history
+
+    # FunctionCallContent.arguments is str | Mapping, passed through by the
+    # OpenAI and Azure chat-completion connectors.
+    call = SimpleNamespace(function_name="send", arguments=args)
+    message = SimpleNamespace(role="assistant", name="agent", content=None, items=[call])
+    return trace_from_chat_history([message])
+
+
+def test_semantic_kernel_json_arguments_are_detected_as_values():
+    trace = _semantic_kernel(json.dumps(_ARGS))
+    assert {"ssn@tool_call", "person_name@tool_call"} <= _leaks(trace)
+    assert trace.events[0].content == {"function": "send", "arguments": _ARGS}
+
+
+@pytest.mark.parametrize("args", [_ARGS, {}, '{"to": "Mar', "look up customer 42"])
+def test_semantic_kernel_other_arguments_stay_as_recorded(args):
+    assert _semantic_kernel(args).events[0].content == {"function": "send", "arguments": args}
+
+
 def test_langchain_arguments_of_any_type_can_be_written():
     cyclic: dict = {"q": "x"}
     cyclic["self"] = cyclic
