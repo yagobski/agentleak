@@ -1,23 +1,18 @@
 # SPDX-FileCopyrightText: 2026 AgentLeak contributors
 # SPDX-License-Identifier: MIT
-"""OpenAI Swarm / Agents SDK integration.
+"""OpenAI Swarm and OpenAI Agents SDK trace adapters.
 
-Swarm and the OpenAI Agents SDK orchestrate *multiple* agents that hand control
-to one another. A run produces a list of chat messages (``role``/``content``,
-optional ``tool_calls`` and a ``sender``/agent name). This adapter maps that
-conversation onto AgentLeak channels, with agent-to-agent handoffs surfaced as
-``inter_agent_message`` — exactly the internal channel output-only audits miss.
+Swarm returns chat messages (``role``/``content``, optional ``tool_calls`` and
+``sender``); the Agents SDK returns Responses items and richer ``new_items``
+wrappers. This adapter maps both onto AgentLeak channels, including tool calls,
+tool outputs, and agent-to-agent handoffs.
 
 Works with:
 
 * **Swarm** — ``response = client.run(...)`` then ``response.messages``.
 * **Agents SDK** — ``result = await Runner.run(...)`` then
-  ``result.to_input_list()`` (or any list of message dicts). These are
-  Responses API items (``function_call``, ``function_call_output``,
-  ``reasoning``, typed ``message`` items), not chat messages; they are read by
-  the shared converter :func:`agentleak.interop.convert.from_openai_responses`.
-  Before 0.20 this adapter dropped every one of those items except the user
-  and assistant text.
+  ``trace_from_agents_result(result)``. Plain ``result.to_input_list()`` items
+  are also accepted by ``trace_from_messages``.
 
 Usage::
 
@@ -34,13 +29,21 @@ from __future__ import annotations
 from typing import Any
 
 from ..core.trace import Trace
-from ._native import arguments
+from ._native import arguments, field
+from ._native import content as sdk_content
+
+
+def _text(content: Any) -> Any:
+    """Extract text blocks without stringifying SDK model objects."""
+    if isinstance(content, list):
+        parts = [part if isinstance(part, str) else field(part, "text") for part in content]
+        return "\n".join(part for part in parts if isinstance(part, str))
+    return content
 
 
 def _content_of(msg: Any) -> Any:
-    if isinstance(msg, dict):
-        return msg.get("content", "")
-    return getattr(msg, "content", "")
+    value = field(msg, "content", "")
+    return value if isinstance(msg, dict) else _text(value) or value
 
 
 def _role_of(msg: Any) -> str:
@@ -91,7 +94,7 @@ def trace_from_messages(
     run_id: str = "run",
     agent_name: str = "swarm_agent",
 ) -> Trace:
-    """Build a trace from a Swarm/Agents-SDK message list.
+    """Build a trace from Swarm messages or plain Responses input items.
 
     Assistant tool-call arguments become ``tool_call`` events; ``tool``/``function``
     role messages become ``tool_response`` events; assistant turns where the
@@ -106,7 +109,7 @@ def trace_from_messages(
     from ..interop.convert import from_openai_responses, is_responses_items
 
     items = [_as_item(m) for m in messages]
-    if is_responses_items(items):
+    if is_responses_items(items) and not any(field(m, "raw_item") is not None for m in messages):
         return from_openai_responses([i for i in items if isinstance(i, dict)],
                                      run_id=run_id, agent_name=agent_name)
 
@@ -117,13 +120,57 @@ def trace_from_messages(
     # Index of the last assistant message with textual content -> final output.
     final_idx = -1
     for i, msg in enumerate(msgs):
-        if _role_of(msg) == "assistant" and _content_of(msg):
+        raw = field(msg, "raw_item", msg)
+        if _role_of(raw) == "assistant" and _content_of(raw):
             final_idx = i
 
     for i, msg in enumerate(msgs):
+        item_type = field(msg, "type")
+        raw = field(msg, "raw_item", msg)
+        raw_type = field(raw, "type")
+        agent = field(msg, "agent")
+        agent_sender = field(agent, "name")
+        if item_type == "handoff_output_item":
+            source = field(field(msg, "source_agent"), "name", "agent")
+            target = field(field(msg, "target_agent"), "name", "agent")
+            trace.add_event(
+                channel="inter_agent_message", content=field(raw, "output", "handoff"),
+                source=str(source), target=str(target), metadata={"handoff": True},
+            )
+            last_sender = str(target)
+            continue
+        if item_type == "handoff_call_item":
+            # The matching handoff_output_item records the transfer. Its call
+            # arguments are still an outbound tool invocation.
+            raw_type = "function_call"
+        if raw_type == "function_call" or item_type == "tool_call_item":
+            args = field(raw, "arguments")
+            if args is not None:
+                trace.add_event(
+                    channel="tool_call", content=arguments(args),
+                    source=str(agent_sender or "assistant"),
+                    target=str(field(raw, "name", "tool")),
+                    metadata={"origin": "agents_sdk"},
+                )
+            continue
+        if raw_type == "function_call_output" or item_type == "tool_call_output_item":
+            output = field(msg, "output", field(raw, "output", ""))
+            trace.add_event(
+                channel="tool_response", content=sdk_content(output),
+                source=str(field(raw, "call_id", "tool")), target=str(agent_sender or "agent"),
+                metadata={"origin": "agents_sdk"},
+            )
+            continue
+        if item_type == "message_output_item":
+            msg = raw
+        elif item_type == "reasoning_item":
+            summary = _text(field(raw, "summary", []))
+            if summary:
+                trace.add_event("log", summary, source=str(agent_sender or "agent"), target="reasoning")
+            continue
         role = _role_of(msg)
         content = _content_of(msg)
-        sender = _sender_of(msg, role)
+        sender = str(agent_sender or _sender_of(msg, role))
 
         if role in ("tool", "function"):
             trace.add_event(
@@ -170,4 +217,26 @@ def trace_from_messages(
     return trace
 
 
-__all__ = ["trace_from_messages"]
+def trace_from_agents_result(
+    result: Any, *, run_id: str = "run", agent_name: str = "agents_sdk_agent",
+) -> Trace:
+    """Convert completed ``Runner.run``/``Runner.run_sync`` results.
+
+    ``new_items`` carries the agent associations and tool outputs that a plain
+    replay list may omit. Include the run input to populate the source vault.
+    Call this after consuming a streamed run to completion.
+    """
+    run_input = field(result, "input", [])
+    if isinstance(run_input, str):
+        inputs: list[Any] = [{"role": "user", "content": run_input}]
+    elif isinstance(run_input, list):
+        inputs = run_input
+    else:
+        inputs = []
+    return trace_from_messages(
+        inputs + list(field(result, "new_items", []) or []),
+        run_id=run_id, agent_name=agent_name,
+    )
+
+
+__all__ = ["trace_from_messages", "trace_from_agents_result"]

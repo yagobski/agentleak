@@ -14,6 +14,7 @@ format id              what it is
 ``openai_responses``   Responses API / OpenAI Agents SDK items
                        (``result.to_input_list()``, ``response.output``)
 ``claude_code``        a Claude Code session or sub-agent transcript (JSONL)
+``langsmith``          LangSmith run tree or flat runs for one trace
 ``otel_genai``         OpenTelemetry GenAI semantic-convention spans (OTLP JSON or list)
 ``otel_openinference`` OpenInference spans (OTLP JSON or list)
 ``agent_steps``        action/observation steps (OpenHands, Cline, computer use)
@@ -38,6 +39,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.trace import Channel, Trace
+from ..integrations.langsmith import is_langsmith, trace_from_run
 from ..interop import convert as _convert
 
 #: Refuse to load anything larger: a trace this size is almost certainly not one.
@@ -85,7 +87,7 @@ def _parse_text(text: str) -> tuple[Any, bool]:
             bad += 1
     if not rows:
         raise TraceFormatError("the input is neither JSON nor JSON lines")
-    if bad > len(rows):
+    if bad > len(rows) or (bad and is_langsmith(rows)):
         raise TraceFormatError(f"{bad} of {bad + len(rows)} lines are not JSON")
     return rows, True
 
@@ -144,6 +146,8 @@ def _spans_of(data: Any) -> list[Any] | None:
 
 def detect(data: Any, *, jsonl: bool = False) -> str:
     """Name the format of parsed input, or raise :class:`TraceFormatError`."""
+    if is_langsmith(data):
+        return "langsmith"
     if isinstance(data, dict) and isinstance(data.get("events"), list):
         return "agentleak_trace"
     if isinstance(data, list) and data and all(
@@ -182,7 +186,7 @@ def detect(data: Any, *, jsonl: bool = False) -> str:
     raise TraceFormatError(
         "unrecognised trace format. Accepted: AgentLeak trace ({\"events\": [...]}), "
         "AgentLeak event JSON lines, OpenAI chat messages, OpenAI Responses / Agents SDK "
-        "items, Claude Code transcript JSONL, OpenTelemetry GenAI or OpenInference spans, "
+        "items, Claude Code transcript JSONL, LangSmith runs, OpenTelemetry GenAI or OpenInference spans, "
         "agent steps. See `agentleak schema trace`."
     )
 
@@ -213,6 +217,11 @@ _genai_text = _convert.genai_text
 
 def convert(data: Any, fmt: str, *, run_id: str) -> Trace:
     """Turn parsed input of a known format into a :class:`Trace`."""
+    if fmt == "langsmith":
+        try:
+            return trace_from_run(data)
+        except ValueError as exc:
+            raise TraceFormatError(str(exc)) from exc
     if fmt == "agentleak_trace":
         payload = data if "events" in data else data["trace"]
         return Trace.from_dict(payload)
@@ -288,7 +297,7 @@ def load_any(data: Any, *, label: str = "<payload>", fmt: str | None = None) -> 
 
 FORMATS: tuple[str, ...] = (
     "agentleak_trace", "agentleak_events", "openai_chat", "openai_responses",
-    "claude_code", "otel_genai", "otel_openinference", "agent_steps",
+    "claude_code", "langsmith", "otel_genai", "otel_openinference", "agent_steps",
 )
 
 __all__ = [

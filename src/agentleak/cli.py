@@ -23,6 +23,7 @@ from .core.config import DEFAULT_CONFIG_YAML, Config
 from .core.report import AnalysisResult
 from .core.runner import AgentLeakRunner
 from .core.trace import Trace
+from .integrations.langsmith import is_langsmith, trace_from_run
 from .reporters import normalize_formats, render, write_reports
 from .research.cli import bench_app
 from .research.index.cli import index_app
@@ -1201,6 +1202,8 @@ def _load_trace_file(path: str) -> Trace:
     """
     with open(path, encoding="utf-8") as fh:
         data = json.load(fh)
+    if is_langsmith(data):
+        return trace_from_run(data)
     if not isinstance(data, dict) or not isinstance(data.get("events"), list):
         raise ValueError("not an AgentLeak trace: expected a JSON object with an 'events' list")
     return Trace.from_dict(data)

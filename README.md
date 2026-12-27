@@ -146,7 +146,7 @@ where a leak happens. Every finding is masked in the report by default.
 | **Runtime gateway** | `agentleak proxy` allows, redacts or blocks a tool call before it is sent, and signs the evidence log. [Details](docs/runtime-gateway.md). |
 | **Static code scan** | Find leak-prone code paths in a directory, a ZIP or a GitHub repository. [Details](docs/code-scan.md). |
 | **CI gate** | Declarative [privacy policy](docs/privacy-policy.md), GitHub Action, SARIF, sticky PR comment, baselines. |
-| **Interop** | `agentleak import` scores promptfoo, Inspect AI, garak and PyRIT output channel by channel. [Details](docs/interop.md). |
+| **Interop** | `agentleak import` scores LangSmith, promptfoo, Inspect AI, garak and PyRIT output channel by channel. [Details](docs/interop.md). |
 | **Agent self-test** | `agentleak selftest` and MCP tools let a coding agent test its own work and fix it until green. |
 | **Local web platform** | Projects, runs, comparisons, triage, red team and scenario library in a self-contained UI. |
 
@@ -488,6 +488,7 @@ platform's pickers and Connect snippets.
 |---|---|
 | Any framework | `agentleak.watch()`, `agentleak.integrations.generic.TraceRecorder` |
 | LangChain, LangGraph | `agentleak.integrations.langchain.LangChainCallback` |
+| [LangSmith](docs/integrations.md#langsmith) | `agentleak import runs.jsonl --from langsmith --score` or `agentleak.integrations.langsmith.privacy_evaluator` |
 | CrewAI | `agentleak.integrations.crewai.CrewAICallback` |
 | AutoGen | `agentleak.integrations.autogen.trace_from_messages` |
 | OpenAI Swarm, Agents SDK | `agentleak.integrations.openai_swarm.trace_from_messages` |

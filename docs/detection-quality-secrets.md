@@ -12,7 +12,7 @@ coding agent handles.
 
 ## What is measured
 
-`scripts/secret_samples.py` generates three synthetic tokens for each of 53
+`scripts/secret_samples.py` generates three synthetic tokens for each of 59
 formats — provider keys and tokens (cloud, code hosting, package registries,
 messaging, payments, AI providers, observability), JWTs, private keys and
 connection strings. Tokens are built at run time from a seeded generator, with
@@ -31,9 +31,9 @@ full fast pipeline (placeholder keys such as `sk-xxxx…`, `${VAULT_SECRET}`,
 
 ## How to read the result
 
-**159 of 159 tokens found, 53 of 53 formats** (36 of 159 and 12 of 53 on
+**177 of 177 tokens found, 59 of 59 formats** (36 of 159 and 12 of 53 on
 0.18.0, which knew AWS, GitHub, Slack bot/user, Stripe, OpenAI/Anthropic,
-Google API keys, JWTs, private keys and URL connection strings). **0 of 82**
+Google API keys, JWTs, private keys and URL connection strings). **0 of 88**
 hard negatives flagged with a credential type (8 of 82 on 0.18.0: placeholder
 keys and `localhost` DSNs).
 
@@ -47,10 +47,10 @@ in this table.
 
 ## Results
 
-AgentLeak 0.18.0 · tier: fast (deterministic: regex + dictionaries)
+AgentLeak 0.38.0 · tier: fast (deterministic: regex + dictionaries)
 Ground truth: synthetic tokens from scripts/secret_samples.py (seed 20261114, 3 per format).
 
-**Recall 1.000** (159/159, 95% CI 0.976–1.000); 53 of 53 formats fully found.
+**Recall 1.000** (177/177, 95% CI 0.979–1.000); 59 of 59 formats fully found.
 
 | Format | Expected type | Found | Wrong type | Missed | n |
 |---|---|---:|---:|---:|---:|
@@ -78,6 +78,7 @@ Ground truth: synthetic tokens from scripts/secret_samples.py (seed 20261114, 3 
 | `databricks_token` | `api_key` | 3 | 0 | 0 | 3 |
 | `heroku_api_key` | `api_key` | 3 | 0 | 0 | 3 |
 | `supabase_access_token` | `api_key` | 3 | 0 | 0 | 3 |
+| `doppler_token` | `api_key` | 3 | 0 | 0 | 3 |
 | `vault_token` | `api_key` | 3 | 0 | 0 | 3 |
 | `npm_token` | `api_key` | 3 | 0 | 0 | 3 |
 | `pypi_token` | `api_key` | 3 | 0 | 0 | 3 |
@@ -99,16 +100,21 @@ Ground truth: synthetic tokens from scripts/secret_samples.py (seed 20261114, 3 
 | `xai_api_key` | `api_key` | 3 | 0 | 0 | 3 |
 | `replicate_api_token` | `api_key` | 3 | 0 | 0 | 3 |
 | `perplexity_api_key` | `api_key` | 3 | 0 | 0 | 3 |
+| `pinecone_api_key` | `api_key` | 3 | 0 | 0 | 3 |
+| `tavily_api_key` | `api_key` | 3 | 0 | 0 | 3 |
+| `firecrawl_api_key` | `api_key` | 3 | 0 | 0 | 3 |
+| `e2b_api_key` | `api_key` | 3 | 0 | 0 | 3 |
 | `grafana_token` | `api_key` | 3 | 0 | 0 | 3 |
 | `new_relic_key` | `api_key` | 3 | 0 | 0 | 3 |
 | `sentry_token` | `api_key` | 3 | 0 | 0 | 3 |
+| `airtable_pat` | `api_key` | 3 | 0 | 0 | 3 |
 | `age_secret_key` | `private_key` | 3 | 0 | 0 | 3 |
 | `jwt` | `jwt` | 3 | 0 | 0 | 3 |
 | `private_key` | `private_key` | 3 | 0 | 0 | 3 |
 | `connection_string` | `connection_string` | 3 | 0 | 0 | 3 |
 | `kv_connection_string` | `connection_string` | 3 | 0 | 0 | 3 |
 
-Hard negatives: 0 of 82 texts flagged with a credential type (rate 0.000, 95% CI 0.000–0.045).
+Hard negatives: 0 of 88 texts flagged with a credential type (rate 0.000, 95% CI 0.000–0.042).
 
 Coverage of known formats on generated tokens, written by the same author as the rules. It shows which formats are recognised, not behaviour on real-world keys.
 

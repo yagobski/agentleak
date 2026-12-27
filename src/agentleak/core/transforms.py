@@ -188,6 +188,17 @@ def _hex(token: str) -> str | None:
         return None
 
 
+def _unescape(run: str) -> str:
+    """*run* with its ``\\u`` and ``\\x`` escapes read as characters.
+
+    JSON writes a character past U+FFFF, such as an emoji, as two surrogate
+    escapes. They are joined here, and one without its partner becomes U+FFFD:
+    a string holding a surrogate cannot be written to a report or the store.
+    """
+    units = _UESC_RE.sub(lambda u: chr(int(u.group(1) or u.group(2), 16)), run)
+    return units.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
+
+
 def _views_once(text: str) -> list[DecodedView]:
     views: list[DecodedView] = []
     hex_spans: list[tuple[int, int]] = []
@@ -231,7 +242,7 @@ def _views_once(text: str) -> list[DecodedView]:
 
     if "\\" in text:
         for m in _UESC_RUN_RE.finditer(text):
-            decoded = _UESC_RE.sub(lambda u: chr(int(u.group(1) or u.group(2), 16)), m.group(0))
+            decoded = _unescape(m.group(0))
             if decoded != m.group(0):
                 views.append(DecodedView(m.start(), m.end(), decoded, "unicode-escape"))
 
