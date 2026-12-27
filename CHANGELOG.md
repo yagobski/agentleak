@@ -12,6 +12,10 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   of GenAI `chat` spans were scanned as JSON text only, so a line break or an accented
   letter written as an escape could hide the value next to it. The escapes are now
   undone first. Scores of traces with them can change.
+- The Semantic Kernel adapter recorded the arguments of a tool call as JSON text with
+  escapes when the kernel held them as a string, as its OpenAI and Azure connectors do.
+  It now records the values, so an accented name or an identifier on its own line is
+  found. Scores of runs captured with it can change.
 
 ## [0.38.0] - 2026-12-27
 
