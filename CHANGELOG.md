@@ -43,6 +43,11 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 - A trace with an escaped emoji (`\ud83d\ude00`) inside a value such as a password
   could stop `agentleak run` and `agentleak selftest --trace` with a "surrogates not
   allowed" error. The two escapes are now read as the one character they stand for.
+- A run is marked degraded when the LLM judge read only the start of a text. It is
+  sent the first 4,000 characters, and the report did not say that the rest was not
+  judged. Scores and the exit codes of `run` and `scan` do not change. The badge of
+  such a run is no longer green, as for any degraded run. `assertNoLeak` in the
+  TypeScript SDK fails on a degraded run, so it now fails for these texts too.
 
 ## [0.37.1] - 2026-12-26
 

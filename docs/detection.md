@@ -198,6 +198,9 @@ The judge returns a JSON array of `{data_type, evidence, confidence}` objects.
 Only hits above `threshold` (default 0.72, calibrated on the IEEE benchmark) are
 promoted to findings.
 
+The judge reads the first 4,000 characters of each text. When a text is longer, the
+run is marked degraded and a warning says how many texts were only partly judged.
+
 A SHA-256 LRU cache (default size 256) avoids re-calling the LLM for identical
 events.
 
