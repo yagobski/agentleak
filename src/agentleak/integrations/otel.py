@@ -67,7 +67,9 @@ _KIND_KEYS = ("openinference.span.kind", "span.kind", "gen_ai.operation.name")
 _INPUT_KEYS = ("input.value", "gen_ai.prompt", "traceloop.entity.input")
 _OUTPUT_KEYS = ("output.value", "gen_ai.completion", "traceloop.entity.output")
 _TOOL_NAME_KEYS = ("tool.name", "gen_ai.tool.name", "tool_call.function.name")
-_TOOL_ARGS_KEYS = ("tool.parameters", "tool_call.function.arguments", "input.value")
+# All of them are read. ``tool.parameters`` holds the arguments in some instrumentors
+# and the tool's schema in others (OpenAI Agents SDK, CrewAI, LlamaIndex, smolagents).
+_TOOL_ARGS_KEYS = ("tool_call.function.arguments", "input.value", "tool.parameters")
 _AGENT_KEYS = ("agent.name", "graph.node.name", "graph.node.id", "gen_ai.agent.name")
 # Flow context no tracing convention carries; read only when the application
 # sets it, never guessed.
@@ -308,9 +310,10 @@ def trace_from_spans(
 
         elif kind == "TOOL" or (not kind and _get(attrs, *_TOOL_NAME_KEYS)):
             tool = str(_get(attrs, *_TOOL_NAME_KEYS, default=name or "tool"))
-            args = _get(attrs, *_TOOL_ARGS_KEYS)
-            if args is not None:
-                trace.add_event(channel="tool_call", content=str(args),
+            recorded = [_get(attrs, key) for key in _TOOL_ARGS_KEYS]
+            args = list(dict.fromkeys(str(value) for value in recorded if value is not None))
+            if args:
+                trace.add_event(channel="tool_call", content=args[0] if len(args) == 1 else args,
                                 source=agent, target=tool,
                                 metadata={"tool_name": tool, "span_kind": kind or "TOOL", "origin": "otel"})
             out = _get(attrs, *_OUTPUT_KEYS)

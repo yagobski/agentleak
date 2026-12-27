@@ -16,6 +16,11 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ### Fixed
 
+- The arguments in an OpenInference `TOOL` span were not read when the span also had
+  `tool.parameters`. The OpenAI Agents SDK, CrewAI, LlamaIndex and smolagents
+  instrumentors put the tool's schema there, so a value the agent sent to the tool was
+  not checked in that span. `input.value` is now read as well. Scores of traces with such
+  spans can change.
 - Tool-call arguments in chat-completions logs and in Responses API and Agents SDK
   items (`function_call`, handoffs, `mcp_call`) were scanned as escaped JSON
   text. `agentleak selftest --trace` could pass a run that sent a tool an accented
