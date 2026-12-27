@@ -31,6 +31,9 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 - Cancelling the load of a PII engine right after starting it could leave the engine
   manager on "loading" until the server was restarted, so no other engine could be
   loaded. The slot is now freed.
+- A trace with an escaped emoji (`\ud83d\ude00`) inside a value such as a password
+  could stop `agentleak run` and `agentleak selftest --trace` with a "surrogates not
+  allowed" error. The two escapes are now read as the one character they stand for.
 
 ## [0.37.1] - 2026-12-26
 
