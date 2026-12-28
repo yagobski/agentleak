@@ -21,6 +21,9 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   lines without an `END`, a run of `<` in a secret, or a credential repeated thousands of
   times. The time now grows with the length. What is found does not change, except that
   an amount of more than seven groups of digits is no longer read as one salary.
+- A value written with homoglyphs or fullwidth digits was missed, and left in place by
+  `redact`, when the word next to it held a character with no ASCII form, such as an
+  accented letter or a dash. Scores of traces with one can change.
 
 ## [0.38.0] - 2026-12-27
 
