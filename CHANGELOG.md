@@ -8,6 +8,10 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ### Fixed
 
+- A platform that accepted the connection but answered too late, or closed it before the
+  answer was complete, made `watch()` raise `TimeoutError`, `RemoteDisconnected` or
+  `IncompleteRead` into the monitored program. The client now raises `AgentLeakError`,
+  so `watch()` keeps the local report and records the failure in `submit_error`.
 - Tool-call arguments in OpenInference `TOOL` and `LLM` spans and in the output messages
   of GenAI `chat` spans were scanned as JSON text only, so a line break or an accented
   letter written as an escape could hide the value next to it. The escapes are now

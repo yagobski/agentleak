@@ -136,6 +136,75 @@ def test_request_malformed_json_success_body_raises_clean_error(monkeypatch):
         c.list_projects()
 
 
+@pytest.fixture()
+def bad_server():
+    """Start servers that read one request, send ``reply`` and then close, or
+    keep the connection open without closing it when ``hang`` is set."""
+    import socket
+    import threading
+
+    listeners: list[socket.socket] = []
+    release = threading.Event()
+    threads: list[threading.Thread] = []
+
+    def start(reply: bytes, *, hang: bool = False) -> str:
+        listener = socket.create_server(("127.0.0.1", 0))
+        listeners.append(listener)
+
+        def serve() -> None:
+            conn, _ = listener.accept()
+            with conn:
+                conn.recv(65536)
+                conn.sendall(reply)
+                if hang:
+                    release.wait(10)
+
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        threads.append(thread)
+        return f"http://127.0.0.1:{listener.getsockname()[1]}"
+
+    yield start
+    release.set()
+    for thread in threads:
+        thread.join(5)
+    for listener in listeners:
+        listener.close()
+
+
+CUT_OFF = b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n[{"
+
+
+@pytest.mark.parametrize(
+    ("reply", "hang"),
+    [(b"", True), (CUT_OFF, True), (b"", False), (CUT_OFF, False)],
+    ids=["no answer", "stalled answer", "closed before answer", "closed during answer"],
+)
+def test_lost_answer_raises_clean_error(bad_server, reply: bytes, hang: bool):
+    base_url = bad_server(reply, hang=hang)
+    c = AgentLeakClient(base_url=base_url, timeout=0.3)
+    with pytest.raises(AgentLeakError, match="No complete answer") as caught:
+        c.list_projects()
+    assert base_url in str(caught.value)
+
+
+def test_cut_off_error_answer_keeps_the_status(bad_server):
+    reply = b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 100\r\n\r\n{"
+    c = AgentLeakClient(base_url=bad_server(reply), timeout=5)
+    with pytest.raises(AgentLeakError, match="503 Service Unavailable"):
+        c.list_projects()
+
+
+def test_watch_keeps_the_local_report_when_the_answer_is_lost(bad_server):
+    import agentleak
+
+    with agentleak.watch("p", base_url=bad_server(b""), print_summary=False) as run:
+        run.tool_call({"ssn": "123-45-6789"}, target="crm")
+    assert run.report is not None and run.report.findings
+    assert run.submitted is None
+    assert "No complete answer" in (run.submit_error or "")
+
+
 def test_connect_helper(monkeypatch):
     monkeypatch.setattr(AgentLeakClient, "_request", lambda self, m, p, b=None: [{"id": "proj_0", "name": "x"}])
     from agentleak.client import connect
