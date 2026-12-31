@@ -105,6 +105,16 @@ _REPORT_SCHEMA: dict[str, Any] = {
         "wsl": {"type": "integer", "minimum": 0},
         "rho_s": {"type": "integer", "minimum": 0},
         "blocked": {"type": "boolean"},
+        "required_channel_coverage": {
+            "type": "object",
+            "description": "Opt-in coverage gate, independent of the privacy score and findings.",
+            "required": ["required", "missing", "passed"],
+            "properties": {
+                "required": {"type": "array", "items": {"type": "string"}},
+                "missing": {"type": "array", "items": {"type": "string"}},
+                "passed": {"type": "boolean"},
+            },
+        },
         "summary": {"type": "object"},
         "channel_risks": {"type": "array", "items": {"type": "object"}},
         "findings": {"type": "array", "items": _FINDING_SCHEMA},

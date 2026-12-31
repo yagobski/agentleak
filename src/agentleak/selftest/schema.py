@@ -102,6 +102,20 @@ SELFTEST_SCHEMA: dict[str, Any] = {
                 },
             },
         },
+        "required_channel_coverage": {
+            "type": "object",
+            "description": "Opt-in coverage gate, independent of the privacy score and findings.",
+            "required": ["required", "passed", "missing_by_input"],
+            "properties": {
+                "required": {"type": "array", "items": {"type": "string"}},
+                "passed": {"type": "boolean"},
+                "missing_by_input": {"type": "array", "items": {
+                    "type": "object", "required": ["label", "missing"],
+                    "properties": {"label": {"type": "string"},
+                                   "missing": {"type": "array", "items": {"type": "string"}}},
+                }},
+            },
+        },
         "channel_risks": {"type": "array", "description": "Same shape as the analysis report."},
         "detection": {
             "type": "object",

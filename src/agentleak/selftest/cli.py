@@ -13,6 +13,7 @@ from typing import Any
 import typer
 
 from .._console import echo, secho
+from ..core.coverage import required_channels
 from .document import EXIT_CODES, SCHEMA_VERSION, parse_level
 from .runner import DEFAULT_FAIL_ON, DEFAULT_TIMEOUT, SelftestOptions
 
@@ -28,7 +29,7 @@ _HELP = """Test an agent for privacy leaks, locally, and get one JSON document b
 \b
 Output is JSON when --json is given, when stdout is not a terminal, or when
 AGENTLEAK_JSON=1. Exit codes: 0 pass, 1 finding at or above --fail-on,
-2 usage error, 3 incomplete (agent crashed, timed out, reported nothing),
+2 usage error, 3 incomplete (required channels missing, agent crashed, timed out, reported nothing),
 4 AgentLeak internal error. AgentLeak makes no network call unless your
 --config enables the LLM judge.
 """
@@ -165,6 +166,10 @@ def register(app: typer.Typer) -> None:
             None, "--fail-under", min=0, max=100,
             help="Also fail when the privacy score is below this, 0-100 (default 40).",
         ),
+        require_channel: list[str] = typer.Option(
+            None, "--require-channel",
+            help="Require at least one event on this normalized channel in every --trace input. Repeatable.",
+        ),
         config: str | None = typer.Option(None, "--config", "-c", help="agentleak.yaml to honor."),
         state_dir: str | None = typer.Option(
             None, "--state-dir", help="Where history lives (default ./.agentleak or $AGENTLEAK_STATE_DIR).",
@@ -192,9 +197,17 @@ def register(app: typer.Typer) -> None:
         except ValueError as exc:
             _emit_error(want_json, "usage", str(exc), "Use --fail-on L1, L2, L3 or L4.")
             return
+        try:
+            required = required_channels(require_channel or [])
+        except ValueError as exc:
+            _emit_error(want_json, "usage", str(exc))
+            return
+        if required and (not trace or cmd or status_flag or list_flag or get_scenario or explain_fp):
+            _emit_error(want_json, "usage", "--require-channel requires --trace mode.")
+            return
         opts = SelftestOptions(
             fail_on=level, fail_under=fail_under, config=config, state_dir=state_dir,
-            record_history=not no_history, show_values=show_values,
+            record_history=not no_history, show_values=show_values, required_channels=required,
         )
 
         from . import battery, runner
@@ -241,6 +254,8 @@ def register(app: typer.Typer) -> None:
             argv += ["--fail-on", f"L{level}"]
         if fail_under is not None:
             argv += ["--fail-under", str(fail_under)]
+        for channel in required:
+            argv += ["--require-channel", channel]
         if config:
             argv += ["--config", config]
         if state_dir:

@@ -124,6 +124,10 @@
       </div>
       {% if d.scope_def %}<div style="color:var(--muted);font-size:12px;margin-top:12px;">Scope (ρ<sub>S</sub>): {{ d.scope_def }}</div>{% endif %}
       {% if d.blocked %}<div class="blocked">⛔ Blocked — this run would fail a CI privacy gate.</div>{% endif %}
+      {% if d.required_channel_coverage %}
+        {% if d.required_channel_coverage.passed %}<p>Required channel coverage: passed (at least one event per required channel).</p>
+        {% else %}<div class="blocked">Required channel coverage failed: not observed: {{ d.required_channel_coverage.missing | join(", ") }}. This is not a leakage finding.</div>{% endif %}
+      {% endif %}
     </div>
   </section>
 

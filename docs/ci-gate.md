@@ -115,6 +115,30 @@ jobs:
 `agentleak run` exits non-zero when the privacy score is below the threshold or
 when the configured critical-finding policy blocks the run.
 
+## Require recorded channels
+
+A privacy score gates detected leakage, not whether your recorder captured an
+expected channel. Add a repeatable `--require-channel` option to gate
+coverage as well (use a release whose help lists the option):
+
+```bash
+agentleak run --trace traces/latest.json --fail-under 80 \
+  --require-channel final_output --require-channel tool_call
+
+agentleak selftest --trace traces/ --json --fail-under 80 \
+  --require-channel final_output --require-channel tool_call
+```
+
+Every analyzed trace must include at least one event on each required normalized
+channel. Choose the channels your test is designed to exercise; do not require
+a tool call from tests that intentionally never use a tool. Missing coverage
+does not change the privacy score, verdict or findings. It makes the process
+exit nonzero: 1 for run, 3 (incomplete) for selftest trace mode unless a
+privacy finding or score gate already fails (exit 1). The JSON report includes
+`required_channel_coverage`, and a run prints the missing channels to stderr even
+in quiet mode. A single recorded event does not prove full capture.
+
+
 ## Configure a policy
 
 Commit the policy with the agent:

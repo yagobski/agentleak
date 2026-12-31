@@ -44,6 +44,7 @@ class SelftestOptions:
     state_dir: str | None = None
     record_history: bool = True
     show_values: bool = False
+    required_channels: tuple[str, ...] = ()
 
     def history(self) -> SelftestHistory:
         return SelftestHistory(self.state_dir)
@@ -232,6 +233,7 @@ def _trace_document(
     doc = build_document(
         mode=full_mode, inputs=scored, code=code_doc, fail_on=opts.fail_on,
         previous=previous, rerun=rerun, canary=any_canary,
+        require_channels=opts.required_channels,
     )
     return _finish(doc, opts, target=target)
 
