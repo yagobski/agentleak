@@ -35,6 +35,11 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 - A value written with homoglyphs or fullwidth digits was missed, and left in place by
   `redact`, when the word next to it held a character with no ASCII form, such as an
   accented letter or a dash. Scores of traces with one can change.
+- The Pydantic AI adapter turned structured tool results and prompts of several parts into
+  one string, where an escaped line break could hide the value after it. They are now read
+  as values. Calls to the model provider's own tools, such as web search, and their results
+  were not recorded at all, and neither was the model's thinking (now on `log`). Scores of
+  Pydantic AI runs with them can change.
 
 ## [0.38.0] - 2026-12-27
 

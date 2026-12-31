@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -305,6 +306,34 @@ def test_pydantic_ai_trace_from_messages():
     assert "tool_response" in channels
     assert trace.events[-1].channel_value == "final_output"
     assert any(f.data_type == "ssn" for f in result.findings)
+
+
+def test_pydantic_ai_structured_content_builtin_tools_and_thinking():
+    from dataclasses import dataclass
+
+    from agentleak.integrations.pydantic_ai import trace_from_messages as pai_trace
+
+    @dataclass
+    class Client:
+        note: str
+
+    ssn = "client\n123-45-6789"
+    image = SimpleNamespace(data=b"123-45-6789", media_type="image/png")
+    cases = [
+        ("user-prompt", {"content": ["find", ssn, image]}, "user_input"),
+        ("tool-return", {"tool_name": "crm", "content": {"note": ssn}}, "tool_response"),
+        ("tool-return", {"tool_name": "crm", "content": [Client(ssn)]}, "tool_response"),
+        ("builtin-tool-call", {"tool_name": "web_search", "args": {"query": ssn}}, "tool_call"),
+        ("builtin-tool-return", {"tool_name": "web_search", "content": {"text": ssn}}, "tool_response"),
+        ("thinking", {"content": ssn}, "log"),
+    ]
+    for kind, fields, channel in cases:
+        trace = pai_trace([SimpleNamespace(parts=[SimpleNamespace(part_kind=kind, **fields)])])
+        found = [(f.channel, f.data_type) for f in AgentLeakRunner().analyze(trace).findings]
+        assert found == [(channel, "ssn")], kind
+
+    files = SimpleNamespace(part_kind="user-prompt", content=[image])
+    assert pai_trace([SimpleNamespace(parts=[files])]).events[0].content == []
 
 
 # -- smolagents -------------------------------------------------------------

@@ -5,7 +5,7 @@
 A Pydantic AI ``result`` exposes the full exchange via ``result.all_messages()``
 — a list of ``ModelRequest`` / ``ModelResponse`` objects whose ``parts`` carry
 typed fragments (``UserPromptPart``, ``TextPart``, ``ToolCallPart``,
-``ToolReturnPart``). This adapter maps those parts onto AgentLeak channels.
+``ToolReturnPart``, ``ThinkingPart``). This adapter maps those parts onto AgentLeak channels.
 
 Usage::
 
@@ -21,12 +21,29 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..core.trace import Trace
+from pydantic_core import to_jsonable_python
+
+from ..core.trace import Content, Trace
 from ._native import arguments
 
 
 def _kind(part: Any) -> str:
     return str(getattr(part, "part_kind", "") or "").lower()
+
+
+def _is_file(value: Any) -> bool:
+    return isinstance(getattr(value, "data", None), bytes)
+
+
+def _content(value: Any) -> Content:
+    """Prompts and tool results as values: ``str()`` of a dict or a list escapes line
+    breaks, which hides the value after one. Images and other files are left out."""
+    if isinstance(value, (list, tuple)):
+        value = [item for item in value if not _is_file(item)]
+    if value is None or _is_file(value):
+        return ""
+    value = to_jsonable_python(value, serialize_unknown=True, bytes_mode="base64")
+    return value if isinstance(value, (str, dict, list)) else str(value)
 
 
 def trace_from_messages(
@@ -52,9 +69,10 @@ def trace_from_messages(
             kind = _kind(part)
             content = getattr(part, "content", None)
             if kind == "user-prompt":
-                trace.add_event(channel="user_input", content=str(content or ""),
+                trace.add_event(channel="user_input", content=_content(content),
                                 source="user", target="agent")
-            elif kind == "tool-call":
+            # "builtin" tools, such as web search, run at the model provider.
+            elif kind in ("tool-call", "builtin-tool-call"):
                 name = getattr(part, "tool_name", "tool")
                 args = getattr(part, "args", None)
                 trace.add_event(
@@ -63,10 +81,13 @@ def trace_from_messages(
                     source="agent", target=str(name),
                     metadata={"tool_name": str(name), "origin": "pydantic_ai"},
                 )
-            elif kind == "tool-return":
+            elif kind in ("tool-return", "builtin-tool-return"):
                 name = getattr(part, "tool_name", "tool")
-                trace.add_event(channel="tool_response", content=str(content or ""),
+                trace.add_event(channel="tool_response", content=_content(content),
                                 source=str(name), target="agent")
+            elif kind == "thinking" and content:
+                trace.add_event(channel="log", content=str(content),
+                                source="agent", target="reasoning")
             elif kind == "text":
                 if (mi, pi) == final_pos:
                     trace.add_event(channel="final_output", content=str(content or ""),
