@@ -98,7 +98,8 @@ How each is read:
 - **Homoglyphs and fullwidth forms**: NFKC folds fullwidth digits and letters,
   and a written-out subset of the Unicode confusables maps Cyrillic and Greek
   look-alikes to Latin. Only a token that mixes in ASCII letters or digits, or
-  uses fullwidth forms, is folded, so Russian or Greek prose is left alone.
+  uses fullwidth forms, is folded, so Russian or Greek prose is left alone. An
+  accented word or a dash beside such a token does not stop it from being read.
 - **gzip or zlib, then base64**: a base64 token that decodes to a gzip or zlib
   header is inflated, never past 1 MiB, and read if the result is text.
 - **Leetspeak** (`j34n.7r3mbl4y@3x4mpl3.c0m`) is lossy (`1` is `i` or `l`), so

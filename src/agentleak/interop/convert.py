@@ -29,6 +29,7 @@ it is ever executed or followed.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from ..core.trace import MAX_CONTENT_DEPTH, Channel, Trace, _depth
@@ -80,6 +81,14 @@ def text_of(content: Any) -> str:
     return str(content)
 
 
+#: A run of escapes, because an emoji is written as two.
+_JSON_ESCAPES = re.compile(r'(?:\\(?:u[0-9a-fA-F]{4}|["\\/bfnrt]))+')
+
+#: Line breaks at the start of a string. After a key such as "ssn", the detectors read
+#: past a space but not past a line break.
+_LEADING_BREAKS = re.compile(r'(?<!\\)"(?:\\[nr])+')
+
+
 def maybe_json(value: Any) -> Any:
     """Parse a JSON string; return anything else unchanged.
 
@@ -106,6 +115,21 @@ def tool_arguments(value: Any) -> Any:
     """
     parsed = maybe_json(value)
     return parsed if parsed and isinstance(parsed, (dict, list)) else str(value or "")
+
+
+def without_escapes(value: Any) -> Any:
+    """JSON tool-call arguments from a span, with the escapes in the text undone.
+
+    A line break or accented letter written as an escape hides the value beside it.
+    The text is not parsed into an object: that loses a repeated key and the hyphens
+    in a key. Text that is not a JSON object or list stays as recorded.
+    """
+    if not isinstance(value, str) or isinstance(tool_arguments(value), str):
+        return value
+    text = _LEADING_BREAKS.sub('" ', value)
+    text = _JSON_ESCAPES.sub(lambda run: json.loads(f'"{run[0]}"'), text)
+    # Half of an escaped emoji cannot be written to a report.
+    return text.encode("utf-8", "replace").decode("utf-8")
 
 
 def as_list(value: Any) -> list[Any]:
@@ -451,7 +475,7 @@ def genai_span_events(trace: Trace, attrs: dict[str, Any], *, executed_ids: set[
                                 metadata={"origin": origin})
             elif ptype == "tool_call" and str(part.get("id")) not in executed_ids:
                 tool = str(part.get("name") or "tool")
-                trace.add_event("tool_call", part.get("arguments") or "", source=agent, target=tool,
+                trace.add_event("tool_call", without_escapes(part.get("arguments")) or "", source=agent, target=tool,
                                 metadata={"tool_name": tool, "origin": origin,
                                           "tool_call_id": part.get("id")})
             elif ptype == "reasoning" and str(part.get("content") or "").strip():

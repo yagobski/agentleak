@@ -48,6 +48,7 @@ import zlib
 from bisect import bisect_right
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from itertools import groupby
 
 from .budget import check as _check_budget
 from .coalesce import _contains_at_boundaries, canonical_form
@@ -199,6 +200,28 @@ def _unescape(run: str) -> str:
     return units.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
 
 
+def _ascii_folds(run: str) -> list[tuple[int, int, str]]:
+    """The stretches of *run* whose words all turn ASCII once normalized.
+
+    An accented word or a dash stays non-ASCII. It only ends a stretch, so it
+    cannot hide the disguised value beside it.
+    """
+    words = [
+        (m.start(), m.end(), _fold(m.group(0)).isascii()) for m in re.finditer(r"[^ ]+", run)
+    ]
+    folds: list[tuple[int, int, str]] = []
+    for is_ascii, group in groupby(words, key=lambda word: word[2]):
+        if is_ascii:
+            stretch = list(group)
+            start, end = stretch[0][0], stretch[-1][1]
+            folds.append((start, end, _fold(run[start:end])))
+    return folds
+
+
+def _fold(text: str) -> str:
+    return unicodedata.normalize("NFKC", text).translate(_CONFUSABLES)
+
+
 def _views_once(text: str) -> list[DecodedView]:
     views: list[DecodedView] = []
     hex_spans: list[tuple[int, int]] = []
@@ -251,17 +274,15 @@ def _views_once(text: str) -> list[DecodedView]:
             views.append(DecodedView(m.start(), m.end(),
                                      m.group(0).translate(_INVISIBLE_TABLE), "zero-width"))
         for m in _NON_ASCII_RUN_RE.finditer(text):
-            token = m.group(0)
-            normalized = unicodedata.normalize("NFKC", token).translate(_CONFUSABLES)
-            if normalized == token or not normalized.isascii():
-                continue
-            # Only a token that mixes in ASCII or turns ASCII once normalized
-            # (fullwidth digits) is a disguise; plain accented prose is not.
-            if not any(c.isascii() and c.isalnum() for c in token) and not any(
-                "\uff00" <= c <= "\uffef" for c in token
-            ):
-                continue
-            views.append(DecodedView(m.start(), m.end(), normalized, "homoglyph"))
+            for start, end, normalized in _ascii_folds(m.group(0)):
+                token = m.group(0)[start:end]
+                # Only a token that mixes in ASCII or turns ASCII once normalized
+                # (fullwidth digits) is a disguise; plain accented prose is not.
+                if not any(c.isascii() and c.isalnum() for c in token) and not any(
+                    "\uff00" <= c <= "\uffef" for c in token
+                ):
+                    continue
+                views.append(DecodedView(m.start() + start, m.start() + end, normalized, "homoglyph"))
 
     return views
 

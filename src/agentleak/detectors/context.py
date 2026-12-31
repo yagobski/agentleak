@@ -277,7 +277,7 @@ _CLINICAL_RE = re.compile(
         "mutación", "mutacion", "asma",
     }))
     + r")(?!\w)"
-    r"|\w{3,}(?:itis|osis|emia|aemia|pathy|algia|plegia|trophy|ectomy|pathie|algie|patía|patia)(?!\w)"
+    r"|(?<!\w)\w{3,}(?:itis|osis|emia|aemia|pathy|algia|plegia|trophy|ectomy|pathie|algie|patía|patia)(?!\w)"
 )
 _HEALTH_STOP = frozenset({
     "for", "since", "last", "at", "during", "in", "on", "and", "but", "with", "after",

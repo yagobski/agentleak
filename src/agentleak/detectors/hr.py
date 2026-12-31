@@ -21,7 +21,9 @@ SALARY_RE = re.compile(
 # in one of the supported languages ("52 000 € brut annuel", "45.000 euros
 # brutos anuales", "$95,000 gross per year"). Without the gross/net word the
 # same amount is a rent, an invoice or a price, so it is not taken.
-_AMOUNT = r"\d{1,3}(?:[ .,\u00a0\u202f]\d{3})+(?:[.,]\d{2})?|\d{4,7}(?:[.,]\d{2})?"
+# At most seven groups of digits: without a limit, a page of "444 444 444" is
+# read again from each group to the end: 51 s for 100 KB.
+_AMOUNT = r"\d{1,3}(?:[ .,\u00a0\u202f]\d{3}){1,6}(?:[.,]\d{2})?|\d{4,7}(?:[.,]\d{2})?"
 _CURRENCY = r"€|\$|£|eur(?:os?)?|usd|cad|chf|gbp|dollars?|livres?"
 _GROSS_NET = (
     r"brut(?:e|s|es)?|net(?:te|s|tes)?|gross|before tax|after tax|brutos?|brutas?|netos?|"

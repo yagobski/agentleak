@@ -6,6 +6,42 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- MCP tool pins now include annotations and the output schema in their
+  fingerprint. Old pins are converted on first use without a change report or
+  block if the original name, description and input schema still match; a
+  difference in any of those fields is still reported. Changes to annotations
+  or output schema before the upgrade cannot be detected. Subsequent changes
+  to those fields are reported as usual.
+- MCP proxy recipient guessing now skips a launcher's subcommand only in its
+  wrapper context, so servers literally named `run` or `exec` keep their names.
+  For wrapper launches such as `uv run server` and `docker run --rm image`, the
+  guessed recipient changes to the server name. Review flow rules and existing
+  tool pins under the old recipient; tools without pins under the new name are
+  pinned as first-seen. Pass an explicit `--recipient` to preserve the intended identity,
+  especially when wrapper options take separate values.
+- A platform that accepted the connection but answered too late, or closed it before the
+  answer was complete, made `watch()` raise `TimeoutError`, `RemoteDisconnected` or
+  `IncompleteRead` into the monitored program. The client now raises `AgentLeakError`,
+  so `watch()` keeps the local report and records the failure in `submit_error`.
+- Tool-call arguments in OpenInference `TOOL` and `LLM` spans and in the output messages
+  of GenAI `chat` spans were scanned as JSON text only, so a line break or an accented
+  letter written as an escape could hide the value next to it. The escapes are now
+  undone first. Scores of traces with them can change.
+- The Semantic Kernel adapter recorded the arguments of a tool call as JSON text with
+  escapes when the kernel held them as a string, as its OpenAI and Azure connectors do.
+  It now records the values, so an accented name or an identifier on its own line is
+  found. Scores of runs captured with it can change.
+- Some repetitive texts took far too long to analyze, because the time grew with the
+  square of their length or faster: a page of "444 444 444", many `BEGIN PRIVATE KEY`
+  lines without an `END`, a run of `<` in a secret, or a credential repeated thousands of
+  times. The time now grows with the length. What is found does not change, except that
+  an amount of more than seven groups of digits is no longer read as one salary.
+- A value written with homoglyphs or fullwidth digits was missed, and left in place by
+  `redact`, when the word next to it held a character with no ASCII form, such as an
+  accented letter or a dash. Scores of traces with one can change.
+
 ## [0.38.0] - 2026-12-27
 
 ### Added

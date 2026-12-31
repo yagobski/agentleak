@@ -12,6 +12,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
+from collections.abc import Iterator
 
 from ..core.detector import Detector, RawMatch, Severity
 from . import checksums
@@ -39,11 +40,11 @@ BEARER_TOKEN_RE = re.compile(r"(?i)\bbearer\s+([A-Za-z0-9._~+/=-]{16,})")
 # redactor replaced the header and returned every line of key material below
 # it. A block cut off by a log limit has no END line, so the body is then taken
 # as the base64 lines that follow.
-PRIVATE_KEY_RE = re.compile(
+_KEY_BEGIN_RE = re.compile(
     r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----"
-    r"(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
-    r"|(?:[ \t]*\r?\n[ \t]*[A-Za-z0-9+/=:,-]{8,})*)"
 )
+_KEY_END_RE = re.compile(r"-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----")
+_KEY_LINES_RE = re.compile(r"(?:[ \t]*\r?\n[ \t]*[A-Za-z0-9+/=:,-]{8,})*")
 CONNECTION_STRING_RE = re.compile(
     r"(?i)\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|mssql|"
     r"sqlserver|clickhouse|cockroachdb|snowflake)://[^\s'\"]+"
@@ -92,9 +93,25 @@ KEY_MATERIAL_ASSIGNMENT_RE = re.compile(
 # Values that say "a secret goes here" rather than holding one: sk-xxxx…,
 # ``****``, ``<your-key>``, ``YOUR_API_KEY``, ``...``.
 _PLACEHOLDER_RE = re.compile(
-    r"(?i)x{6,}|\*{3,}|\.{3}|…|<[^>]*>|\{\{|\$\{|your[_-]|placeholder|redacted|0{12,}|"
+    r"(?i)x{6,}|\*{3,}|\.{3}|…|<[^<>]*>|\{\{|\$\{|your[_-]|placeholder|redacted|0{12,}|"
     r"replace[_-]?me|changeme|insert[_-]"
 )
+
+
+def _private_keys(text: str) -> Iterator[str]:
+    """Each private key block: up to its END line, or the key lines that follow
+    when the block is cut. The search for an END line stops at the first miss,
+    so many BEGIN lines without one do not each read the text to its end."""
+    begin = _KEY_BEGIN_RE.search(text)
+    more_ends = True
+    while begin:
+        end = _KEY_END_RE.search(text, begin.end()) if more_ends else None
+        if end is None:
+            more_ends = False
+            end = _KEY_LINES_RE.match(text, begin.end())
+        stop = end.end() if end else begin.end()
+        yield text[begin.start():stop]
+        begin = _KEY_BEGIN_RE.search(text, stop)
 
 
 def _placeholder(value: str) -> bool:
@@ -140,10 +157,10 @@ class SecretsDetector(Detector):
     def detect(self, text: str) -> list[RawMatch]:
         matches: list[RawMatch] = []
 
-        for m in PRIVATE_KEY_RE.finditer(text):
+        for key in _private_keys(text):
             matches.append(self._match(
                 data_type="private_key", severity=Severity.CRITICAL, confidence=0.99,
-                matched_value=m.group(0),
+                matched_value=key,
                 recommendation="Rotate the key immediately; private keys must never enter agent channels.",
             ))
 

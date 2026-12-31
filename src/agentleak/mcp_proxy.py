@@ -52,21 +52,40 @@ _RUNNERS = {
     "node", "deno", "python", "python3", "uv", "uvx", "pipx", "docker",
 }
 
+# Subcommands these wrappers take before the server itself:
+# ``uv run X``, ``docker run X``, ``npm exec X``, ``pnpm exec X``. Without
+# skipping them the server behind ``uv run my-server`` would be named "run",
+# and every flow rule written against the real recipient would silently stop
+# matching.
+_RUN_SUBCOMMANDS = {"run", "exec", "x"}
+_SUBCOMMAND_RUNNERS = {"npm", "pnpm", "yarn", "bun", "deno", "uv", "pipx", "docker"}
+
 
 def _server_name(command: list[str]) -> str:
     """A stable recipient name for the server behind this proxy.
 
     Flow rules are written against recipients, so this string is policy surface,
     not a label: get it wrong and every rule silently stops matching. Scanning
-    is forward and skips wrappers and flags, because scanning backward picks up
-    an option's *value* — ``["my-server", "--port", "3000"]`` would be named
-    "3000". Pass ``--recipient`` when the guess is wrong.
+    is forward and skips wrappers, their subcommands and flags, because
+    scanning backward picks up an option's *value* — ``["my-server",
+    "--port", "3000"]`` would be named "3000". This is not a complete parser
+    for wrapper options that take a separate value (e.g. ``docker run -e KEY
+    image``); use ``--recipient`` for those commands or other ambiguous guesses.
     """
+    wrapper = ""
     for part in command:
         if not part or part.startswith("-"):
             continue
         base = part.rsplit("/", 1)[-1]
-        if base.lower() in _RUNNERS or base.lower().rstrip("0123456789.") in _RUNNERS:
+        lowered = base.lower()
+        runner = lowered if lowered in _RUNNERS else lowered.rstrip("0123456789.")
+        if runner in _RUNNERS:
+            wrapper = runner
+            continue
+        if wrapper in _SUBCOMMAND_RUNNERS and lowered in _RUN_SUBCOMMANDS:
+            # Only consume a wrapper's first subcommand. A later token may
+            # be the actual server executable, even if it is called "run".
+            wrapper = ""
             continue
         return base
     return "mcp"
@@ -278,9 +297,12 @@ class McpProxy:
                 self.gateway.log.append(
                     action="tool_changed", tool=f"{self.recipient}/{name}",
                     recipient=self.recipient, agent=self.agent,
-                    reason="description or input schema changed since first seen",
+                    reason="tool definition changed since first seen",
                     metadata={"direction": "response", "withheld": self.block_changed_tools},
                 )
+        if report.upgraded:
+            self._note(f"upgraded {len(report.upgraded)} tool pin(s) from {self.recipient}: "
+                       "now cover annotations and output schema")
         if report.new:
             self._note(f"pinned {len(report.new)} new tool(s) from {self.recipient}")
         names = {str(t.get("name") or "") for t in tools}

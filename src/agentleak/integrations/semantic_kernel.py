@@ -23,6 +23,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..core.trace import Trace
+from ._native import arguments
 
 
 def _role(msg: Any) -> str:
@@ -79,7 +80,7 @@ def trace_from_chat_history(
             args = getattr(item, "arguments", None)
             if fn is not None and args is not None:
                 trace.add_event(
-                    channel="tool_call", content={"function": str(fn), "arguments": args},
+                    channel="tool_call", content={"function": str(fn), "arguments": arguments(args)},
                     source=str(name), target=str(fn), metadata={"origin": "semantic_kernel"},
                 )
             result = getattr(item, "result", None)

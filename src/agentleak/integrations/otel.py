@@ -286,7 +286,12 @@ def trace_from_spans(
         spans, times = [spans[i] for i in order], [times[i] for i in order]
 
     trace = Trace(run_id=run_id, agent_name=agent_name)
-    from ..interop.convert import genai_executed_ids, genai_span_events, is_genai_span
+    from ..interop.convert import (
+        genai_executed_ids,
+        genai_span_events,
+        is_genai_span,
+        without_escapes,
+    )
 
     all_attrs = [_attrs_of(span) for span in spans]
     executed_ids = genai_executed_ids(all_attrs)
@@ -313,6 +318,7 @@ def trace_from_spans(
             recorded = [_get(attrs, key) for key in _TOOL_ARGS_KEYS]
             args = list(dict.fromkeys(str(value) for value in recorded if value is not None))
             if args:
+                args = [without_escapes(value) for value in args]
                 trace.add_event(channel="tool_call", content=args[0] if len(args) == 1 else args,
                                 source=agent, target=tool,
                                 metadata={"tool_name": tool, "span_kind": kind or "TOOL", "origin": "otel"})
@@ -343,7 +349,7 @@ def trace_from_spans(
             for msg in messages:
                 for call in msg["tool_calls"]:
                     trace.add_event(channel="tool_call",
-                                    content=call.get("arguments") or call.get("name", ""),
+                                    content=without_escapes(call.get("arguments")) or call.get("name", ""),
                                     source=agent, target=str(call.get("name", "tool")),
                                     metadata={"span_kind": "LLM", "origin": "otel",
                                               "message_index": msg["index"],

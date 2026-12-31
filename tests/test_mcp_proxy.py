@@ -155,6 +155,41 @@ def test_the_recipient_name_comes_from_the_server_command() -> None:
     assert _server_name([]) == "mcp"
 
 
+def test_a_wrapper_subcommand_is_not_the_server_name() -> None:
+    """Wrappers launch the server through a subcommand: ``uv run X``,
+    ``docker run X``, ``npm exec X``. Naming that subcommand as the recipient
+    would put "run" in everybody's policy surface, so every flow rule written
+    against the real server would silently stop matching.
+    """
+    assert _server_name(["uv", "run", "mcp-server-weather"]) == "mcp-server-weather"
+    assert _server_name(["docker", "run", "--rm", "mcp-image"]) == "mcp-image"
+    assert _server_name(["npm", "exec", "--yes", "@acme/mcp-server"]) == "mcp-server"
+    assert _server_name(["uv", "run"]) == "mcp"
+
+
+@pytest.mark.parametrize(("command", "expected"), [
+    (["./run", "--port", "3000"], "run"),
+    (["/srv/exec", "serve"], "exec"),
+    (["docker", "run", "--rm", "run"], "run"),
+    (["npx", "-y", "run"], "run"),
+    (["uv", "run", "exec"], "exec"),
+    (["uv", "run", "npm", "exec", "--yes", "@acme/mcp-server"], "mcp-server"),
+    (["npm", "x", "--yes", "@acme/mcp-server"], "mcp-server"),
+])
+def test_recipient_keeps_a_server_named_like_a_subcommand(command, expected) -> None:
+    proxy = McpProxy(command, gateway=Gateway())
+    assert proxy.recipient == expected
+
+
+def test_explicit_recipient_overrides_ambiguous_wrapper_arguments() -> None:
+    proxy = McpProxy(
+        ["docker", "run", "-i", "--rm", "-e", "API_KEY", "mcp/github"],
+        gateway=Gateway(),
+        recipient="github",
+    )
+    assert proxy.recipient == "github"
+
+
 def test_a_proxy_needs_a_server_command() -> None:
     with pytest.raises(ValueError, match="server command"):
         McpProxy([], gateway=Gateway())
@@ -163,11 +198,16 @@ def test_a_proxy_needs_a_server_command() -> None:
 # ----------------------------------------------------------------------
 # End to end, through a real subprocess
 # ----------------------------------------------------------------------
-def test_a_full_session_against_a_real_child_process(tmp_path) -> None:
+@pytest.mark.parametrize(("server_name", "explicit_recipient"), [
+    ("server.py", "server"),
+    ("run", None),
+])
+def test_a_full_session_against_a_real_child_process(tmp_path, server_name, explicit_recipient) -> None:
     """Everything above is unit-level. This runs the whole thing: a child
     server, JSON-RPC over pipes, and the decisions in between.
     """
-    server = tmp_path / "server.py"
+    server = tmp_path / server_name
+    recipient = explicit_recipient or server_name
     server.write_text(textwrap.dedent('''
         import json, sys
         for line in sys.stdin:
@@ -191,13 +231,13 @@ def test_a_full_session_against_a_real_child_process(tmp_path) -> None:
     ]) + "\n"
 
     config = tmp_path / "agentleak.yaml"
-    config.write_text(textwrap.dedent("""
+    config.write_text(textwrap.dedent(f"""
         project:
           name: proxy-e2e
         privacy_policy:
           flows:
             - data_type: sin
-              to: server
+              to: {recipient}
               for: identity_check
             - data_type: health_condition
               to: "*"
@@ -209,12 +249,14 @@ def test_a_full_session_against_a_real_child_process(tmp_path) -> None:
         [
             sys.executable, "-m", "agentleak", "proxy",
             "--config", str(config),
-            "--evidence", str(evidence), "--recipient", "server", "--quiet",
+            "--evidence", str(evidence), "--quiet",
+            *(["--recipient", explicit_recipient] if explicit_recipient else []),
             "--", sys.executable, str(server),
         ],
         input=requests, capture_output=True, text=True, timeout=60,
     )
 
+    assert completed.returncode == 0, completed.stderr
     replies = {
         json.loads(line)["id"]: json.loads(line)
         for line in completed.stdout.splitlines() if line.strip()
