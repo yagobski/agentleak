@@ -13,8 +13,9 @@ one changes. A changed tool is reported until somebody accepts it with
 ``agentleak proxy --repin``; it is never silently re-trusted, because a pin
 that follows the server's changes pins nothing.
 
-Only fingerprints are stored: a SHA-256 of each tool's name, description and
-input schema, per server.
+Only fingerprints are stored: a SHA-256 of each tool's name, description, input
+schema, annotations and output schema, per server. Legacy pins are upgraded
+on first use only if their original three-field fingerprint still matches.
 """
 
 from __future__ import annotations
@@ -28,6 +29,8 @@ from typing import Any
 
 __all__ = ["ToolPins", "PinReport", "tool_fingerprint"]
 
+_V2 = "v2:"
+
 
 def tool_fingerprint(tool: dict[str, Any]) -> str:
     body = {
@@ -35,8 +38,23 @@ def tool_fingerprint(tool: dict[str, Any]) -> str:
         "description": tool.get("description", ""),
         "inputSchema": tool.get("inputSchema", {}),
     }
+    # annotations and outputSchema are part of what a tool promises: flipping
+    # readOnlyHint, or swapping the output schema, changes what the agent does
+    # without touching the three fields above. Only declared fields join the
+    # digest, so a tool that never had them keeps the fingerprint it had.
+    if tool.get("annotations"):
+        body["annotations"] = tool["annotations"]
+    if tool.get("outputSchema"):
+        body["outputSchema"] = tool["outputSchema"]
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _legacy_fingerprint(tool: dict[str, Any]) -> str:
+    """The three-field digest stored by earlier versions."""
+    return tool_fingerprint({
+        k: v for k, v in tool.items() if k not in ("annotations", "outputSchema")
+    })
 
 
 @dataclass
@@ -44,6 +62,7 @@ class PinReport:
     new: list[str] = field(default_factory=list)
     changed: list[str] = field(default_factory=list)
     removed: list[str] = field(default_factory=list)
+    upgraded: list[str] = field(default_factory=list)
 
     @property
     def clean(self) -> bool:
@@ -70,15 +89,22 @@ class ToolPins:
         pinned = self._pins.setdefault(server, {})
         report = PinReport()
         current: dict[str, str] = {}
+        legacy: dict[str, str] = {}
         for tool in tools:
             name = str(tool.get("name", ""))
             if not name:
                 continue
-            current[name] = tool_fingerprint(tool)
+            current[name] = _V2 + tool_fingerprint(tool)
+            stored = pinned.get(name, "")
+            if isinstance(stored, str) and stored and not stored.startswith(_V2):
+                legacy[name] = _legacy_fingerprint(tool)
         for name, fingerprint in current.items():
             if name not in pinned:
                 report.new.append(name)
                 pinned[name] = fingerprint
+            elif name in legacy and pinned[name] == legacy[name]:
+                pinned[name] = fingerprint
+                report.upgraded.append(name)
             elif pinned[name] != fingerprint:
                 if repin:
                     pinned[name] = fingerprint

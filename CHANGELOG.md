@@ -8,6 +8,12 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ### Fixed
 
+- MCP tool pins now include annotations and the output schema in their
+  fingerprint. Old pins are converted on first use without a change report or
+  block if the original name, description and input schema still match; a
+  difference in any of those fields is still reported. Changes to annotations
+  or output schema before the upgrade cannot be detected. Subsequent changes
+  to those fields are reported as usual.
 - MCP proxy recipient guessing now skips a launcher's subcommand only in its
   wrapper context, so servers literally named `run` or `exec` keep their names.
   For wrapper launches such as `uv run server` and `docker run --rm image`, the

@@ -251,9 +251,17 @@ mapping tokens to values would be exactly the leak this project exists to find.
 A tool's description is read by the model as instructions, so a server that
 ships an innocent description and later a poisoned one changes what the agent
 does without a line of your code changing. The proxy fingerprints every tool in
-each `tools/list` the first time it sees it (SHA-256 of name, description and
-input schema — nothing else is stored) and reports any tool whose definition
-later differs, on stderr and in the evidence log as `tool_changed`.
+each `tools/list` the first time it sees it (SHA-256 of name, description,
+input schema, annotations and output schema; only versioned fingerprints are
+stored) and reports any tool whose pinned definition later differs, on stderr
+and in the evidence log as `tool_changed`.
+
+On upgrade, old unversioned pins are converted on first use if the name,
+description and input schema still match. This prints an informational message
+without reporting or blocking the tool. Old pins with a changed definition
+under those three fields are still reported. Changes to annotations or output
+schema made before the upgrade cannot be detected; after conversion those
+fields are pinned too.
 
 A changed tool stays reported until you accept it with `--repin`; it is never
 re-trusted silently, because a pin that follows the server's changes pins

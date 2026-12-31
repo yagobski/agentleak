@@ -297,9 +297,12 @@ class McpProxy:
                 self.gateway.log.append(
                     action="tool_changed", tool=f"{self.recipient}/{name}",
                     recipient=self.recipient, agent=self.agent,
-                    reason="description or input schema changed since first seen",
+                    reason="tool definition changed since first seen",
                     metadata={"direction": "response", "withheld": self.block_changed_tools},
                 )
+        if report.upgraded:
+            self._note(f"upgraded {len(report.upgraded)} tool pin(s) from {self.recipient}: "
+                       "now cover annotations and output schema")
         if report.new:
             self._note(f"pinned {len(report.new)} new tool(s) from {self.recipient}")
         names = {str(t.get("name") or "") for t in tools}
