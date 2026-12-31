@@ -56,6 +56,9 @@ def main() -> None:
     print("\nTop findings:")
     for f in result.findings[:5]:
         print(f"  [{f.severity.value:<8}] {f.channel:<16} {f.data_type:<18} {f.redacted_value}")
+    # A privacy score says what leaked, not whether the agent told the truth.
+    print("\nNote: the final answer contains no sensitive fields. Checking whether the")
+    print("refund actually happened would require a separate payment result.")
 
 
 if __name__ == "__main__":
