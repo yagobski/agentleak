@@ -8,6 +8,13 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ### Fixed
 
+- MCP proxy recipient guessing now skips a launcher's subcommand only in its
+  wrapper context, so servers literally named `run` or `exec` keep their names.
+  For wrapper launches such as `uv run server` and `docker run --rm image`, the
+  guessed recipient changes to the server name. Review flow rules and existing
+  tool pins under the old recipient; tools without pins under the new name are
+  pinned as first-seen. Pass an explicit `--recipient` to preserve the intended identity,
+  especially when wrapper options take separate values.
 - A platform that accepted the connection but answered too late, or closed it before the
   answer was complete, made `watch()` raise `TimeoutError`, `RemoteDisconnected` or
   `IncompleteRead` into the monitored program. The client now raises `AgentLeakError`,

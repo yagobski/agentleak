@@ -56,7 +56,7 @@ policy first.
 |---|---|
 | `--config` | The `agentleak.yaml` holding `privacy_policy.flows`. Without it nothing is refused — calls are still recorded. |
 | `--evidence` | Where the decision log goes. Default `agentleak-evidence.jsonl`. |
-| `--recipient` | What this server is called in flow rules. Guessed from the command; pass it when the guess is wrong. |
+| `--recipient` | What this server is called in flow rules. Guessed from the command; set it explicitly for ambiguous wrapper options with separate values (such as `docker run -e KEY image`) or to preserve an existing recipient identity. |
 | `--block` | Refuse every inappropriate flow instead of redacting it. |
 | `--quiet` | Stop narrating decisions on stderr. |
 | `--inspect-responses` | Also judge each tool **result** on its way back to the agent. Off by default; see [Responses](#responses-data-coming-in). |
