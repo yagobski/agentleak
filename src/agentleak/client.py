@@ -22,6 +22,7 @@ Example::
 
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.error
 import urllib.request
@@ -61,7 +62,10 @@ def _http_request(
         except json.JSONDecodeError as exc:
             raise AgentLeakError(f"AgentLeak at {base_url} returned a non-JSON response: {raw[:200]!r}") from exc
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode(errors="replace")
+        try:
+            detail = exc.read().decode(errors="replace")
+        except (OSError, http.client.HTTPException):
+            detail = str(exc.reason)  # the status is known, the body was cut off
         try:
             detail = json.loads(detail).get("detail", detail)
         except Exception:  # noqa: BLE001
@@ -70,6 +74,12 @@ def _http_request(
     except urllib.error.URLError as exc:
         raise AgentLeakError(
             f"Could not reach AgentLeak at {base_url} — is `agentleak serve` running? ({exc.reason})"
+        ) from exc
+    except (OSError, http.client.HTTPException) as exc:
+        # urllib wraps only failures to connect and send. A timeout or a dropped
+        # connection while waiting for the answer arrives unwrapped.
+        raise AgentLeakError(
+            f"No complete answer from AgentLeak at {base_url} ({exc or type(exc).__name__})"
         ) from exc
 
 

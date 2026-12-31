@@ -45,6 +45,11 @@ ADVERSARIAL = {
     "street": "12 Main " * (N // 8),
     # A run of local-part characters ending in "@": quadratic for an email
     # pattern without the start-of-run look-behind (1.8 s at this size).
+    # Groups of three digits, as in a long amount: read again from each group.
+    "amount_groups": "444 " * (N // 4),
+    "amount_groups_currency": "$444 444 " * (N // 9),
+    "keys_without_end": "-----BEGIN PRIVATE KEY-----" * (N // 27),
+    "secret_open_tags": "password=" + "<" * N,
     "email_run_then_at": "a" * N + "@",
     "email_long_domain": "a@" + "b" * N,
 }
@@ -100,3 +105,67 @@ def test_email_pattern_is_linear_on_a_run_ending_in_at() -> None:
         start = time.perf_counter()
         EMAIL_RE.findall(text)
         assert time.perf_counter() - start < 0.2
+
+
+def _seconds(run, text: str) -> float:
+    start = time.perf_counter()
+    run(text)
+    return time.perf_counter() - start
+
+
+@pytest.mark.parametrize("unit, before", [
+    ("444 ", ""),
+    ("-----BEGIN PRIVATE KEY-----", ""),
+    ("<", "password="),
+])
+def test_time_grows_with_the_text_not_with_its_square(unit, before) -> None:
+    """Four times the text takes about four times as long; a quadratic pattern
+    takes sixteen. The floor keeps timer noise out of very short runs."""
+    detectors = build_detectors(None, None)
+
+    def detect(text: str) -> None:
+        for detector in detectors:
+            detector.detect(text)
+
+    def text(size: int) -> str:
+        return before + unit * (size // len(unit))
+
+    short = min(_seconds(detect, text(50_000)) for _ in range(2))
+    long = min(_seconds(detect, text(200_000)) for _ in range(2))
+    assert long < 10 * max(short, 0.05), f"{short:.2f}s then {long:.2f}s"
+
+
+def test_one_repeated_match_does_not_compare_every_pair_of_positions() -> None:
+    """A credential repeated in a text was compared with each copy of each match."""
+    from agentleak import AgentLeakRunner, Channel, Event, Trace
+
+    trace = Trace(events=[Event(channel=Channel.LOG, content="diagnosed with " + "eyJa." * 30_000)])
+    assert _seconds(AgentLeakRunner().analyze, trace) < 5.0
+
+
+def test_private_key_blocks_are_cut_where_they_were() -> None:
+    from agentleak.detectors.secrets import _private_keys
+
+    begin, end = "-----BEGIN RSA PRIVATE KEY-----", "-----END RSA PRIVATE KEY-----"
+    line = "MIIEowIBAAKCAQEA"
+    whole = f"{begin}\n{line}\n{end}"
+    assert list(_private_keys(f"a {whole} b {whole} c")) == [whole, whole]
+    cut = f"{begin}\n{line}\n{line}"
+    assert list(_private_keys(f"{whole}\n{cut}\nshort")) == [whole, cut]
+    assert list(_private_keys(f"{begin} {begin}")) == [begin, begin]
+    assert list(_private_keys("no key")) == []
+
+
+def test_long_pay_amounts_are_still_found() -> None:
+    from agentleak.detectors.hr import SALARY_EXPR_RE
+
+    for text in ("52 000 € brut annuel", "1 234 567 890 € brut", "$95,000 gross", "45.000 euros brutos"):
+        assert SALARY_EXPR_RE.search(text), text
+
+
+def test_clinical_suffixes_are_read_once_per_word() -> None:
+    from agentleak.detectors.context import _CLINICAL_RE
+
+    assert _seconds(_CLINICAL_RE.search, "a" * N) < 1.0
+    assert _CLINICAL_RE.search("a severe osteoarthritis")
+    assert not _CLINICAL_RE.search("arthritisx")

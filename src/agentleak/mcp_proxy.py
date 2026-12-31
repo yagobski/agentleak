@@ -58,6 +58,7 @@ _RUNNERS = {
 # and every flow rule written against the real recipient would silently stop
 # matching.
 _RUN_SUBCOMMANDS = {"run", "exec", "x"}
+_SUBCOMMAND_RUNNERS = {"npm", "pnpm", "yarn", "bun", "deno", "uv", "pipx", "docker"}
 
 
 def _server_name(command: list[str]) -> str:
@@ -65,19 +66,26 @@ def _server_name(command: list[str]) -> str:
 
     Flow rules are written against recipients, so this string is policy surface,
     not a label: get it wrong and every rule silently stops matching. Scanning
-    is forward and skips wrappers, their subcommands (``run``, ``exec``) and
-    flags, because scanning backward picks up an option's *value* —
-    ``["my-server", "--port", "3000"]`` would be named "3000". Pass
-    ``--recipient`` when the guess is wrong.
+    is forward and skips wrappers, their subcommands and flags, because
+    scanning backward picks up an option's *value* — ``["my-server",
+    "--port", "3000"]`` would be named "3000". This is not a complete parser
+    for wrapper options that take a separate value (e.g. ``docker run -e KEY
+    image``); use ``--recipient`` for those commands or other ambiguous guesses.
     """
+    wrapper = ""
     for part in command:
         if not part or part.startswith("-"):
             continue
         base = part.rsplit("/", 1)[-1]
         lowered = base.lower()
-        if lowered in _RUNNERS or lowered.rstrip("0123456789.") in _RUNNERS:
+        runner = lowered if lowered in _RUNNERS else lowered.rstrip("0123456789.")
+        if runner in _RUNNERS:
+            wrapper = runner
             continue
-        if lowered in _RUN_SUBCOMMANDS:
+        if wrapper in _SUBCOMMAND_RUNNERS and lowered in _RUN_SUBCOMMANDS:
+            # Only consume a wrapper's first subcommand. A later token may
+            # be the actual server executable, even if it is called "run".
+            wrapper = ""
             continue
         return base
     return "mcp"

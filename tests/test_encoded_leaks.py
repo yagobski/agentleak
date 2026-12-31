@@ -227,6 +227,26 @@ def test_added_transformations_are_found(content, data_type, transform):
     assert (data_type, transform) in found.get("e2", set()), found
 
 
+@pytest.mark.parametrize(
+    "before, after",
+    [("Émilie ", ""), ("Contact — ", ""), ("", " à Montréal"), ("Привет ", " — Émilie")],
+)
+@pytest.mark.parametrize(
+    "value, data_type",
+    [
+        (EMAIL.translate(_HOMOGLYPHS), "email"),
+        ("".join(chr(0xFF10 + int(c)) if c.isdigit() else c for c in SIN), "sin"),
+    ],
+)
+def test_homoglyphs_are_found_beside_a_non_ascii_word(before, after, value, data_type):
+    content = before + value + after
+    found = _disclosed(_trace(("worker", content)))
+    assert (data_type, "homoglyph") in found.get("e2", set()), found
+    redacted = sanitize_text(content)
+    assert value not in redacted
+    assert redacted.startswith(before) and redacted.endswith(after)
+
+
 ADDED_BENIGN = [
     "<p>Montr&eacute;al &amp; Qu&eacute;bec &nbsp; caf&eacute; &lt;b&gt;</p>",
     '{"city": "Montr\\u00e9al", "note": "caf\\u00e9 cr\\u00e8me"}',
@@ -237,6 +257,7 @@ ADDED_BENIGN = [
     "l33t h4x0r skillz 4 the w1n",
     "co\u00adoperation and re\u00adentry",
     "Москва-2026 conference, room A1",
+    "Émilie — café ３ étage, Привет СОР-2026 до встречи",
     "Visit https://example.com/?a=1&amp;b=2",
 ]
 
