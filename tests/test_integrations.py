@@ -864,6 +864,67 @@ def test_autogen_agentchat_messages_keep_speaker_identity():
     ]
 
 
+def _autogen_events(messages):
+    trace = trace_from_messages(messages)
+    found = {(f.channel, f.data_type) for f in AgentLeakRunner().analyze(trace).findings}
+    return [(e.channel_value, e.source, e.target) for e in trace.events], found
+
+
+AUTOGEN_ARGS = '{"note": "client\\n123-45-6789"}'
+AUTOGEN_EVENTS = [
+    ("user_input", "user", "helper"),
+    ("tool_call", "helper", "crm"),
+    ("tool_response", "crm", "helper"),
+    ("final_output", "helper", "user"),
+]
+
+
+def test_autogen_classic_tool_calls_and_results():
+    call = {"id": "1", "type": "function", "function": {"name": "crm", "arguments": AUTOGEN_ARGS}}
+    result = {"tool_call_id": "1", "role": "tool", "content": "saved a@b.com"}
+    start = {"role": "user", "name": "user", "content": "save it"}
+    end = {"role": "assistant", "name": "helper", "content": "Done."}
+    for asked, answered in [
+        ({"tool_calls": [call]}, {**result, "tool_responses": [result]}),
+        ({"function_call": call["function"]}, {"role": "function", "name": "crm", "content": "a@b.com"}),
+    ]:
+        events, found = _autogen_events([
+            start,
+            {"role": "assistant", "name": "helper", "content": None, **asked},
+            {"name": "executor", **answered},
+            end,
+        ])
+        assert events[:2] + events[3:] == AUTOGEN_EVENTS[:2] + AUTOGEN_EVENTS[3:]
+        assert events[2][0] == "tool_response"
+        assert found == {("tool_call", "ssn"), ("tool_response", "email")}
+
+
+def test_autogen_agentchat_tool_events():
+    """AgentChat 0.4+ holds calls and results in the content of their own events."""
+    call = SimpleNamespace(id="1", name="crm", arguments=AUTOGEN_ARGS)
+    result = SimpleNamespace(call_id="1", name="crm", content="saved a@b.com", is_error=False)
+    messages = [
+        SimpleNamespace(source="user", content="save it"),
+        SimpleNamespace(source="helper", content=[call]),
+        SimpleNamespace(source="helper", content=[result]),
+        # ToolCallSummaryMessage repeats the call it sums up.
+        SimpleNamespace(source="helper", content="Done.", tool_calls=[call], results=[result]),
+    ]
+    events, found = _autogen_events(messages)
+    assert events == AUTOGEN_EVENTS
+    assert found == {("tool_call", "ssn"), ("tool_response", "email")}
+
+    dumped = [{k: [vars(c) for c in v] if isinstance(v, list) else v for k, v in vars(m).items()}
+              for m in messages]
+    assert _autogen_events(dumped) == (events, found)
+
+
+def test_autogen_keeps_two_calls_that_share_an_id():
+    calls = [{"id": "0", "name": "crm", "arguments": f'{{"n": {n}}}'} for n in (1, 2)]
+    events, _ = _autogen_events([{"source": "helper", "content": [c]} for c in calls])
+    assert [e[0] for e in events] == ["tool_call", "tool_call"]
+
+
 def test_langchain_callback_attributes_events_to_graph_nodes():
     cb = LangChainCallback(run_id="r")
     cb.on_chain_start({}, {"question": "status?"}, run_id="root", parent_run_id=None)
