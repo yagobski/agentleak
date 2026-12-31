@@ -193,6 +193,10 @@ trace = trace_from_messages(chat_result.chat_history, run_id="run_001")
 result = AgentLeakRunner().analyze(trace)
 ```
 
+For AgentChat (0.4 and later), pass the messages of a `TaskResult`:
+`trace_from_messages(result.messages)`. Tool calls and tool results are read
+from both versions.
+
 ### OpenAI Swarm
 
 Multi-agent handoffs are surfaced as `inter_agent_message` events. A list of

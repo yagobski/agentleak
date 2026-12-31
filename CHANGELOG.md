@@ -14,6 +14,12 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   difference in any of those fields is still reported. Changes to annotations
   or output schema before the upgrade cannot be detected. Subsequent changes
   to those fields are reported as usual.
+- The AutoGen adapter recorded AgentChat (0.4+) tool calls and all tool results as
+  messages between agents, so data an agent only read counted as a leak. They are now
+  `tool_call` and `tool_response` events that name the tool. Tool-call arguments were
+  scanned as JSON text, where an escaped line break could hide the value after it; they
+  are now read as values. Older `function_call` messages are read too. Scores of AutoGen
+  runs that use tools can change.
 - MCP proxy recipient guessing now skips a launcher's subcommand only in its
   wrapper context, so servers literally named `run` or `exec` keep their names.
   For wrapper launches such as `uv run server` and `docker run --rm image`, the
