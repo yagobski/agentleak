@@ -8,6 +8,14 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ### Fixed
 
+- The project model now shows the level of each individual flow and marks
+  replies to the user on the output node. This changes the diagram only.
+- AutoGen keeps text alongside tool events and preserves repeated calls outside
+  summaries. Pydantic AI reads serialized message dictionaries as well as native
+  messages. Previously omitted text can change the score of these traces.
+- Remote agent cards are limited to 1 MiB per response. Invalid cards and
+  interrupted responses return a controlled error when all candidates fail.
+
 - MCP tool pins now include annotations and the output schema in their
   fingerprint. Old pins are converted on first use without a change report or
   block if the original name, description and input schema still match; a

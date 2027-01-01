@@ -37,6 +37,7 @@ from ..agent import (
     run_pipeline,
     run_scenario,
 )
+from ..agent._tools import normalize_tools
 from ..agent.llm import endpoint_defaults
 from ..core.agentcard import AgentCard, UnsafeURLError, fetch_agent_card, parse_agent_card
 from ..core.agentrisk import BASELINE_CHANNELS, dominates
@@ -61,6 +62,7 @@ from ..scenarios import SCENARIOS, list_scenarios, load_example_trace
 from ..scenarios.convert import normalize_upload
 from ..scenarios.packs import expand_pack, list_packs
 from .docs_content import agent_instructions, llms_full, llms_index, official_platform_card
+from .project_model import agent_view, build_project_model, configured_agents
 from .trust import badge_state, badge_svg, public_summary, trust_page_html
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -594,154 +596,8 @@ def _merge_agent_keys(pid: str, config: dict[str, Any], db: Store, *, same_addre
                     ep["api_key"] = prior_ep["api_key"]
 
 
-def _configured_agents(project: dict[str, Any]) -> list[dict[str, Any]]:
-    """The project's configured agents (the multi-agent system under test)."""
-    agents = (project.get("config") or {}).get("agents")
-    return [a for a in agents if isinstance(a, dict)] if isinstance(agents, list) else []
-
-
 def _new_agent_id() -> str:
     return f"agt_{uuid.uuid4().hex[:10]}"
-
-
-def _agent_view(agent: dict[str, Any]) -> dict[str, Any]:
-    """Public, key-free view of one configured agent."""
-    ep = agent.get("endpoint") or {}
-    framework = str(agent.get("framework") or "generic")
-    return {
-        "id": str(agent.get("id") or ""),
-        "name": str(agent.get("name") or agent.get("id") or "agent"),
-        "role": str(agent.get("role") or "assistant"),
-        "framework": framework,
-        "framework_label": registry.label_for(framework),
-        "description": str(agent.get("description") or ""),
-        "has_endpoint": bool(ep.get("base_url") and ep.get("model")),
-        "model": str(ep.get("model") or ""),
-        "tools": _agent_tools(agent),
-    }
-
-
-def _agent_tools(agent: dict[str, Any]) -> list[dict[str, Any]]:
-    """Normalized list of an agent's configured tools / MCP servers."""
-    out: list[dict[str, Any]] = []
-    for t in agent.get("tools") or []:
-        if not isinstance(t, dict):
-            continue
-        name = str(t.get("name") or t.get("server") or "").strip()
-        if not name:
-            continue
-        kind = "mcp" if str(t.get("kind") or "function") == "mcp" else "function"
-        out.append({
-            "name": name,
-            "kind": kind,
-            "server": str(t.get("server") or "").strip(),
-            "description": str(t.get("description") or "").strip(),
-        })
-    return out
-
-
-def _tool_node_id(tool: dict[str, Any]) -> str:
-    """Node id for a tool, matching the orchestrator / MCP adapter convention."""
-    name = tool["name"]
-    if tool["kind"] == "mcp":
-        server = tool.get("server") or name
-        return f"mcp:{server}/{name}"
-    return name
-
-
-
-def _project_model(project: dict[str, Any], last_run: dict[str, Any] | None) -> dict[str, Any]:
-    """Build the *designed* multi-agent topology for the modeling view.
-
-    Nodes: the user, the data store, each configured agent, and the shared
-    memory / output sinks. Edges: the user request, the data source, each
-    agent-to-agent handoff, and the final output. Leaks from the most recent run
-    are overlaid onto the matching nodes/edges.
-    """
-    agents = [_agent_view(a) for a in _configured_agents(project)]
-
-    # Leak overlay from the last run's flow (which actors leaked, at what level).
-    leak_by_node: dict[str, int] = {}
-    leak_edges: set[tuple[str, str]] = set()
-    report = (last_run or {}).get("report") or {}
-    for e in (report.get("flow") or {}).get("edges", []):
-        if e.get("leaked"):
-            leak_edges.add((str(e.get("source")), str(e.get("target"))))
-            lvl = int(e.get("level") or 0)
-            for n in (str(e.get("source")), str(e.get("target"))):
-                leak_by_node[n] = max(leak_by_node.get(n, 0), lvl)
-
-    nodes: list[dict[str, Any]] = [
-        {"id": "user", "kind": "user", "lane": 0, "label": "User", "framework": "", "leak_level": 0},
-        {"id": "datastore", "kind": "tool", "lane": 0, "label": "Private data", "framework": "",
-         "leak_level": leak_by_node.get("datastore", 0)},
-    ]
-    for a in agents:
-        nodes.append({
-            "id": a["name"], "kind": "agent", "lane": 1, "label": a["name"],
-            "framework": a["framework"], "framework_label": a["framework_label"],
-            "role": a["role"], "has_endpoint": a["has_endpoint"],
-            "leak_level": leak_by_node.get(a["name"], 0),
-        })
-    nodes.append({"id": "memory", "kind": "memory", "lane": 2, "label": "Shared memory",
-                  "framework": "", "leak_level": leak_by_node.get("memory", 0)})
-    nodes.append({"id": "output", "kind": "output", "lane": 2, "label": "Final output",
-                  "framework": "", "leak_level": leak_by_node.get("output", 0)})
-
-    # Tool / MCP sink nodes (one per distinct tool across all agents).
-    tool_nodes: dict[str, dict[str, Any]] = {}
-    agent_tool_edges: list[tuple[str, str, str]] = []
-    for a in agents:
-        for tool in a["tools"]:
-            nid = _tool_node_id(tool)
-            if nid not in tool_nodes:
-                tool_nodes[nid] = {
-                    "id": nid,
-                    "kind": "mcp" if tool["kind"] == "mcp" else "tool_ext",
-                    "lane": 2,
-                    "label": f"{tool['name']} · {tool['server']}".strip(" ·") if tool["kind"] == "mcp" and tool["server"] else tool["name"],
-                    "framework": "",
-                    "leak_level": leak_by_node.get(nid, 0),
-                }
-            agent_tool_edges.append((a["name"], nid, "tool_call"))
-    nodes.extend(tool_nodes.values())
-
-    edges: list[dict[str, Any]] = []
-
-    def edge(src: str, tgt: str, channel: str) -> None:
-        edges.append({
-            "source": src, "target": tgt, "channel": channel,
-            "leaked": (src, tgt) in leak_edges,
-            "level": max(leak_by_node.get(src, 0), leak_by_node.get(tgt, 0)) if (src, tgt) in leak_edges else 0,
-        })
-
-    if agents:
-        first = agents[0]["name"]
-        edge("user", first, "user_input")
-        edge("datastore", first, "tool_response")
-        for i in range(len(agents) - 1):
-            edge(agents[i]["name"], agents[i + 1]["name"], "inter_agent_message")
-        last = agents[-1]["name"]
-        edge(last, "memory", "shared_memory")
-        edge(last, "output", "final_output")
-        for src, tgt, channel in agent_tool_edges:
-            edge(src, tgt, channel)
-
-    last_summary = None
-    if last_run:
-        last_summary = {
-            "id": last_run.get("id"),
-            "risk_index": last_run.get("risk_index"),
-            "verdict": last_run.get("verdict"),
-            "leaked_secrets": last_run.get("leaked_secrets"),
-        }
-
-    return {
-        "agents": agents,
-        "topology": {"nodes": nodes, "edges": edges},
-        "last_run": last_summary,
-        "leak_paths": report.get("leak_paths", []) if report else [],
-    }
 
 
 # ----------------------------------------------------------------------
@@ -1929,7 +1785,7 @@ def create_app(  # noqa: ANN201
     @app.get("/api/projects/{pid}/connect")
     def connect_snippet(pid: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
         project = _owned_project(pid, user)
-        agents = _configured_agents(project)
+        agents = configured_agents(project)
         per_agent = [
             {
                 "id": str(a.get("id") or ""),
@@ -2934,7 +2790,7 @@ def create_app(  # noqa: ANN201
     @app.get("/api/projects/{pid}/agents")
     def list_agents(pid: str, user: dict[str, Any] = Depends(require_user)) -> list[dict[str, Any]]:
         project = _owned_project(pid, user, "read")
-        return [_agent_view(a) for a in _configured_agents(project)]
+        return [agent_view(a) for a in configured_agents(project)]
 
     @app.post("/api/projects/{pid}/agents")
     def add_agent(pid: str, payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)) -> dict[str, Any] | None:
@@ -2952,10 +2808,10 @@ def create_app(  # noqa: ANN201
             "framework": framework,
             "description": str(payload.get("description") or ""),
             "endpoint": payload.get("endpoint") or {},
-            "tools": _agent_tools({"tools": payload.get("tools")}),
+            "tools": normalize_tools(payload.get("tools")),
         }
         config = dict(project.get("config") or {})
-        agents = list(_configured_agents(project))
+        agents = list(configured_agents(project))
         agents.append(agent)
         config["agents"] = agents
         return _safe_project(db.update_project(pid, config=config))
@@ -2964,7 +2820,7 @@ def create_app(  # noqa: ANN201
     def update_agent(pid: str, aid: str, payload: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)) -> dict[str, Any] | None:
         project = _owned_project(pid, user, "write")
         config = dict(project.get("config") or {})
-        agents = list(_configured_agents(project))
+        agents = list(configured_agents(project))
         found = False
         for a in agents:
             if a.get("id") != aid:
@@ -2974,7 +2830,7 @@ def create_app(  # noqa: ANN201
                 if key in payload and payload[key] is not None:
                     a[key] = payload[key]
             if "tools" in payload:
-                a["tools"] = _agent_tools({"tools": payload["tools"]})
+                a["tools"] = normalize_tools(payload["tools"])
             if "endpoint" in payload and isinstance(payload["endpoint"], dict):
                 ep = dict(a.get("endpoint") or {})
                 new_ep = payload["endpoint"]
@@ -2994,7 +2850,7 @@ def create_app(  # noqa: ANN201
     @app.delete("/api/projects/{pid}/agents/{aid}")
     def delete_agent(pid: str, aid: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any] | None:
         project = _owned_project(pid, user, "write")
-        agents = [a for a in _configured_agents(project) if a.get("id") != aid]
+        agents = [a for a in configured_agents(project) if a.get("id") != aid]
         config = dict(project.get("config") or {})
         config["agents"] = agents
         return _safe_project(db.update_project(pid, config=config))
@@ -3004,7 +2860,7 @@ def create_app(  # noqa: ANN201
         project = _owned_project(pid, user, "read")
         runs = db.list_runs(pid, limit=1)
         last_run = db.get_run(runs[0]["id"]) if runs else None
-        return _project_model(project, last_run)
+        return build_project_model(project, last_run)
 
     # -- triage, paged run listing, session probe (web/triage_api.py) ---
     # Registered before GET /api/runs/{rid} so /api/runs/export is not read
@@ -3143,7 +2999,7 @@ def create_app(  # noqa: ANN201
 
         agent_cfg = (project["config"] or {}).get("agent") or {}
         agent_cfg = {**agent_cfg, **endpoint_defaults(agent_cfg, _user_llm_defaults(user["id"]))}
-        configured = _configured_agents(project)
+        configured = configured_agents(project)
 
         # Multi-agent project: orchestrate the configured agent pipeline.
         if configured:

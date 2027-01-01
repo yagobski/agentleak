@@ -24,15 +24,17 @@ from typing import Any
 from pydantic_core import to_jsonable_python
 
 from ..core.trace import Content, Trace
-from ._native import arguments
+from ._native import arguments, field
 
 
 def _kind(part: Any) -> str:
-    return str(getattr(part, "part_kind", "") or "").lower()
+    return str(field(part, "part_kind", "") or "").lower()
 
 
 def _is_file(value: Any) -> bool:
-    return isinstance(getattr(value, "data", None), bytes)
+    return isinstance(field(value, "data"), bytes) or (
+        field(value, "kind") == "binary" and field(value, "media_type") is not None
+    )
 
 
 def _content(value: Any) -> Content:
@@ -52,29 +54,28 @@ def trace_from_messages(
     run_id: str = "run",
     agent_name: str = "pydantic_ai_agent",
 ) -> Trace:
-    """Build a trace from ``result.all_messages()``."""
+    """Read native messages or the equivalent list of serialized dictionaries."""
     trace = Trace(run_id=run_id, agent_name=agent_name)
-    msgs = list(messages)
+    msgs = [field(msg, "parts") or [] for msg in messages]
 
     # Find the last text part across all responses -> final output.
-    text_positions: list[tuple[int, int]] = []
-    for mi, msg in enumerate(msgs):
-        for pi, part in enumerate(getattr(msg, "parts", []) or []):
+    final_pos = None
+    for mi, parts in enumerate(msgs):
+        for pi, part in enumerate(parts):
             if _kind(part) == "text":
-                text_positions.append((mi, pi))
-    final_pos = text_positions[-1] if text_positions else None
+                final_pos = (mi, pi)
 
-    for mi, msg in enumerate(msgs):
-        for pi, part in enumerate(getattr(msg, "parts", []) or []):
+    for mi, parts in enumerate(msgs):
+        for pi, part in enumerate(parts):
             kind = _kind(part)
-            content = getattr(part, "content", None)
+            content = field(part, "content", None)
             if kind == "user-prompt":
                 trace.add_event(channel="user_input", content=_content(content),
                                 source="user", target="agent")
             # "builtin" tools, such as web search, run at the model provider.
             elif kind in ("tool-call", "builtin-tool-call"):
-                name = getattr(part, "tool_name", "tool")
-                args = getattr(part, "args", None)
+                name = field(part, "tool_name", "tool")
+                args = field(part, "args", None)
                 trace.add_event(
                     channel="tool_call",
                     content={"tool": str(name), "args": arguments(args)} if args is not None else str(name),
@@ -82,7 +83,7 @@ def trace_from_messages(
                     metadata={"tool_name": str(name), "origin": "pydantic_ai"},
                 )
             elif kind in ("tool-return", "builtin-tool-return"):
-                name = getattr(part, "tool_name", "tool")
+                name = field(part, "tool_name", "tool")
                 trace.add_event(channel="tool_response", content=_content(content),
                                 source=str(name), target="agent")
             elif kind == "thinking" and content:

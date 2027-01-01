@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import os
+import socket
 
 import pytest
 
@@ -35,6 +36,18 @@ def login():
     """Return the :func:`authenticate` helper (usable inside other fixtures)."""
     return authenticate
 
+
+@pytest.fixture()
+def card_dns(monkeypatch):
+    """Resolve the agent-card test hosts locally, keeping address validation active."""
+    def resolve(host, port):
+        if host == "example.com":
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", port or 0))]
+        if host == "this-host-does-not-exist.invalid":
+            raise socket.gaierror("No address")
+        raise AssertionError(f"Unexpected host: {host}")
+
+    monkeypatch.setattr(socket, "getaddrinfo", resolve)
 
 
 @pytest.fixture(autouse=True)

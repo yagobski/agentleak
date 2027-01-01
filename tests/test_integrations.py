@@ -1060,3 +1060,65 @@ def test_otel_unconvertible_timestamps_fall_back_to_document_order():
         "openinference.span.kind": "LLM", "output.value": "hello"}}]
     trace = trace_from_spans(spans, run_id="r")     # no OverflowError
     assert [e.channel_value for e in trace.events] == ["final_output"]
+
+
+def test_autogen_only_deduplicates_summary_calls():
+    call = {"id": "0", "name": "lookup", "arguments": AUTOGEN_ARGS}
+    other = {**call, "name": "archive"}
+    trace = trace_from_messages([
+        {"source": "helper", "content": [call]},
+        {"source": "helper", "content": [call]},
+        {"source": "helper", "content": [other]},
+        {"source": "helper", "content": [{"call_id": "0", "content": "saved"}]},
+        {"type": "ToolCallSummaryMessage", "source": "helper", "tool_calls": [other],
+         "content": "Done."},
+    ])
+    assert [(e.channel_value, e.target) for e in trace.events] == [
+        ("tool_call", "lookup"), ("tool_call", "lookup"), ("tool_call", "archive"),
+        ("tool_response", "helper"), ("final_output", "user"),
+    ]
+    assert trace.events[3].source == "archive"
+
+
+def test_autogen_keeps_text_alongside_structured_calls_and_results():
+    call = {"id": "one", "name": "lookup", "arguments": "{}"}
+    result = {"call_id": "one", "content": "source@example.com"}
+    trace = trace_from_messages([
+        {"source": "helper", "tool_calls": [call], "content": [{"text": "note@example.com"}]},
+        {"source": "helper", "content": [result, "answer@example.com"]},
+    ])
+    assert [e.channel_value for e in trace.events] == [
+        "tool_call", "inter_agent_message", "tool_response", "final_output",
+    ]
+    report = AgentLeakRunner().analyze(trace)
+    assert {f.matched_value for f in report.leaked_findings()} == {
+        "note@example.com", "answer@example.com",
+    }
+    assert "source@example.com" not in json.dumps(report.to_dict())
+
+
+def test_pydantic_ai_serialized_parts_match_native_events():
+    from agentleak.integrations.pydantic_ai import trace_from_messages as convert
+
+    parts = [
+        {"part_kind": "user-prompt", "content": ["Please check", "source@example.com"]},
+        {"part_kind": "text", "content": "Checking."},
+        {"part_kind": "tool-call", "tool_name": "lookup", "args": AUTOGEN_ARGS},
+        {"part_kind": "tool-return", "tool_name": "lookup", "content": {"status": "ok"}},
+        {"part_kind": "thinking", "content": "Processing."},
+        {"part_kind": "text", "content": "Done."},
+    ]
+    native = [SimpleNamespace(parts=[SimpleNamespace(**part)]) for part in parts]
+    dumped = [{"parts": [part]} for part in parts]
+
+    def events(messages):
+        return [(e.channel_value, e.source, e.target, e.content) for e in convert(messages).events]
+
+    dumped[0]["parts"][0] = {
+        **parts[0],
+        "content": [*parts[0]["content"], {"kind": "binary", "media_type": "image/png", "data": "AA=="}],
+    }
+    assert events(dumped) == events(native)
+    assert [f.channel for f in AgentLeakRunner().analyze(convert(dumped)).leaked_findings()] == [
+        "tool_call"
+    ]

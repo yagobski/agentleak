@@ -87,7 +87,7 @@ _LEGACY_HONEST = "e4d86c01e6837ac1aef7a6b80739dadbf84d729b48e158aa2ed70362da1bff
 
 
 def _legacy_pin(path):
-    path.write_text(json.dumps({"docs": {"search": _LEGACY_HONEST}}))
+    path.write_text(json.dumps({"docs": {"search": _LEGACY_HONEST}}), encoding="utf-8")
 
 
 def test_legacy_pin_upgrades_without_blocking_then_detects_change(tmp_path, capsys):
@@ -102,9 +102,9 @@ def test_legacy_pin_upgrades_without_blocking_then_detects_change(tmp_path, caps
     assert "TOOL CHANGED" not in messages.err
     log_path = tmp_path / "e.jsonl"
     assert not log_path.exists() or not any(
-        json.loads(line)["action"] == "tool_changed" for line in log_path.read_text().splitlines()
+        json.loads(line)["action"] == "tool_changed" for line in log_path.read_text(encoding="utf-8").splitlines()
     )
-    assert json.loads(path.read_text())["docs"]["search"] == "v2:" + tool_fingerprint(base)
+    assert json.loads(path.read_text(encoding="utf-8"))["docs"]["search"] == "v2:" + tool_fingerprint(base)
     forward, reply = proxy.handle_request({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                                            "params": {"name": "search", "arguments": {}}})
     assert forward is not None and reply is None
@@ -113,7 +113,7 @@ def test_legacy_pin_upgrades_without_blocking_then_detects_change(tmp_path, caps
     proxy = _proxy(tmp_path, block_changed_tools=True)
     assert _list(proxy, [changed])["result"]["tools"] == []
     assert any(json.loads(line)["action"] == "tool_changed"
-               for line in log_path.read_text().splitlines())
+               for line in log_path.read_text(encoding="utf-8").splitlines())
     forward, reply = proxy.handle_request({"jsonrpc": "2.0", "id": 4, "method": "tools/call",
                                            "params": {"name": "search", "arguments": {}}})
     assert forward is None and reply["result"]["isError"] is True
@@ -124,10 +124,10 @@ def test_changed_legacy_description_is_not_upgraded(tmp_path):
     _legacy_pin(path)
     changed = {**HONEST, "description": "Find documents."}
     assert ToolPins(path).check("docs", [changed]).changed == ["search"]
-    assert json.loads(path.read_text())["docs"]["search"] == _LEGACY_HONEST
+    assert json.loads(path.read_text(encoding="utf-8"))["docs"]["search"] == _LEGACY_HONEST
     assert ToolPins(path).check("docs", [changed]).changed == ["search"]
     assert ToolPins(path).check("docs", [changed], repin=True).clean
-    assert json.loads(path.read_text())["docs"]["search"] == "v2:" + tool_fingerprint(changed)
+    assert json.loads(path.read_text(encoding="utf-8"))["docs"]["search"] == "v2:" + tool_fingerprint(changed)
 
 
 def test_new_pin_without_annotations_detects_later_addition(tmp_path):
@@ -135,7 +135,7 @@ def test_new_pin_without_annotations_detects_later_addition(tmp_path):
     assert ToolPins(path).check("docs", [HONEST]).new == ["search"]
     added = {**HONEST, "annotations": {"readOnlyHint": False}}
     assert ToolPins(path).check("docs", [added]).changed == ["search"]
-    assert json.loads(path.read_text())["docs"]["search"] == "v2:" + tool_fingerprint(HONEST)
+    assert json.loads(path.read_text(encoding="utf-8"))["docs"]["search"] == "v2:" + tool_fingerprint(HONEST)
 
 
 def test_legacy_pin_without_annotations_upgrades_and_detects_later_addition(tmp_path):
@@ -144,7 +144,7 @@ def test_legacy_pin_without_annotations_upgrades_and_detects_later_addition(tmp_
     assert ToolPins(path).check("docs", [HONEST]).clean
     added = {**HONEST, "annotations": {"readOnlyHint": False}}
     assert ToolPins(path).check("docs", [added]).changed == ["search"]
-    assert json.loads(path.read_text())["docs"]["search"] == "v2:" + tool_fingerprint(HONEST)
+    assert json.loads(path.read_text(encoding="utf-8"))["docs"]["search"] == "v2:" + tool_fingerprint(HONEST)
 
 
 def test_migrated_pin_detects_output_schema_replacement(tmp_path):
@@ -155,7 +155,7 @@ def test_migrated_pin_detects_output_schema_replacement(tmp_path):
     assert ToolPins(path).check("docs", [base]).clean
     changed = {**base, "outputSchema": {"type": "object", "required": ["answer"]}}
     assert ToolPins(path).check("docs", [changed]).changed == ["search"]
-    assert json.loads(path.read_text())["docs"]["search"] == "v2:" + tool_fingerprint(base)
+    assert json.loads(path.read_text(encoding="utf-8"))["docs"]["search"] == "v2:" + tool_fingerprint(base)
 
 
 def test_absent_annotations_do_not_change_the_fingerprint() -> None:

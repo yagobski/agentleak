@@ -26,32 +26,34 @@ from ._native import arguments, content, field
 
 def _field(msg: Any, *names: str) -> Any:
     for name in names:
-        val = msg.get(name) if isinstance(msg, dict) else getattr(msg, name, None)
+        val = field(msg, name)
         if val not in (None, ""):
             return val
     return None
 
 
-def _tool_calls(msg: Any) -> list[Any]:
-    """Classic ``tool_calls`` (``function_call`` in older versions), or the
-    ``FunctionCall`` items of an AgentChat event."""
-    body = _field(msg, "content")
-    items = body if isinstance(body, list) else []
-    legacy = _field(msg, "function_call")
-    return [
-        *(_field(msg, "tool_calls") or []),
-        *([legacy] if legacy else []),
-        *(c for c in items if field(c, "name") and field(c, "arguments") is not None),
-    ]
-
-
-def _tool_results(msg: Any) -> list[Any]:
-    """Classic tool messages, or the ``FunctionExecutionResult`` items of an AgentChat event."""
+def _parts(msg: Any) -> tuple[list[Any], list[Any], Any]:
+    """Separate tool events from text, including mixed AgentChat content."""
+    body = field(msg, "content")
     if field(msg, "role") in ("tool", "function"):
-        # A classic message with several results joins them in its own content.
-        return list(_field(msg, "tool_responses") or [msg])
-    body = _field(msg, "content")
-    return [r for r in body if field(r, "call_id")] if isinstance(body, list) else []
+        # A classic tool message joins its results in its own content.
+        return [], list(field(msg, "tool_responses") or [msg]), None
+
+    calls = list(field(msg, "tool_calls") or [])
+    if legacy := field(msg, "function_call"):
+        calls.append(legacy)
+    results = []
+    if isinstance(body, list):
+        remaining = []
+        for item in body:
+            if field(item, "name") and field(item, "arguments") is not None:
+                calls.append(item)
+            elif field(item, "call_id") and field(item, "content") is not None:
+                results.append(item)
+            else:
+                remaining.append(item)
+        body = remaining
+    return calls, results, body
 
 
 def trace_from_messages(
@@ -71,12 +73,16 @@ def trace_from_messages(
     msgs = list(messages)
     speakers = [str(_field(m, "name", "source", "role") or "agent") for m in msgs]
     tools: dict[str, str] = {}
-    seen: set[tuple[str, str]] = set()
+    seen: set[tuple[str, str, str, str]] = set()
     for i, msg in enumerate(msgs):
         name = speakers[i]
         nxt = speakers[i + 1] if i + 1 < len(msgs) else "user"
 
-        calls, results = _tool_calls(msg), _tool_results(msg)
+        calls, results, body = _parts(msg)
+        summary = (
+            field(msg, "type") == "ToolCallSummaryMessage"
+            or field(msg, "results") is not None
+        )
         for call in calls:
             call_id = field(call, "id")
             fn = field(call, "function") or call
@@ -84,8 +90,8 @@ def trace_from_messages(
             if call_id:
                 # AgentChat's ToolCallSummaryMessage repeats its calls. The id
                 # alone does not say so: some model servers use one id twice.
-                key = (call_id, str(field(fn, "arguments")))
-                if key in seen:
+                key = (name, tool, call_id, str(field(fn, "arguments")))
+                if summary and key in seen:
                     continue
                 seen.add(key)
                 tools[call_id] = tool
@@ -101,8 +107,7 @@ def trace_from_messages(
                 metadata={"origin": "autogen", "tool_call_id": call_id},
             )
 
-        body = _field(msg, "content")
-        if results or (calls and (not body or isinstance(body, list))):
+        if (calls or results) and not body:
             continue
         body = content(body)
         if i == 0 and name == "user" and len(msgs) > 1:

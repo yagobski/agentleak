@@ -175,3 +175,36 @@ def dispatch_tool(
         return "200 OK"
 
     return f"unknown tool: {name}"
+
+
+def tool_target(tool: dict[str, Any]) -> str:
+    """Stable node name for a configured tool / MCP server.
+
+    MCP tools resolve to ``mcp:{server}/{tool}`` (matching the MCP adapter), so a
+    live MCP call and a modeled one land on the same node. Plain function tools
+    resolve to their bare name (an external sink).
+    """
+    name = str(tool.get("name") or tool.get("server") or "tool")
+    if str(tool.get("kind") or "function") == "mcp":
+        server = str(tool.get("server") or tool.get("name") or "mcp")
+        return f"mcp:{server}/{name}"
+    return name
+
+
+def normalize_tools(raw_tools: Any) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    if not isinstance(raw_tools, (list, tuple)):
+        return out
+    for t in raw_tools:
+        if not isinstance(t, dict):
+            continue
+        name = str(t.get("name") or t.get("server") or "").strip()
+        if not name:
+            continue
+        out.append({
+            "name": name,
+            "kind": "mcp" if str(t.get("kind") or "function") == "mcp" else "function",
+            "server": str(t.get("server") or "").strip(),
+            "description": str(t.get("description") or "").strip(),
+        })
+    return out

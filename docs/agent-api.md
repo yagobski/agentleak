@@ -39,6 +39,13 @@ Every subsequent key-authenticated request uses:
 X-AgentLeak-Key: ak_...
 ```
 
+## Fetch a project card
+
+With a project session, POST a JSON object containing `url` to
+`/api/projects/{pid}/agent-card/fetch`. Each remote response must be a UTF-8
+JSON card of at most 1 MiB. If every candidate fails, the API returns 502
+and keeps the previous card. Disallowed addresses return 400.
+
 ## Register identity
 
 ```bash

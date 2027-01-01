@@ -5,6 +5,8 @@ autonomous self-improvement loop (register → scan → improve → status)."""
 
 from __future__ import annotations
 
+from io import BytesIO
+
 import pytest
 
 pytest.importorskip("fastapi")
@@ -95,9 +97,8 @@ def test_agent_card_requires_auth(tmp_path):
 
 # -- agent-card URL fetch: SSRF guard (integration, through the API) -----
 # The endpoint delegates to agentleak.core.agentcard.fetch_agent_card, whose
-# safety checks (scheme, credentials, resolved-IP allowlist) run for real here
-# — only the final network call is ever mocked, and only for the one test
-# that expects a URL to actually be allowed through.
+# safety checks (scheme, credentials, resolved-IP allowlist) run with simulated DNS
+# and HTTP responses.
 @pytest.mark.parametrize("url", [
     "file:///etc/passwd",
     "ftp://example.com/agent-card.json",
@@ -149,31 +150,15 @@ def test_fetch_agent_card_requires_url(client: TestClient):
     assert r.status_code == 400
 
 
-def test_fetch_agent_card_allows_mocked_https(client: TestClient, monkeypatch):
+def test_fetch_agent_card_allows_mocked_https(client: TestClient, monkeypatch, card_dns):
     """A safe https:// URL is fetched (network mocked) and attached."""
-    import json as _json
-
     import agentleak.core.agentcard as agentcard_mod
-
-    class _Resp:
-        def __init__(self, payload: dict) -> None:
-            self._b = _json.dumps(payload).encode()
-
-        def read(self) -> bytes:
-            return self._b
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
 
     def fake_open(req, timeout=None):
         assert req.full_url == "https://example.com/agent-card.json"
-        return _Resp({"name": "remote-agent", "capabilities": ["chat"]})
+        return BytesIO(b'{"name":"remote-agent","capabilities":["chat"]}')
 
     monkeypatch.setattr(agentcard_mod._SAFE_OPENER, "open", fake_open)
-
     pid = client.post("/api/projects", json={"name": "P"}).json()["id"]
     r = client.post(
         f"/api/projects/{pid}/agent-card/fetch",
@@ -186,7 +171,7 @@ def test_fetch_agent_card_allows_mocked_https(client: TestClient, monkeypatch):
     assert client.get(f"/api/projects/{pid}/agent-card").json()["agent_card"]["name"] == "remote-agent"
 
 
-def test_fetch_agent_card_unreachable_host_returns_502(client: TestClient):
+def test_fetch_agent_card_unreachable_host_returns_502(client: TestClient, card_dns):
     """A syntactically-safe URL that simply can't be reached is a 502, not a 400."""
     pid = client.post("/api/projects", json={"name": "P"}).json()["id"]
     r = client.post(
@@ -393,3 +378,18 @@ def test_agent_self_client_against_app(client: TestClient, monkeypatch):
     # Guard: improve() needs a trace or scenario.
     with pytest.raises(AgentLeakError):
         me.improve()
+
+
+def test_failed_card_fetch_keeps_existing_card_and_hides_url(client, monkeypatch, card_dns):
+    from agentleak.core import agentcard
+
+    pid = client.post("/api/projects", json={"name": "P"}).json()["id"]
+    route = f"/api/projects/{pid}/agent-card"
+    assert client.put(route, json=CARD).status_code == 200
+    monkeypatch.setattr(agentcard, "_MAX_CARD_BYTES", 20)
+    monkeypatch.setattr(agentcard._SAFE_OPENER, "open", lambda req, timeout: BytesIO(b" " * 21))
+    response = client.post(route + "/fetch", json={"url": "https://example.com/private-value.json"})
+    assert response.status_code == 502
+    assert "byte limit" in response.text
+    assert "private-value" not in response.text
+    assert client.get(route).json()["agent_card"]["name"] == CARD["name"]

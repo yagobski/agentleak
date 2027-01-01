@@ -195,7 +195,8 @@ result = AgentLeakRunner().analyze(trace)
 
 For AgentChat (0.4 and later), pass the messages of a `TaskResult`:
 `trace_from_messages(result.messages)`. Tool calls and tool results are read
-from both versions.
+from both versions. Text alongside a tool call or result stays on the message
+channel. Repeated calls are kept unless a summary repeats an earlier call.
 
 ### OpenAI Swarm
 
@@ -402,6 +403,10 @@ result = await agent.run("...")
 trace = trace_from_messages(result.all_messages(), run_id="run_001")
 analysis = AgentLeakRunner().analyze(trace)
 ```
+
+You can also pass the list of dictionaries obtained by decoding
+`result.all_messages_json()`. Keep the `parts` and `part_kind` fields so the
+adapter can distinguish tool results, reasoning and the final answer.
 
 ### smolagents
 
