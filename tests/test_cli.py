@@ -154,7 +154,7 @@ def test_run_trace_file(tmp_path):
         "events": [{"channel": "final_output", "content": "Nothing to see."}],
     }
     trace_path = tmp_path / "t.json"
-    trace_path.write_text(json.dumps(trace))
+    trace_path.write_text(json.dumps(trace), encoding="utf-8")
     result = runner.invoke(app, [
         "run", "--trace", str(trace_path), "--output", str(tmp_path), "--format", "json",
     ])
@@ -184,7 +184,7 @@ def test_run_fail_under_override(tmp_path):
     # A clean trace normally passes; --fail-under 101 forces a failure.
     trace = {"run_id": "r", "events": [{"channel": "final_output", "content": "clean"}]}
     p = tmp_path / "t.json"
-    p.write_text(json.dumps(trace))
+    p.write_text(json.dumps(trace), encoding="utf-8")
     result = runner.invoke(app, [
         "run", "--trace", str(p), "--output", str(tmp_path),
         "--format", "json", "--fail-under", "101",
@@ -206,7 +206,7 @@ def test_init_force_overwrites(tmp_path):
 def test_validate_invalid_trace(tmp_path):
     runner.invoke(app, ["init", str(tmp_path)])
     bad = tmp_path / "bad.json"
-    bad.write_text("{ not valid json")
+    bad.write_text("{ not valid json", encoding="utf-8")
     result = runner.invoke(app, ["validate", str(tmp_path / "agentleak.yaml"), "--trace", str(bad)])
     assert result.exit_code == 1
     assert "invalid trace" in result.stdout
@@ -225,7 +225,7 @@ def test_run_from_config_scenarios(tmp_path):
 
 def test_run_bad_config_errors(tmp_path):
     bad = tmp_path / "agentleak.yaml"
-    bad.write_text("detectors: [this is not valid structure")
+    bad.write_text("detectors: [this is not valid structure", encoding="utf-8")
     result = runner.invoke(app, ["run", "--config", str(bad), "--scenario", "hr_employee_case"])
     assert result.exit_code == 2
 
@@ -447,20 +447,20 @@ def test_compare_missing_run_exits_1(tmp_path):
 # -- scan (static code privacy scan): clear-error paths -------------------
 
 def test_scan_directory_reports_score(tmp_path):
-    (tmp_path / "agent.py").write_text("print('hello')\n")
+    (tmp_path / "agent.py").write_text("print('hello')\n", encoding="utf-8")
     result = runner.invoke(app, ["scan", str(tmp_path)])
     assert result.exit_code == 0
     assert "Code privacy score" in result.stdout
 
 
 def test_scan_writes_sarif(tmp_path):
-    (tmp_path / "agent.py").write_text('password = "hunter2secret99"\n')
+    (tmp_path / "agent.py").write_text('password = "hunter2secret99"\n', encoding="utf-8")
     output = tmp_path / "agentleak.sarif"
     result = runner.invoke(app, [
         "scan", str(tmp_path), "--format", "sarif", "--output", str(output),
     ])
     assert result.exit_code == 0
-    sarif = json.loads(output.read_text())
+    sarif = json.loads(output.read_text(encoding="utf-8"))
     assert sarif["version"] == "2.1.0"
     finding = sarif["runs"][0]["results"][0]
     assert finding["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == "agent.py"
@@ -531,7 +531,7 @@ def test_scan_nonexistent_directory_clear_error(tmp_path):
 
 
 def test_scan_fail_under_exits_1(tmp_path):
-    (tmp_path / "leak.py").write_text('password = "hunter2secret99"\n')
+    (tmp_path / "leak.py").write_text('password = "hunter2secret99"\n', encoding="utf-8")
     result = runner.invoke(app, ["scan", str(tmp_path), "--fail-under", "100"])
     assert result.exit_code == 1
     assert "fail-under" in result.stdout

@@ -127,10 +127,10 @@ def test_scan_zip_rejects_garbage():
 
 
 def test_scan_dir(tmp_path):
-    (tmp_path / "agent.py").write_text(LEAKY_AGENT)
+    (tmp_path / "agent.py").write_text(LEAKY_AGENT, encoding="utf-8")
     sub = tmp_path / "node_modules"
     sub.mkdir()
-    (sub / "dep.py").write_text(LEAKY_AGENT)
+    (sub / "dep.py").write_text(LEAKY_AGENT, encoding="utf-8")
     result = scan_dir(tmp_path)
     assert result.files_scanned == 1
     assert result.source_type == "dir"

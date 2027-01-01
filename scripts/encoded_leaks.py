@@ -187,9 +187,9 @@ def main() -> int:
     args = parser.parse_args()
     report = measure()
     if args.json:
-        Path(args.json).write_text(json.dumps(report, indent=2) + "\n")
+        Path(args.json).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if args.markdown:
-        Path(args.markdown).write_text(to_markdown(report))
+        Path(args.markdown).write_text(to_markdown(report), encoding="utf-8")
     sys.stdout.write(to_markdown(report))
     return 0
 

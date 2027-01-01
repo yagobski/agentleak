@@ -13,7 +13,7 @@ from agentleak.core.config import DEFAULT_CONFIG_YAML, Config
 
 def test_default_config_yaml_parses(tmp_path):
     p = tmp_path / "agentleak.yaml"
-    p.write_text(DEFAULT_CONFIG_YAML)
+    p.write_text(DEFAULT_CONFIG_YAML, encoding="utf-8")
     cfg = Config.load(str(p))
     assert cfg.detectors.pii is True
     assert cfg.detectors.finance is True

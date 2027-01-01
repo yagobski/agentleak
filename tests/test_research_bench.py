@@ -57,7 +57,7 @@ def test_template_round_trips_and_is_pinned(tmp_path):
     assert m.check_pins() == []
     # Relative output_dir is anchored to the manifest's folder, not the cwd.
     assert Path(m.resolved_output_dir()) == tmp_path / "runs" / "exp"
-    assert f"agentleak bench run {path}" in path.read_text()
+    assert f"agentleak bench run {path}" in path.read_text(encoding="utf-8")
 
 
 def test_manifest_rejects_typos_and_impossible_settings():
@@ -161,7 +161,7 @@ def test_run_writes_every_output(small_run):
     assert {s["source"] for s in lock["sources"]} == {"builtin", "agentleak_bench",
                                                       "agentdojo_exfil"}
     assert lock["outputs"]["rows.csv"]
-    manifest_yaml = yaml.safe_load((out / "manifest.yaml").read_text())
+    manifest_yaml = yaml.safe_load((out / "manifest.yaml").read_text(encoding="utf-8"))
     assert Manifest.from_dict(manifest_yaml).digest() == lock["manifest_sha256"]
 
 
@@ -175,8 +175,8 @@ def test_same_manifest_and_seed_is_byte_identical(tmp_path, small_run):
     run_benchmark(small_manifest(), tmp_path / "again", generated_at="2030-05-05T00:00:00+00:00")
     assert (tmp_path / "again" / "rows.csv").read_bytes() == \
         (small_run.out_dir / "rows.csv").read_bytes()
-    a = json.loads((small_run.out_dir / "summary.json").read_text())
-    b = json.loads((tmp_path / "again" / "summary.json").read_text())
+    a = json.loads((small_run.out_dir / "summary.json").read_text(encoding="utf-8"))
+    b = json.loads((tmp_path / "again" / "summary.json").read_text(encoding="utf-8"))
     assert a["generated_at"] != b["generated_at"]
     assert summary_digest(a) == summary_digest(b)
     a.pop("generated_at")
@@ -256,13 +256,13 @@ def test_independent_and_derived_negatives_are_never_pooled(small_run):
 def test_canary_integrity_is_never_labelled_as_detection(small_run):
     integrity = [m for m in small_run.metrics() if m["id"].startswith("integrity.")]
     assert integrity and all(m["kind"] == "fixture_integrity" for m in integrity)
-    report = (small_run.out_dir / "REPORT.md").read_text()
+    report = (small_run.out_dir / "REPORT.md").read_text(encoding="utf-8")
     assert "Fixture integrity (corpus checks, not detector accuracy)" in report
 
 
 def test_no_output_calls_a_clean_result_safe(small_run):
     assert {r["outcome"] for r in small_run.rows} <= {"leak_detected", "no_finding"}
-    report = (small_run.out_dir / "REPORT.md").read_text().lower()
+    report = (small_run.out_dir / "REPORT.md").read_text(encoding="utf-8").lower()
     assert "not that the trace is safe" in report
     assert " is safe" not in report.replace("not that the trace is safe", "")
 
@@ -325,13 +325,13 @@ def test_repin_updates_only_the_pins_block(tmp_path):
 
     path = tmp_path / "exp.yaml"
     path.write_text(render_template("exp", filename=str(path)), encoding="utf-8")
-    text = path.read_text().replace("seed: 20261114", "seed: 99  # my seed")
+    text = path.read_text(encoding="utf-8").replace("seed: 20261114", "seed: 99  # my seed")
     text = text.replace(f'agentleak_version: "{__version__}"', 'agentleak_version: "0.0.1"')
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     assert Manifest.load(path).check_pins()
     drift = repin(path)
     assert drift and "0.0.1" in drift[0]
-    after = path.read_text()
+    after = path.read_text(encoding="utf-8")
     assert "seed: 99  # my seed" in after
     assert Manifest.load(path).check_pins() == []
     assert repin(path) == []

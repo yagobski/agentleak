@@ -79,7 +79,7 @@ _SERVER = textwrap.dedent("""
 
 def _proxy(tmp_path, requests: str, limit: str) -> subprocess.CompletedProcess:
     server = tmp_path / "server.py"
-    server.write_text(_SERVER)
+    server.write_text(_SERVER, encoding="utf-8")
     env = {**os.environ, MAX_LINE_ENV: limit}
     return subprocess.run(  # noqa: S603
         [sys.executable, "-m", "agentleak", "proxy", "--quiet", "--", sys.executable, str(server)],
@@ -108,7 +108,7 @@ def test_proxy_still_relays_ordinary_lines(tmp_path):
 
 def test_proxy_exits_promptly_after_oversize_server_line_with_open_stdin(tmp_path):
     server = tmp_path / "server.py"
-    server.write_text(_SERVER)
+    server.write_text(_SERVER, encoding="utf-8")
     env = {**os.environ, MAX_LINE_ENV: "4096"}
     proc = subprocess.Popen(  # noqa: S603
         [sys.executable, "-m", "agentleak", "proxy", "--quiet", "--", sys.executable, str(server)],

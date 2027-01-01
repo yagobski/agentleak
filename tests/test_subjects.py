@@ -105,7 +105,7 @@ def test_the_ledger_never_stores_the_secret(runner, ledger) -> None:
     readable. It holds fingerprints, and this test reads the raw bytes to say so.
     """
     _run(runner, ledger, "run_alice", "alice", channel="shared_memory")
-    raw = ledger.path.read_text()
+    raw = ledger.path.read_text(encoding="utf-8")
     assert "Type 2 diabetes" not in raw
     assert "diabetes" not in raw
     assert "TR12345678" not in raw

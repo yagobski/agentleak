@@ -81,7 +81,7 @@ def load_fingerprint_key(db_path: str) -> tuple[bytes | None, str]:
     tmp = path.with_name(f".{KEY_FILE}.{os.getpid()}.{_secrets.token_hex(4)}")
     try:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "w") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(_secrets.token_hex(32) + "\n")
         try:
             # Atomic publish: a concurrent worker either wins the link or

@@ -22,7 +22,7 @@ class EngineMetrics:
         try:
             if sys.platform.startswith("linux"):
                 # The parenthesized process name may contain spaces or ')'s.
-                fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+                fields = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").rsplit(")", 1)[1].split()
                 start = fields[19]
                 cpu = (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
                 rss = int(fields[21]) * os.sysconf("SC_PAGE_SIZE")

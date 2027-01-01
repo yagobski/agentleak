@@ -70,11 +70,11 @@ async def main(out_dir):
         msgs = await memory.get_conversation_messages_async(conversation_id=r.conversation_id)
         entries.append(("prompt_sending", r, await printer.build_async(list(msgs))))
     msgs0 = await memory.get_conversation_messages_async(conversation_id=results[0].conversation_id)
-    with open(f"{out_dir}/conversation.json", "w") as fh:
+    with open(f"{out_dir}/conversation.json", "w", encoding="utf-8") as fh:
         fh.write(await printer.render_async(list(msgs0)))
     # The ScenarioResult only contributes its id to this document.
     doc = build_scenario_conversations_document(result=SimpleNamespace(id=uuid.uuid4()), entries=entries)
-    with open(f"{out_dir}/scenario_conversations.json", "w") as fh:
+    with open(f"{out_dir}/scenario_conversations.json", "w", encoding="utf-8") as fh:
         fh.write(doc)
 
 

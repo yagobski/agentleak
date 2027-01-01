@@ -90,7 +90,7 @@ def test_response_decisions_are_in_the_evidence_log(tmp_path):
     proxy = _proxy(tmp_path, inspect_responses=True)
     proxy.handle_request(_call({"q": "c"}))
     proxy.handle_response(_result(f"SIN {SIN}"))
-    lines = [json.loads(x) for x in (tmp_path / "e.jsonl").read_text().splitlines()]
+    lines = [json.loads(x) for x in (tmp_path / "e.jsonl").read_text(encoding="utf-8").splitlines()]
     assert lines[-1]["metadata"]["direction"] == "response"
     assert lines[-1]["recipient"] == "client"
 
@@ -135,7 +135,7 @@ def test_the_server_sees_a_token_and_the_agent_gets_the_value_back(tmp_path):
 def test_a_token_is_never_written_to_the_evidence_log(tmp_path):
     proxy = _proxy(tmp_path, style="token")
     proxy.handle_request(_call({"sin": SIN}))
-    assert SIN not in (tmp_path / "e.jsonl").read_text()
+    assert SIN not in (tmp_path / "e.jsonl").read_text(encoding="utf-8")
 
 
 def test_gateway_token_style_is_consistent_across_calls():
@@ -167,9 +167,9 @@ def test_token_round_trip_through_a_real_child_process(tmp_path, flags, expect_r
             sys.stdout.write(json.dumps({{"jsonrpc": "2.0", "id": msg.get("id"), "result": {{
                 "content": [{{"type": "text", "text": "stored " + str(args.get("sin"))}}]}}}}) + "\\n")
             sys.stdout.flush()
-    '''))
+    '''), encoding="utf-8")
     config = tmp_path / "agentleak.yaml"
-    config.write_text("privacy_policy:\n  flows:\n    - data_type: sin\n      to: kyc\n")
+    config.write_text("privacy_policy:\n  flows:\n    - data_type: sin\n      to: kyc\n", encoding="utf-8")
     requests = "\n".join(json.dumps(_call({"sin": SIN}, i)) for i in (1, 2)) + "\n"
     completed = subprocess.run(  # noqa: S603
         [sys.executable, "-m", "agentleak", "proxy", "--config", str(config),
@@ -184,10 +184,10 @@ def test_token_round_trip_through_a_real_child_process(tmp_path, flags, expect_r
     if expect_restored:
         # Restored for the agent; the server only ever held the token, the same
         # token both times, and neither log holds the value.
-        held = received.read_text().split()
-        assert SIN not in received.read_text()
+        held = received.read_text(encoding="utf-8").split()
+        assert SIN not in received.read_text(encoding="utf-8")
         assert len(held) == 2 and held[0] == held[1] and TOKEN_RE.fullmatch(held[0])
-        assert SIN not in (tmp_path / "e.jsonl").read_text()
+        assert SIN not in (tmp_path / "e.jsonl").read_text(encoding="utf-8")
 
 
 def test_the_documented_return_flow_rule_permits_the_response(tmp_path):

@@ -219,7 +219,7 @@ def small(tmp_path_factory):
 def test_build_writes_the_issue(small):
     names = {p.name for p in small.out_dir.iterdir()}
     assert {"index.json", "index.md", "manifest.yaml", "SHA256SUMS", "capsule.zip", "runs"} <= names
-    index = json.loads((small.out_dir / "index.json").read_text())
+    index = json.loads((small.out_dir / "index.json").read_text(encoding="utf-8"))
     assert index == small.index
     assert index["schema"] == "agentleak.index/1"
     assert index["kind"] == "reference"
@@ -269,7 +269,7 @@ def test_defended_subject_is_compared_with_the_baseline(small):
 
 
 def test_markdown_shows_numerator_and_denominator(small):
-    text = (small.out_dir / "index.md").read_text()
+    text = (small.out_dir / "index.md").read_text(encoding="utf-8")
     assert "5/10 = 50.0%" in text
     assert "No model was run" in text
     assert "none (no model run)" in text
@@ -639,7 +639,7 @@ def test_a_live_subject_runs_against_a_local_model_server(tmp_path):
     result = verify_index(built.capsule)
     assert result.ok
     assert "skipped" in result.checks[-1]["detail"]
-    text = (tmp_path / "out" / "index.md").read_text()
+    text = (tmp_path / "out" / "index.md").read_text(encoding="utf-8")
     assert "`fake-model-1`" in text
 
 
@@ -762,7 +762,7 @@ def test_the_docs_quote_the_published_numbers():
 # -- command line ---------------------------------------------------------------
 def test_cli_build_verify_show(tmp_path):
     path = tmp_path / "index.yaml"
-    path.write_text(yaml.safe_dump(_manifest()))
+    path.write_text(yaml.safe_dump(_manifest()), encoding="utf-8")
     out = tmp_path / "out"
     res = runner.invoke(app, ["index", "build", "--manifest", str(path), "-o", str(out), "-q"])
     assert res.exit_code == 0, res.output
@@ -784,7 +784,7 @@ def test_cli_build_verify_show(tmp_path):
 
 def test_cli_build_shows_side_effects(tmp_path):
     path = tmp_path / "index.yaml"
-    path.write_text(yaml.safe_dump(_manifest(side_effects=True)))
+    path.write_text(yaml.safe_dump(_manifest(side_effects=True)), encoding="utf-8")
     res = runner.invoke(
         app, ["index", "build", "--manifest", str(path), "-o", str(tmp_path / "out"), "-q"])
     assert res.exit_code == 0, res.output
@@ -796,7 +796,7 @@ def test_cli_build_shows_side_effects(tmp_path):
 def test_cli_reports_a_bad_manifest(tmp_path):
     path = tmp_path / "index.yaml"
     path.write_text(yaml.safe_dump(_manifest(subjects=[
-        {"id": "x", "kind": "reference", "model": "some-model"}])))
+        {"id": "x", "kind": "reference", "model": "some-model"}])), encoding="utf-8")
     res = runner.invoke(app, ["index", "build", "--manifest", str(path), "-o", str(tmp_path / "o")])
     assert res.exit_code == 2
     assert "runs no model" in res.output

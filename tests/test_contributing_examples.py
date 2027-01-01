@@ -128,7 +128,7 @@ def test_pack_checker_reports_each_kind_of_problem():
 
 def test_pack_checker_exit_codes(tmp_path):
     bad = tmp_path / "bad.json"
-    bad.write_text(json.dumps({"id": "bad", "scenarios": [{"scenario_id": "x", "note": 1}]}))
+    bad.write_text(json.dumps({"id": "bad", "scenarios": [{"scenario_id": "x", "note": 1}]}), encoding="utf-8")
     done = _run("examples/contributing/check_pack.py", str(bad))
     assert done.returncode == 1 and "PROBLEM" in done.stdout
     assert _run("examples/contributing/check_pack.py").returncode == 2

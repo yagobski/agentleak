@@ -228,7 +228,7 @@ privacy_policy:
     - {data_type: email, to: "group:support", for: reply}
     - {data_type: sin, to: "*", deny: true, description: hidden@example.org}
     - {data_type: health_condition, to: clinic}
-""")
+""", encoding="utf-8")
     return tmp_path
 
 
@@ -272,7 +272,7 @@ def test_send_deny_never_echoes_metadata_or_rule_text(send_root: Path) -> None:
 def test_send_no_policy_is_not_approval(send_root: Path, empty: bool) -> None:
     path = send_root / "agentleak.yaml"
     if empty:
-        path.write_text("privacy_policy: {flows: []}")
+        path.write_text("privacy_policy: {flows: []}", encoding="utf-8")
     else:
         path.unlink()
     value = "person@example.org"
@@ -288,7 +288,7 @@ def test_send_config_confined_even_for_default(send_root: Path) -> None:
     default = send_root / "agentleak.yaml"
     default.rename(send_root / "other.yml")
     default.symlink_to(send_root.parent / "outside.yml")
-    (send_root / "bad.yml").write_text(f"privacy_policy: {value}")
+    (send_root / "bad.yml").write_text(f"privacy_policy: {value}", encoding="utf-8")
     for path in (None, "../outside.yml", str(send_root.parent / value), "bad.yml", "missing"):
         result = check_send(value, "crm", "reply", "log", config_path=path)
         assert "error" in result and value not in json.dumps(result)

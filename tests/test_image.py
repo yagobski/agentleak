@@ -16,7 +16,7 @@ import yaml
 from agentleak import __version__
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKFLOW = yaml.load((ROOT / ".github/workflows/image.yml").read_text(), Loader=yaml.BaseLoader)
+WORKFLOW = yaml.load((ROOT / ".github/workflows/image.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
 BUILD = WORKFLOW["jobs"]["build"]
 
 
@@ -58,7 +58,7 @@ def test_version_guard(event: str, tag: str, ok: bool, tmp_path: Path) -> None:
     result = subprocess.run(["bash", "-ec", command], cwd=ROOT, env={**env, "PYTHON": sys.executable})
     assert (result.returncode == 0) is ok
     if ok:
-        assert env_file.read_text().strip() == f"VERSION={__version__}"
+        assert env_file.read_text(encoding="utf-8").strip() == f"VERSION={__version__}"
 
 
 @pytest.mark.parametrize("fault", ["", "root", "version", "scenario"])
@@ -87,7 +87,7 @@ def test_smoke_stops_on_failure(fault: str) -> None:
 
 
 def test_image_defaults_and_wheel_inputs() -> None:
-    dockerfile = (ROOT / "Dockerfile").read_text()
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert "node:24-alpine" in dockerfile
     assert "USER agentleak" in dockerfile and "ENTRYPOINT" not in dockerfile
     assert json.loads(dockerfile.split("\nCMD ")[-1])[:4] == ["python", "-m", "agentleak", "serve"]

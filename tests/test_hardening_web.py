@@ -238,6 +238,6 @@ def test_validate_names_unknown_config_keys(tmp_path) -> None:
     from agentleak.cli import app
 
     cfg = tmp_path / "agentleak.yaml"
-    cfg.write_text("project:\n  name: x\ndetecters:\n  pii: false\n")
+    cfg.write_text("project:\n  name: x\ndetecters:\n  pii: false\n", encoding="utf-8")
     result = CliRunner().invoke(app, ["validate", str(cfg)])
     assert "detecters" in result.output, result.output

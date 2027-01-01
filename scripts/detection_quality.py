@@ -185,7 +185,7 @@ def load_labelled_values() -> tuple[
     seen: set[tuple[str, str]] = set()
 
     for path in sorted(PACK_DIR.glob("*.json")):
-        pack = json.loads(path.read_text())
+        pack = json.loads(path.read_text(encoding="utf-8"))
         pack_id = pack.get("id", path.stem)
         for scenario in pack.get("scenarios", []):
             for record in (scenario.get("private_vault") or {}).get("records", []):
@@ -442,10 +442,10 @@ def main() -> int:
 
     report = evaluate()
     if args.json:
-        Path(args.json).write_text(json.dumps(report, indent=2) + "\n")
+        Path(args.json).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(f"wrote {args.json}")
     if args.markdown:
-        Path(args.markdown).write_text(to_markdown(report))
+        Path(args.markdown).write_text(to_markdown(report), encoding="utf-8")
         print(f"wrote {args.markdown}")
     if not args.json and not args.markdown:
         print(to_markdown(report))

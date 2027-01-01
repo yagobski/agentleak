@@ -283,13 +283,13 @@ def _signing_key(path: Path) -> Any:
         raise CertifyError('Domain certification signs its replies: pip install "agentleak[sign]".') from exc
     if path.exists():
         try:
-            return Ed25519PrivateKey.from_private_bytes(base64.b64decode(path.read_text().strip(), validate=True))
+            return Ed25519PrivateKey.from_private_bytes(base64.b64decode(path.read_text(encoding="utf-8").strip(), validate=True))
         except ValueError as exc:
             raise CertifyError(f"{path} does not hold an Ed25519 key.") from exc
     key = Ed25519PrivateKey.generate()
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w") as handle:
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(base64.b64encode(key.private_bytes_raw()).decode() + "\n")
     return key
 

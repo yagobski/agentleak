@@ -62,12 +62,12 @@ def test_each_entry_carries_the_hash_of_the_one_before(tmp_path) -> None:
 def test_editing_an_entry_is_detected(tmp_path) -> None:
     """"It was allowed, honestly." """
     log = _log_with(tmp_path)
-    lines = log.path.read_text().splitlines()
+    lines = log.path.read_text(encoding="utf-8").splitlines()
     record = json.loads(lines[1])
     record["action"] = "allow"
     lines[1] = json.dumps(record)
     edited = tmp_path / "edited.jsonl"
-    edited.write_text("\n".join(lines) + "\n")
+    edited.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     result = verify(edited)
     assert not result.ok
@@ -78,10 +78,10 @@ def test_editing_an_entry_is_detected(tmp_path) -> None:
 def test_removing_an_entry_is_detected(tmp_path) -> None:
     """"That call never happened." """
     log = _log_with(tmp_path)
-    lines = log.path.read_text().splitlines()
+    lines = log.path.read_text(encoding="utf-8").splitlines()
     del lines[1]
     removed = tmp_path / "removed.jsonl"
-    removed.write_text("\n".join(lines) + "\n")
+    removed.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     result = verify(removed)
     assert not result.ok
@@ -90,10 +90,10 @@ def test_removing_an_entry_is_detected(tmp_path) -> None:
 
 def test_reordering_entries_is_detected(tmp_path) -> None:
     log = _log_with(tmp_path)
-    lines = log.path.read_text().splitlines()
+    lines = log.path.read_text(encoding="utf-8").splitlines()
     lines[1], lines[2] = lines[2], lines[1]
     reordered = tmp_path / "reordered.jsonl"
-    reordered.write_text("\n".join(lines) + "\n")
+    reordered.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     assert not verify(reordered).ok
 
@@ -101,12 +101,12 @@ def test_reordering_entries_is_detected(tmp_path) -> None:
 def test_the_failure_says_which_entry_broke(tmp_path) -> None:
     """An auditor needs the line, not a boolean."""
     log = _log_with(tmp_path)
-    lines = log.path.read_text().splitlines()
+    lines = log.path.read_text(encoding="utf-8").splitlines()
     record = json.loads(lines[2])
     record["recipient"] = "somewhere-else"
     lines[2] = json.dumps(record)
     edited = tmp_path / "edited.jsonl"
-    edited.write_text("\n".join(lines) + "\n")
+    edited.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     result = verify(edited)
     assert result.broken_at == 3
@@ -129,9 +129,9 @@ def test_a_restart_continues_the_chain(tmp_path) -> None:
 def test_a_truncated_last_line_does_not_forge_the_rest(tmp_path) -> None:
     """A crash mid-write is not a forgery; reading stops rather than guessing."""
     log = _log_with(tmp_path)
-    text = log.path.read_text()
+    text = log.path.read_text(encoding="utf-8")
     truncated = tmp_path / "truncated.jsonl"
-    truncated.write_text(text[: -len(text.splitlines()[-1]) // 2])
+    truncated.write_text(text[: -len(text.splitlines()[-1]) // 2], encoding="utf-8")
     entries = EvidenceLog(truncated).entries()
     assert len(entries) == 3
 
@@ -163,10 +163,10 @@ def test_the_hash_ignores_key_order(tmp_path) -> None:
 def test_a_field_outside_the_hashed_body_fails_verification(tmp_path) -> None:
     log = _log_with(tmp_path)
     path = tmp_path / "evidence.jsonl"
-    lines = path.read_text().splitlines()
+    lines = path.read_text(encoding="utf-8").splitlines()
     forged = {**json.loads(lines[1]), "note": "approved by the DPO"}
     lines[1] = json.dumps(forged)
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     result = verify(path)
     assert not result.ok and result.broken_at == 2
     assert log is not None
@@ -181,12 +181,12 @@ def test_entries_cut_off_the_end_are_caught_with_the_recorded_head(tmp_path) -> 
     path = tmp_path / "evidence.jsonl"
     head = verify(path).head
     assert head != GENESIS
-    lines = path.read_text().splitlines()
-    path.write_text("\n".join(lines[:-1]) + "\n")  # drop the last decision
+    lines = path.read_text(encoding="utf-8").splitlines()
+    path.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")  # drop the last decision
     assert verify(path).ok  # the chain alone cannot tell
     result = CliRunner().invoke(app, ["evidence", str(path), "--verify", "--expect-head", head])
     assert result.exit_code == 1, result.output
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     result = CliRunner().invoke(app, ["evidence", str(path), "--verify", "--expect-head", head[:12]])
     assert result.exit_code == 0, result.output
 

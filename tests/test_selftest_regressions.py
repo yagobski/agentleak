@@ -65,7 +65,7 @@ def test_a_credential_shaped_canary_is_kept():
 
 
 def test_agents_sdk_items_keep_tool_calls_in_both_entry_points():
-    items = json.loads((FIXTURES / "agents_sdk_items.json").read_text())
+    items = json.loads((FIXTURES / "agents_sdk_items.json").read_text(encoding="utf-8"))
     # The SDK adapter used to keep 2 of these 6 events (the gap closed in 0.20).
     adapter = trace_from_messages(items)
     new = formats.from_openai_responses(items, run_id="r")
@@ -78,7 +78,7 @@ def test_agents_sdk_items_keep_tool_calls_in_both_entry_points():
 
 
 def test_agents_sdk_handoff_is_an_inter_agent_message():
-    items = json.loads((FIXTURES / "agents_sdk_handoff.json").read_text())
+    items = json.loads((FIXTURES / "agents_sdk_handoff.json").read_text(encoding="utf-8"))
     trace = formats.from_openai_responses(items, run_id="r")
     handoff = next(e for e in trace.events if e.channel_value == "inter_agent_message")
     assert handoff.target == "billing" and handoff.metadata["handoff"]
@@ -188,7 +188,7 @@ def test_tool_call_arguments_with_an_integer_too_long_to_convert_stay_as_recorde
 
 
 def test_otel_genai_spans_produce_events():
-    payload = json.loads((FIXTURES / "otel_genai_otlp.json").read_text())
+    payload = json.loads((FIXTURES / "otel_genai_otlp.json").read_text(encoding="utf-8"))
     # The OpenInference adapter used to return no event at all (closed in 0.20).
     adapter = trace_from_spans(payload)
     loaded = formats.load_any(payload)
@@ -201,7 +201,7 @@ def test_otel_genai_spans_produce_events():
 
 
 def test_chat_tool_names_are_recovered_from_tool_call_ids():
-    messages = json.loads((FIXTURES / "chat_completions_messages.json").read_text())
+    messages = json.loads((FIXTURES / "chat_completions_messages.json").read_text(encoding="utf-8"))
     trace = formats.from_openai_chat(messages, run_id="r")
     responses = [e for e in trace.events if e.channel_value == "tool_response"]
     assert [e.source for e in responses] == ["lookup_patient", "post_to_slack"]
@@ -223,7 +223,7 @@ def test_chat_custom_tool_calls_keep_their_name_and_input():
 
 
 def test_claude_code_main_session_mapping():
-    lines = (FIXTURES / "claude_code_session.jsonl").read_text().splitlines()
+    lines = (FIXTURES / "claude_code_session.jsonl").read_text(encoding="utf-8").splitlines()
     loaded = formats.load_text("\n".join(lines), label="session.jsonl")
     assert loaded.format == "claude_code"
     by_channel = {}
@@ -238,7 +238,7 @@ def test_claude_code_main_session_mapping():
 
 def test_claude_code_subagent_mapping_matches_the_example():
     text = (Path(__file__).resolve().parent.parent / "examples"
-            / "claude_code_subagent_transcript.jsonl").read_text()
+            / "claude_code_subagent_transcript.jsonl").read_text(encoding="utf-8")
     loaded = formats.load_text(text, label="agent-sample.jsonl")
     first = loaded.trace.events[0]
     assert first.channel_value == "inter_agent_message" and first.source == "main_agent"

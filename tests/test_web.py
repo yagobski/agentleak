@@ -212,7 +212,7 @@ def test_read_trace_names_the_format_and_counts_channels(client: TestClient):
     from pathlib import Path
 
     fixtures = Path(__file__).parent / "fixtures" / "selftest"
-    chat = json.loads((fixtures / "chat_completions_messages.json").read_text())
+    chat = json.loads((fixtures / "chat_completions_messages.json").read_text(encoding="utf-8"))
     r = client.post("/api/trace/read", json={"trace": chat, "name": "chat.json"})
     assert r.status_code == 200, r.text
     body = r.json()
@@ -224,7 +224,7 @@ def test_read_trace_names_the_format_and_counts_channels(client: TestClient):
     # The native trace it returns is what /api/analyze scores.
     assert client.post("/api/analyze", json={"trace": body["trace"]}).status_code == 200
 
-    text = (fixtures / "claude_code_session.jsonl").read_text()
+    text = (fixtures / "claude_code_session.jsonl").read_text(encoding="utf-8")
     r = client.post("/api/trace/read", json={"text": text, "name": "session.jsonl"})
     assert r.status_code == 200, r.text
     assert r.json()["format"] == "claude_code"

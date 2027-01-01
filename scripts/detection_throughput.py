@@ -112,7 +112,7 @@ def main() -> int:
     result = measure(args.repeat, args.all_packs)
     text = json.dumps(result, indent=2)
     if args.json:
-        Path(args.json).write_text(text + "\n")
+        Path(args.json).write_text(text + "\n", encoding="utf-8")
     print(text)
     return 0
 

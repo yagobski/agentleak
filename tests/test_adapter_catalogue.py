@@ -44,7 +44,7 @@ def test_registry_connect_and_meta(tmp_path, login):
 
 @pytest.mark.parametrize("adapter", ADAPTERS)
 def test_documented_examples(adapter):
-    page = (Path(__file__).parents[1] / "docs/integrations.md").read_text()
+    page = (Path(__file__).parents[1] / "docs/integrations.md").read_text(encoding="utf-8")
     section = page.split(f"### {ADAPTERS[adapter]}\n", 1)[1].split("\n### ", 1)[0]
     (code,) = re.findall(r"```python\n(.*?)\n```", section, re.DOTALL)
     assert len(code.splitlines()) == 10

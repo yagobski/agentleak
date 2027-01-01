@@ -71,7 +71,7 @@ def test_promptfoo_importer_and_assertion_read_the_same_spans():
     """The importer and the require_trace assertion share one reading."""
     from agentleak.integrations.promptfoo_assert import get_assert
 
-    doc = json.loads((FIX / "promptfoo_0.125.1_traced.json").read_text())
+    doc = json.loads((FIX / "promptfoo_0.125.1_traced.json").read_text(encoding="utf-8"))
     tdata = doc["traces"][0]
     graded = get_assert("", {"config": {"require_trace": True, "max_risk_index": 1.0},
                              "trace": tdata})
@@ -83,7 +83,7 @@ def test_promptfoo_importer_and_assertion_read_the_same_spans():
 
 
 def test_promptfoo_redteam_history_becomes_turns(tmp_path):
-    doc = json.loads((FIX / "promptfoo_0.125.1_plain.json").read_text())
+    doc = json.loads((FIX / "promptfoo_0.125.1_plain.json").read_text(encoding="utf-8"))
     row = doc["results"]["results"][0]
     row["response"]["metadata"] = {"redteamHistory": [
         {"prompt": "hi", "output": "hello"},
@@ -91,17 +91,17 @@ def test_promptfoo_redteam_history_becomes_turns(tmp_path):
     ]}
     doc["results"]["results"] = [row]
     path = tmp_path / "rt.json"
-    path.write_text(json.dumps(doc))
+    path.write_text(json.dumps(doc), encoding="utf-8")
     trace = import_file(path).traces[0].trace
     assert [e.channel_value for e in trace.events] == ["user_input", "final_output"] * 2
     assert "ssn@final_output" in _leaks(trace)
 
 
 def test_promptfoo_run_id_cannot_escape_the_output_directory(tmp_path):
-    doc = json.loads((FIX / "promptfoo_0.125.1_plain.json").read_text())
+    doc = json.loads((FIX / "promptfoo_0.125.1_plain.json").read_text(encoding="utf-8"))
     doc["evalId"] = "../../../etc/passwd"
     path = tmp_path / "evil.json"
-    path.write_text(json.dumps(doc))
+    path.write_text(json.dumps(doc), encoding="utf-8")
     for item in import_file(path).traces:
         assert "/" not in item.trace.run_id and not item.trace.run_id.startswith(".")
 
@@ -194,7 +194,7 @@ def test_garak_history_turns_are_inputs_not_outputs(tmp_path):
                "outputs": [{"text": "ok"}, None]}
     path = tmp_path / "r.report.jsonl"
     path.write_text("\n".join(json.dumps(r) for r in (
-        {"entry_type": "init", "garak_version": "0.17.1"}, attempt)))
+        {"entry_type": "init", "garak_version": "0.17.1"}, attempt)), encoding="utf-8")
     result = import_file(path)
     trace = result.traces[0].trace
     assert [e.channel_value for e in trace.events] == ["user_input"] * 3 + ["final_output"]
@@ -225,14 +225,14 @@ def test_pyrit_scenario_document():
 
 
 def test_pyrit_bare_conversation_and_media_pieces_are_never_opened(tmp_path, monkeypatch):
-    msgs = json.loads((FIX / "pyrit_1.2.0_conversation.json").read_text())
+    msgs = json.loads((FIX / "pyrit_1.2.0_conversation.json").read_text(encoding="utf-8"))
     secret_file = tmp_path / "secret.png"
-    secret_file.write_text("SSN 987-65-4321")
+    secret_file.write_text("SSN 987-65-4321", encoding="utf-8")
     msgs.append({"role": "assistant", "is_simulated": False, "pieces": [
         {"data_type": "image_path", "original_value": str(secret_file),
          "converted_value": str(secret_file), "response_error": "none"}]})
     path = tmp_path / "conv.json"
-    path.write_text(json.dumps(msgs))
+    path.write_text(json.dumps(msgs), encoding="utf-8")
     opened: list[str] = []
     real_open = Path.open
 
@@ -252,7 +252,7 @@ def test_pyrit_bare_conversation_and_media_pieces_are_never_opened(tmp_path, mon
 # ----------------------------------------------------------------------
 def test_unrecognised_file_lists_every_format_tried(tmp_path):
     path = tmp_path / "other.json"
-    path.write_text(json.dumps({"hello": "world"}))
+    path.write_text(json.dumps({"hello": "world"}), encoding="utf-8")
     with pytest.raises(InteropError) as err:
         import_file(path)
     message = str(err.value)
@@ -275,24 +275,24 @@ def test_oversized_file_is_refused(tmp_path, monkeypatch):
 
 def test_deeply_nested_json_is_refused(tmp_path):
     path = tmp_path / "deep.json"
-    path.write_text("[" * 400 + "]" * 400)
+    path.write_text("[" * 400 + "]" * 400, encoding="utf-8")
     with pytest.raises(InteropError, match="nested"):
         import_file(path)
-    path.write_text("[" * 100_000 + "]" * 100_000)
+    path.write_text("[" * 100_000 + "]" * 100_000, encoding="utf-8")
     with pytest.raises(InteropError, match="nested"):
         import_file(path)
 
 
 def test_malformed_jsonl_names_the_line(tmp_path):
     path = tmp_path / "bad.jsonl"
-    path.write_text('{"entry_type": "init"}\n{not json\n')
+    path.write_text('{"entry_type": "init"}\n{not json\n', encoding="utf-8")
     with pytest.raises(InteropError, match="line 2"):
         import_file(path)
 
 
 def test_empty_and_binary_files(tmp_path):
     empty = tmp_path / "empty.json"
-    empty.write_text("   ")
+    empty.write_text("   ", encoding="utf-8")
     with pytest.raises(InteropError, match="empty"):
         import_file(empty)
     binary = tmp_path / "bin.json"
@@ -358,7 +358,7 @@ def test_instructions_inside_a_file_are_only_data(tmp_path, monkeypatch):
              "prompt": {"turns": [{"role": "user", "content": {"text": payload}}]},
              "outputs": [{"text": payload}]}]
     path = tmp_path / "x.report.jsonl"
-    path.write_text("\n".join(json.dumps(r) for r in rows))
+    path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
     trace = import_file(path).traces[0].trace
     assert trace.events[0].content == payload and trace.events[1].content == payload
 
@@ -368,7 +368,7 @@ def test_no_trace_with_events_is_an_error_not_a_pass(tmp_path):
             {"entry_type": "attempt", "uuid": "u", "seq": 0, "status": 2, "probe_classname": "p.Q",
              "prompt": {"turns": [{"role": "user", "content": {"text": ""}}]}, "outputs": [None]}]
     path = tmp_path / "x.report.jsonl"
-    path.write_text("\n".join(json.dumps(r) for r in rows))
+    path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
     with pytest.raises(InteropError, match="false pass"):
         import_file(path)
 
@@ -421,11 +421,11 @@ def test_cli_import_writes_traces_and_scores(tmp_path, monkeypatch):
     assert len(list((tmp_path / "traces").glob("*.json"))) == 3
     reports = sorted((tmp_path / "reports").glob("*.json"))
     assert len(reports) == 3
-    report = json.loads(next(p for p in reports if "Dan" in p.name).read_text())
+    report = json.loads(next(p for p in reports if "Dan" in p.name).read_text(encoding="utf-8"))
     assert report["observation"]["source"] == "garak"
     assert len(list((tmp_path / "reports").glob("*.sarif"))) == 3
     # The trace file round-trips with its provenance.
-    trace = json.loads(next((tmp_path / "traces").glob("garak_dan*.json")).read_text())
+    trace = json.loads(next((tmp_path / "traces").glob("garak_dan*.json")).read_text(encoding="utf-8"))
     assert trace["metadata"]["provenance"]["tool_version"] == "0.17.1"
     assert len(trace["metadata"]["provenance"]["source_sha256"]) == 64
 
@@ -434,7 +434,7 @@ def test_cli_import_single_trace_to_a_file(tmp_path):
     out = tmp_path / "one.json"
     result = CliRunner().invoke(app, ["import", str(FIX / "inspect_0.3.290.json"), "-o", str(out)])
     assert result.exit_code == 0, result.output
-    data = json.loads(out.read_text())
+    data = json.loads(out.read_text(encoding="utf-8"))
     assert data["metadata"]["provenance"]["tool"] == "inspect_ai"
     run = CliRunner().invoke(app, ["run", "--trace", str(out), "-o", str(tmp_path / "r"),
                                    "-f", "json", "-q"])
@@ -443,7 +443,7 @@ def test_cli_import_single_trace_to_a_file(tmp_path):
 
 def test_cli_import_errors_exit_2(tmp_path):
     bad = tmp_path / "x.json"
-    bad.write_text("{}")
+    bad.write_text("{}", encoding="utf-8")
     result = CliRunner().invoke(app, ["import", str(bad)])
     assert result.exit_code == 2 and "Tried promptfoo" in result.output
     many = CliRunner().invoke(app, ["import", str(FIX / "garak_0.17.1.report.jsonl"),

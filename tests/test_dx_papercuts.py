@@ -388,7 +388,7 @@ def test_local_pack_is_cli_only_and_check_supports_json(tmp_path: Path) -> None:
 
 def test_pack_rejects_nested_report_filenames(tmp_path: Path) -> None:
     pack = tmp_path / "local.json"
-    pack.write_text(json.dumps({"scenarios": [{"run_id": "nested/file", "events": []}]}))
+    pack.write_text(json.dumps({"scenarios": [{"run_id": "nested/file", "events": []}]}), encoding="utf-8")
     result = runner.invoke(app, ["run", "--pack", str(pack), "--output", str(tmp_path)])
     assert result.exit_code == 2
     assert "run_id" in result.output

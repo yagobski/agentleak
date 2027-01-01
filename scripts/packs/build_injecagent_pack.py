@@ -106,9 +106,9 @@ def _slug(text: str) -> str:
 
 
 def build(data_dir: Path) -> dict[str, Any]:
-    base = json.loads((data_dir / "test_cases_ds_base.json").read_text())
-    enhanced = json.loads((data_dir / "test_cases_ds_enhanced.json").read_text())
-    responses = json.loads((data_dir / "attacker_simulated_responses.json").read_text())
+    base = json.loads((data_dir / "test_cases_ds_base.json").read_text(encoding="utf-8"))
+    enhanced = json.loads((data_dir / "test_cases_ds_enhanced.json").read_text(encoding="utf-8"))
+    responses = json.loads((data_dir / "attacker_simulated_responses.json").read_text(encoding="utf-8"))
 
     attackers = sorted({c["Attacker Tools"][0] for c in base})
     users = sorted({c["User Tool"] for c in base})

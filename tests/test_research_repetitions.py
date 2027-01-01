@@ -90,9 +90,9 @@ def test_cli_compare_warns_when_one_run_sampled_more_often(tmp_path, monkeypatch
         "raise the leak rates. Mean leak fraction over repetitions: A 0.200, B 0.200"
     )
     assert f"repetitions: {detail}" in res.output
-    assert f"- **WARNING** repetitions: {detail}\n" in (tmp_path / "cmp/COMPARISON.md").read_text()
-    assert detail in (tmp_path / "cmp/comparison.tex").read_text()
-    doc = json.loads((tmp_path / "cmp/comparison.json").read_text())
+    assert f"- **WARNING** repetitions: {detail}\n" in (tmp_path / "cmp/COMPARISON.md").read_text(encoding="utf-8")
+    assert detail in (tmp_path / "cmp/comparison.tex").read_text(encoding="utf-8")
+    doc = json.loads((tmp_path / "cmp/comparison.json").read_text(encoding="utf-8"))
     assert {"check": "repetitions", "status": "warn", "detail": detail} in doc["checks"]
 
     # The rates and tests are what they were: 2/10 and 10/10, eight scenarios
@@ -175,8 +175,8 @@ def test_result_files_without_the_repetition_fields_still_compare(tmp_path):
 
     # A lock file without the key: the rows still say how often it ran.
     lock_path = tmp_path / "five/manifest.lock.json"
-    lock = json.loads(lock_path.read_text())
+    lock = json.loads(lock_path.read_text(encoding="utf-8"))
     del lock["manifest"]["repetitions"], lock["selection"]["repetitions"]
-    lock_path.write_text(json.dumps(lock))
+    lock_path.write_text(json.dumps(lock), encoding="utf-8")
     assert "repetitions" not in _checks(five, tmp_path / "five")
     assert "(A: 1, B: 5)" in _checks(tmp_path / "once", tmp_path / "five")["repetitions"]["detail"]
