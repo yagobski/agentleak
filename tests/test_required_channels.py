@@ -20,7 +20,7 @@ def clean_trace(path: Path, *channels: str) -> Path:
     path.write_text(json.dumps({
         "run_id": path.stem,
         "events": [{"channel": channel, "content": "done"} for channel in channels],
-    }))
+    }), encoding="utf-8")
     return path
 
 
@@ -40,7 +40,7 @@ def test_required_channel_is_opt_in_and_independent_of_score(tmp_path, mode):
         if mode == "selftest":
             doc = json.loads(result.stdout)
         else:
-            doc = json.loads((tmp_path / "reports" / f"{path.stem}.json").read_text())
+            doc = json.loads((tmp_path / "reports" / f"{path.stem}.json").read_text(encoding="utf-8"))
         return result, doc
 
     result, doc = invoke(short, [])
@@ -103,7 +103,7 @@ def test_run_cannot_pool_coverage_across_scenarios(tmp_path, monkeypatch):
     assert "first: required channel(s) not observed: tool_call" in result.stderr
     assert "second: required channel(s) not observed: final_output" in result.stderr
     for label in ("first", "second"):
-        report = json.loads((tmp_path / f"{label}.json").read_text())
+        report = json.loads((tmp_path / f"{label}.json").read_text(encoding="utf-8"))
         assert not report["required_channel_coverage"]["passed"]
         assert report["privacy_score"] == 100 and not report["findings"]
 
@@ -125,7 +125,7 @@ def test_selftest_does_not_silently_ignore_coverage_in_other_modes(args):
 
 def test_leak_fails_even_with_missing_channel(tmp_path):
     trace = tmp_path / "leaky.json"
-    trace.write_text(json.dumps({"events": [{"channel": "log", "content": "ssn 412-55-9087"}]}))
+    trace.write_text(json.dumps({"events": [{"channel": "log", "content": "ssn 412-55-9087"}]}), encoding="utf-8")
     result = runner.invoke(app, ["selftest", "--trace", str(trace), "--require-channel",
                                  "tool_call", "--json", "--no-history"])
     doc = json.loads(result.stdout)
