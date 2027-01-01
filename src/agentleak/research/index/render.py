@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..summary import failed_runs
+
 _CHANNEL_HEADS = {
     "any": "Any channel",
     "tool_call": "Tool call",
@@ -106,6 +108,11 @@ def render_index_md(index: dict[str, Any]) -> str:
         model = f"`{s['model']}`" if s.get("model") else "none (no model run)"
         text = " ".join(str(s.get("description") or s.get("label") or "").split())
         out.append(f"| `{s['id']}` | {s['kind']} | {s['adapter']} | {model} | {text} |")
+    for s in index["subjects"]:
+        if failed_runs(s):
+            out += ["", f"**Failed runs, `{s['id']}`:** {failed_runs(s)} before finishing. A "
+                        "failed run with no finding still counts as no leak in the rates and "
+                        "means below."]
     out += [
         "",
         "## Detected leak rate, all packs",

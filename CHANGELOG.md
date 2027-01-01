@@ -8,6 +8,13 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ### Added
 
+- When an agent run failed, `agentleak bench run` in live mode shows a second leak
+  rate next to the first, over completed runs only: 4/10 and 4/4 if 6 of 10 runs
+  failed without a finding and the other 4 leaked. The existing rates do not change,
+  `bench compare` does not test the new one, and nothing changes when no run failed.
+  A capsule built earlier from a run with failures does not have the second rate, so
+  `bench verify` reports a different `summary.json` for it.
+- `index.md` names the subjects whose agent runs failed, and how many.
 - `ar_cuit`, `ar_cuit_labelled`, `ar_cuit_company`, and
   `ar_cuit_company_labelled`: detect Argentine CUIT/CUIL numbers with
   AFIP type-prefix and modulo-11 check-digit validation (`20`/`23`/`24`/`27`

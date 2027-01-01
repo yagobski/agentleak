@@ -603,6 +603,21 @@ missing detection tier, on the console, in `REPORT.md`, in the exports and in
   ⚠ FAILED RUNS: 6 of 10 agent runs failed; one with no finding still counts as no leak.
 ```
 
+The leak rate keeps every selected scenario in its denominator. Next to it, a
+second one covers completed runs only. If 6 of 10 runs fail without a finding
+and the other 4 leak:
+
+```text
+  Leak rate (live)                             0.400       4/10  95% CI 0.168-0.687
+  Leak rate (live), completed runs only        1.000        4/4  95% CI 0.510-1.000
+```
+
+A failed run is left out of the second rate (`leak_rate.completed_runs`)
+whether or not it leaked before failing, and a scenario counts if at least one
+of its repetitions completed. The runs that fail may not be a random sample, so
+the second rate does not replace the first. It is not written when no run
+failed or none completed, and `bench compare` does not test it.
+
 The failure is saved with the results, so a resumed run, a re-analysis and
 `bench verify` give the same answer. Two keys are written only when a run
 failed:

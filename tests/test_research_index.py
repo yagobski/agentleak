@@ -641,6 +641,25 @@ def test_a_live_subject_runs_against_a_local_model_server(tmp_path):
     assert "skipped" in result.checks[-1]["detail"]
     text = (tmp_path / "out" / "index.md").read_text()
     assert "`fake-model-1`" in text
+    assert "Failed runs" not in text and not any("agent_runs" in s for s in index["subjects"])
+
+
+def test_index_names_the_subject_whose_agent_runs_failed(tmp_path):
+    fake = _FakeModel()
+    fake.server.shutdown()  # nothing answers at this address any more
+    fake.server.server_close()
+    m = IndexManifest.from_dict(_manifest(baseline="none", subjects=[
+        {"id": "none", "kind": "reference"},
+        {"id": "down", "kind": "live", "framework": "agentleak-loop",
+         "model": "fake-model-1", "base_url": fake.url, "label": "Fake model"},
+    ]))
+    built = build_index(m, tmp_path / "out")
+    assert [s.get("agent_runs") for s in built.index["subjects"]] == [
+        None, {"total": 10, "failed": 10, "tier_degraded_units": 0}]
+    text = (tmp_path / "out" / "index.md").read_text()
+    assert "**Failed runs, `down`:** 10 of 10 agent runs failed before finishing." in text
+    assert "Failed runs, `none`" not in text
+    assert verify_index(built.capsule).ok
 
 
 def test_a_key_variable_bound_for_an_unvouched_host_is_refused(tmp_path, monkeypatch):
