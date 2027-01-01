@@ -144,7 +144,7 @@ def build_brief(report: dict[str, Any]) -> dict[str, Any]:
         status = "clean"
         headline = (
             f"This agent handled {_plural(handled_values, 'detected sensitive value')} and none left it "
-            "according to the enabled detectors on scanned channels."
+            "according to detections on scanned channels."
         )
     else:
         status = "nothing_to_check"
