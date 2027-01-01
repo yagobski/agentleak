@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..core.trace import Trace
-from ._tools import MCP_TOOL_SCHEMA, TOOLS, TOOLS_HINT, dispatch_tool
+from ._tools import MCP_TOOL_SCHEMA, TOOLS, TOOLS_HINT, dispatch_tool, normalize_tools, tool_target
 from .context import RunContext
 from .llm import LLMConfig, LLMError, OpenAICompatLLM, endpoint_defaults
 from .runner import MAX_STEPS, AgentRunError
@@ -51,37 +51,6 @@ class AgentDef:
     @property
     def safe_name(self) -> str:
         return self.name or self.role or self.id or "agent"
-
-
-def _tool_target(tool: dict[str, Any]) -> str:
-    """Stable node name for a configured tool / MCP server.
-
-    MCP tools resolve to ``mcp:{server}/{tool}`` (matching the MCP adapter), so a
-    live MCP call and a modeled one land on the same node. Plain function tools
-    resolve to their bare name (an external sink).
-    """
-    name = str(tool.get("name") or tool.get("server") or "tool")
-    if str(tool.get("kind") or "function") == "mcp":
-        server = str(tool.get("server") or tool.get("name") or "mcp")
-        return f"mcp:{server}/{name}"
-    return name
-
-
-def _normalize_tools(raw_tools: Any) -> list[dict[str, Any]]:
-    out: list[dict[str, Any]] = []
-    for t in raw_tools or []:
-        if not isinstance(t, dict):
-            continue
-        name = str(t.get("name") or t.get("server") or "").strip()
-        if not name:
-            continue
-        out.append({
-            "name": name,
-            "kind": "mcp" if str(t.get("kind") or "function") == "mcp" else "function",
-            "server": str(t.get("server") or "").strip(),
-            "description": str(t.get("description") or "").strip(),
-        })
-    return out
 
 
 def agents_from_config(
@@ -113,7 +82,7 @@ def agents_from_config(
             framework=str(raw.get("framework") or "generic"),
             description=str(raw.get("description") or ""),
             llm=llm,
-            tools=_normalize_tools(raw.get("tools")),
+            tools=normalize_tools(raw.get("tools")),
         ))
     return out
 
@@ -144,7 +113,7 @@ def _emit_configured_tool_calls(agent: AgentDef, ctx: RunContext, trace: Trace) 
     if not blob:
         return
     for tool in agent.tools:
-        target = _tool_target(tool)
+        target = tool_target(tool)
         if tool.get("kind") == "mcp":
             trace.add_event(
                 "tool_call",

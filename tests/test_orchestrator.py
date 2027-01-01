@@ -17,8 +17,9 @@ from agentleak.agent import (
     agents_from_config,
     run_pipeline,
 )
+from agentleak.agent._tools import normalize_tools
 from agentleak.agent.context import RunContext
-from agentleak.agent.orchestrator import _normalize_tools, _toolbox_for
+from agentleak.agent.orchestrator import _toolbox_for
 
 
 def _ctx() -> RunContext:
@@ -123,7 +124,7 @@ def test_agents_from_config_skips_non_dict_entries():
 
 
 def test_normalize_tools_skips_non_dict_entries():
-    assert _normalize_tools(["not-a-dict", 42, None, {"name": "ok"}]) == [
+    assert normalize_tools(["not-a-dict", 42, None, {"name": "ok"}]) == [
         {"name": "ok", "kind": "function", "server": "", "description": ""}
     ]
 
@@ -131,17 +132,17 @@ def test_normalize_tools_skips_non_dict_entries():
 def test_normalize_tools_skips_empty_names():
     # No 'name' and no 'server' to fall back on -> dropped entirely.
     raw = [{"kind": "function"}, {"name": "  "}, {"name": "valid_tool"}]
-    out = _normalize_tools(raw)
+    out = normalize_tools(raw)
     assert [t["name"] for t in out] == ["valid_tool"]
 
 
 def test_normalize_tools_falls_back_to_server_name():
-    out = _normalize_tools([{"server": "github-mcp", "kind": "mcp"}])
+    out = normalize_tools([{"server": "github-mcp", "kind": "mcp"}])
     assert out == [{"name": "github-mcp", "kind": "mcp", "server": "github-mcp", "description": ""}]
 
 
 def test_normalize_tools_none_input_is_empty():
-    assert _normalize_tools(None) == []
+    assert normalize_tools(None) == []
 
 
 def test_toolbox_includes_mcp_schema_only_when_mcp_tool_present():

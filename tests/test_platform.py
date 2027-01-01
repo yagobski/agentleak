@@ -639,3 +639,34 @@ def test_leaderboard_skips_projects_without_runs(client: TestClient):
     client.post("/api/projects", json={"name": "Idle"})
     board = client.get("/api/leaderboard").json()
     assert all(e["name"] != "Idle" for e in board["entries"])
+
+
+def test_model_keeps_levels_per_channel_and_maps_user_replies_to_output(client: TestClient):
+    project = client.post("/api/projects", json={"name": "Flow"}).json()
+    base = f"/api/projects/{project['id']}"
+    client.post(base + "/agents", json={
+        "name": "Reader", "tools": [{"name": "archive"}, {"name": "Writer"}],
+    })
+    client.post(base + "/agents", json={"name": "Writer"})
+    events = [
+        {"channel": "tool_call", "source": "Reader", "target": "archive", "content": "123-45-6789"},
+        {"channel": "inter_agent_message", "source": "Reader", "target": "Writer",
+         "content": "handoff@example.com"},
+        {"channel": "shared_memory", "source": "Reader", "target": "memory",
+         "content": "note@example.com"},
+        {"channel": "final_output", "source": "Writer", "target": "user",
+         "content": "reply@example.com"},
+    ]
+    run = client.post(base + "/runs", json={"trace": {"run_id": "flow", "events": events}})
+    assert run.status_code == 200
+    topology = client.get(base + "/model").json()["topology"]
+    levels = {(e["source"], e["target"], e["channel"]): e["level"] for e in topology["edges"]}
+    assert levels["Reader", "Writer", "inter_agent_message"] == 2
+    assert levels["Reader", "Writer", "tool_call"] == 0
+    assert levels["Reader", "archive", "tool_call"] == 4
+    assert levels["Reader", "memory", "shared_memory"] == 2
+    assert levels["Writer", "output", "final_output"] == 2
+    nodes = {n["id"]: n["leak_level"] for n in topology["nodes"]}
+    assert nodes["Reader"] == 4
+    assert nodes["output"] == 2
+    assert nodes["user"] == 0
