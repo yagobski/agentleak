@@ -39,6 +39,9 @@ def test_existing_report_output_is_unchanged() -> None:
     mapping = report.pop("security_frameworks")
     assert mapping["findings"]
     assert report.pop("brief")["status"] == "leak"
+    # Additive detector evidence is independently tested; it must not change
+    # any of the legacy report fields pinned by this mapping test.
+    assert report.pop("detection_evidence")["effective_tiers"] == ["regex"]
     report.pop("generated_at")
     report.pop("agentleak_version")  # changes with every release
     report["compliance"]["integrity"].pop("digest")

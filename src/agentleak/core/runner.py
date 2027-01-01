@@ -9,6 +9,7 @@ This is the single seam everything else (CLI, SDK, integrations) goes through.
 from __future__ import annotations
 
 import os
+from collections import Counter
 from typing import Any
 
 from ..detectors import BUILTIN_DETECTORS, build_detectors
@@ -17,6 +18,7 @@ from .budget import check as _check_budget
 from .canary import CanarySet
 from .coalesce import canonical_form, coalesce_findings
 from .config import Config
+from .detection_evidence import describe_detection
 from .detector import Detector, Finding
 from .pipeline import DetectionMode, HybridPipeline
 from .privacy_policy import evaluate_privacy_policy
@@ -202,7 +204,9 @@ class AgentLeakRunner:
         """
         findings: list[Finding] = []
         counter = 0
+        scanned_channels: Counter[str] = Counter()
         judge_before = self._pipeline.judge_failures, self._pipeline.judge_partial
+        presidio_before = self._pipeline.presidio_failures
 
         for event in trace.events:
             # No-op unless a caller opened a time budget (core/budget.py).
@@ -215,6 +219,7 @@ class AgentLeakRunner:
             if not text:
                 continue
 
+            scanned_channels[channel] += 1
             event_findings = self._pipeline.run_event(
                 text=text,
                 event_id=event.event_id,
@@ -305,6 +310,16 @@ class AgentLeakRunner:
             observation=_observation_of(trace),
             warnings=run_warnings,
             detection_mode=self._pipeline.mode.value,
+            detection_evidence=describe_detection(
+                self._pipeline, findings, scanned_channels,
+                failures_before=judge_before[0],
+                partial_before=judge_before[1],
+                presidio_failures_before=presidio_before,
+                controls_enabled=bool(self.config and self.config.detection.synthetic_controls),
+                detection_engine=self.config.detection.engine if self.config else "agentleak",
+                run_degraded=bool(run_warnings),
+                canary_active=bool(canary_set and not canary_set.is_empty()),
+            ),
             detectors_off=list(self._detectors_off),
             tiers=self._pipeline.finding_tiers,
             engine_min_score=self.config.detection.engine_min_score if self.config else 0.0,

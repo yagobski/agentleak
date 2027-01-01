@@ -1121,6 +1121,11 @@
           "kind": "POSITIONAL_OR_KEYWORD",
           "name": "engine_min_score",
           "required": false
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "detection_evidence",
+          "required": false
         }
       ]
     },

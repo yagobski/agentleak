@@ -151,6 +151,8 @@ class DetectionConfig(BaseModel):
     # already exposed. Its cost grows with distinct secrets x events, so very
     # large traces can turn it off; plaintext and decoded views still run.
     obscured_copies: bool = True
+    # Opt-in local synthetic detector controls, separate from the real trace.
+    synthetic_controls: bool = False
     llm_judge: LLMJudgeConfig = Field(default_factory=LLMJudgeConfig)
     presidio: PresidioConfig = Field(default_factory=PresidioConfig)
 

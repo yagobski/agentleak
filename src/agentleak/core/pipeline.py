@@ -279,6 +279,11 @@ class HybridPipeline:
         return findings
 
     @property
+    def presidio_failures(self) -> int:
+        """Presidio events that produced no detection verdict."""
+        return int(getattr(self._presidio, "failures", 0))
+
+    @property
     def judge_failures(self) -> int:
         """LLM-judge calls that gave no verdict since this pipeline was built."""
         return int(getattr(self._llm_judge, "failures", 0))
@@ -309,6 +314,23 @@ class HybridPipeline:
                 "unseen sensitive values may be missed."
             )
         return warnings
+
+    @property
+    def active_tiers(self) -> list[str]:
+        """Tiers actually enabled for event detection in this pipeline.
+
+        Unlike historical finding_tiers, no fictitious regex tier is added
+        when all detectors are off or the selected mode excludes them.
+        """
+        tiers = (
+            list(dict.fromkeys(getattr(d, "tier", "regex") for d in self._tier1))
+            if self.mode != DetectionMode.LLM_ONLY else []
+        )
+        if self.mode in (DetectionMode.STANDARD, DetectionMode.HYBRID) and self._presidio is not None:
+            tiers.append("presidio")
+        if self.mode in (DetectionMode.HYBRID, DetectionMode.LLM_ONLY) and self._llm_judge is not None:
+            tiers.append("semantic")
+        return tiers
 
     @property
     def finding_tiers(self) -> list[str]:

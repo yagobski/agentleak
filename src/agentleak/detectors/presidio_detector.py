@@ -273,6 +273,7 @@ class PresidioDetector(Detector):
         self._available = _PRESIDIO_AVAILABLE
         self._analyzer: Any = None
         self._threshold = score_threshold
+        self.failures = 0
         self.error: str | None = None if _PRESIDIO_AVAILABLE else "presidio-analyzer not installed"
         if self._available:
             try:
@@ -293,6 +294,7 @@ class PresidioDetector(Detector):
         try:
             results = self._analyzer.analyze(text=text, language="en")
         except Exception:
+            self.failures += 1
             return []
 
         matches: list[RawMatch] = []

@@ -1304,12 +1304,14 @@ def _print_result(result: AnalysisResult, written: dict[str, str]) -> None:
     # not have to guess which one they got.
     det = data.get("detection", {})
     if det:
-        tiers = ", ".join(det.get("tiers", []))
+        evidence = data.get("detection_evidence")
+        effective_tiers = evidence["effective_tiers"] if evidence is not None else det.get("tiers", [])
+        tiers = ", ".join(effective_tiers) or "none ran"
         secho(
             f"Detection: {det.get('mode', '?')} mode · tiers: {tiers}",
             fg=typer.colors.BRIGHT_BLACK,
         )
-        if det.get("mode") == "fast":
+        if det.get("mode") == "fast" and effective_tiers == ["regex"]:
             secho(
                 "  (regex only — add Presidio with --mode standard, or the "
                 "LLM-judge with --mode hybrid, for deeper coverage)",

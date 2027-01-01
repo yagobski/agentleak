@@ -129,6 +129,41 @@
 
   {% if insight %}<div class="insight">{{ insight | safe }}</div>{% endif %}
 
+  <h2>Detection evidence</h2>
+  {% if d.detection_evidence %}
+  {% set e = d.detection_evidence %}
+  <div class="panel" style="padding:14px">
+    <p>Requested mode: <b>{{ e.requested_mode }}</b> · Effective tiers: <b>{{ e.effective_tiers | join(", ") or "not run" }}</b></p>
+    <p>Semantic texts failed: {{ e.semantic_failed_events }}; partial: {{ e.semantic_partial_events }}. Presidio texts failed: {{ e.presidio_failed_events | default(0) }}.</p>
+    <p>Scanned events: {% for channel, count in e.scanned_events_by_channel.items() %}{{ channel }}: {{ count }}{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}.</p>
+    <p>{{ e.limitations }}</p>
+    {% for warning in d.warnings %}<p>Warning: {{ warning }}</p>{% endfor %}
+    {% if e.observed_type_mechanisms %}
+    <p>Mechanisms observed in retained detections (including source events):</p>
+    <table>
+      <thead><tr><th>Data type</th><th>Detector</th><th>Mechanism</th><th>Count</th></tr></thead>
+      <tbody>{% for row in e.observed_type_mechanisms %}<tr><td>{{ row.data_type }}</td><td>{{ row.detector }}</td><td>{{ row.mechanism }}</td><td>{{ row.count }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% endif %}
+    {% set controls = e.synthetic_controls %}
+    <h3>Synthetic controls — {{ controls.status }}</h3>
+    {% if controls.reason %}<p>{{ controls.reason }}</p>{% endif %}
+    <p>{{ controls.limitation }}</p>
+    {% if controls.rows %}
+    <table>
+      <thead><tr><th>Channel</th><th>Fixture</th><th>Expected any of</th><th>Observed types</th><th>Outcome</th><th>Mechanisms</th></tr></thead>
+      <tbody>
+      {% for row in controls.rows %}
+      <tr><td>{{ row.channel }}</td><td>{{ row.fixture }}</td><td>{{ row.expected_any_of | join(", ") or "none" }}</td><td>{{ row.observed_types | join(", ") or "none" }}</td><td>{{ row.outcome }}</td><td>{% for m in row.observed_mechanisms %}{{ m.data_type }}: {{ m.detector }} / {{ m.mechanism }}{% if not loop.last %}; {% endif %}{% else %}none{% endfor %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  {% else %}
+  <p>Effective detector evidence not recorded (older report); a clean result does not prove absence.</p>
+  {% endif %}
+
   <h2>Risk by channel</h2>
   {% if d.benchmark %}
   <div class="insight">{{ d.benchmark.citation }} · {{ d.benchmark.source }}<br>
@@ -154,7 +189,7 @@
         </tr>
         {% endfor %}
       {% else %}
-        <tr><td colspan="5" style="color:var(--muted);">No leaks detected in any channel.</td></tr>
+        <tr><td colspan="5" style="color:var(--muted);">No leaks detected by the enabled detectors in scanned events.</td></tr>
       {% endif %}
       </tbody>
     </table>
