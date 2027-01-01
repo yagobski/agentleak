@@ -24,7 +24,6 @@ import http.client
 import ipaddress
 import json
 import socket
-import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any
@@ -48,6 +47,7 @@ WELL_KNOWN_PATHS = (
 # every hop — an SSRF-safe agent could otherwise redirect us to an internal
 # address after the initial URL passed validation.
 _MAX_REDIRECTS = 5
+_MAX_CARD_BYTES = 1024 * 1024
 
 
 class UnsafeURLError(ValueError):
@@ -132,6 +132,8 @@ def _assert_safe_http_url(url: str) -> None:
 
 class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
     """Re-validates every redirect target before following it (SSRF guard)."""
+
+    max_redirections = _MAX_REDIRECTS
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
         _assert_safe_http_url(newurl)
@@ -250,6 +252,13 @@ class AgentCard:
         """
         if not isinstance(data, dict):
             raise ValueError("Agent card must be a JSON object.")
+
+        for key in ("skills", "defaultInputModes", "defaultOutputModes"):
+            if data.get(key) is not None and not isinstance(data[key], list):
+                raise ValueError(f"Agent card '{key}' must be a list.")
+        for key in ("privacy", "source"):
+            if data.get(key) is not None and not isinstance(data[key], dict):
+                raise ValueError(f"Agent card '{key}' must be an object.")
 
         caps_raw = data.get("capabilities") or []
         capabilities: list[str] = []
@@ -385,18 +394,24 @@ def fetch_agent_card(url: str, *, timeout: float = 10.0) -> AgentCard:
     url = url.strip().rstrip("/")
     _assert_safe_http_url(url)  # raises UnsafeURLError — let it propagate as-is
     candidates = [url] if url.endswith(".json") else [f"{url}{p}" for p in WELL_KNOWN_PATHS]
-    last_error: Exception | None = None
+    reason = "no response"
     for candidate in candidates:
         try:
             req = urllib.request.Request(candidate, headers={"Accept": "application/json"})
             with _SAFE_OPENER.open(req, timeout=timeout) as resp:  # noqa: S310
-                raw = resp.read().decode("utf-8", errors="replace")
-            return parse_agent_card(raw)
+                raw = resp.read(_MAX_CARD_BYTES + 1)
+            if len(raw) > _MAX_CARD_BYTES:
+                reason = f"response exceeds the {_MAX_CARD_BYTES}-byte limit"
+                continue
+            return parse_agent_card(raw.decode("utf-8"))
         except UnsafeURLError:
             raise  # a redirect landed on a disallowed address — do not retry/mask it
-        except (urllib.error.URLError, ValueError, OSError) as exc:
-            last_error = exc
-    raise ValueError(f"Could not fetch an agent card from {url}: {last_error}")
+        except (OSError, http.client.HTTPException):
+            reason = "network or HTTP error"
+        except (ValueError, RecursionError):
+            reason = "invalid UTF-8 JSON card"
+    # Paths, query strings and upstream error messages may contain credentials.
+    raise ValueError(f"Could not fetch an agent card: {reason}.")
 
 
 def platform_card(version: str = "") -> AgentCard:

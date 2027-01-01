@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+from io import BytesIO
+
 import pytest
 
 from agentleak.core.agentcard import AgentCard, UnsafeURLError, fetch_agent_card, parse_agent_card
@@ -148,40 +150,26 @@ def test_fetch_agent_card_allows_public_ip_literal_past_ssrf_guard(monkeypatch):
     assert not isinstance(exc_info.value, UnsafeURLError)
 
 
-def test_fetch_agent_card_dns_failure_is_plain_value_error():
+def test_fetch_agent_card_dns_failure_is_plain_value_error(card_dns):
     """An unresolvable host is a network problem, not an SSRF finding."""
     with pytest.raises(ValueError) as exc_info:
         fetch_agent_card("https://this-host-does-not-exist.invalid/agent-card.json")
     assert not isinstance(exc_info.value, UnsafeURLError)
 
 
-def test_fetch_agent_card_mocked_https_success(monkeypatch):
-    import json as _json
-
+def test_fetch_agent_card_mocked_https_success(monkeypatch, card_dns):
     import agentleak.core.agentcard as agentcard_mod
 
-    class _Resp:
-        def __init__(self, payload: dict) -> None:
-            self._b = _json.dumps(payload).encode()
+    def fake_open(req, timeout=None):
+        assert req.full_url == "https://example.com/agent-card.json"
+        return BytesIO(b'{"name":"remote-agent","capabilities":["chat"]}')
 
-        def read(self) -> bytes:
-            return self._b
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-    monkeypatch.setattr(
-        agentcard_mod._SAFE_OPENER, "open",
-        lambda req, timeout=None: _Resp({"name": "remote-agent", "capabilities": ["chat"]}),
-    )
+    monkeypatch.setattr(agentcard_mod._SAFE_OPENER, "open", fake_open)
     card = fetch_agent_card("https://example.com/agent-card.json")
     assert card.name == "remote-agent"
 
 
-def test_fetch_agent_card_redirect_to_internal_address_is_blocked(monkeypatch):
+def test_fetch_agent_card_redirect_to_internal_address_is_blocked(monkeypatch, card_dns):
     """A redirect landing on an internal address must be rejected, not followed."""
     import agentleak.core.agentcard as agentcard_mod
 
@@ -194,3 +182,44 @@ def test_fetch_agent_card_redirect_to_internal_address_is_blocked(monkeypatch):
     monkeypatch.setattr(agentcard_mod._SAFE_OPENER, "open", fake_open)
     with pytest.raises(UnsafeURLError, match="disallowed"):
         fetch_agent_card("https://example.com/agent-card.json")
+
+
+@pytest.mark.parametrize("field", ["skills", "defaultInputModes", "defaultOutputModes", "privacy", "source"])
+def test_card_rejects_invalid_field_shapes(field):
+    with pytest.raises(ValueError, match=field):
+        parse_agent_card({**NASIKO_CARD, field: 42})
+
+
+@pytest.mark.parametrize("suffix", [b"", b" "])
+def test_card_fetch_enforces_byte_limit(monkeypatch, card_dns, suffix):
+    from agentleak.core import agentcard
+
+    data = b'{"name":"agent","capabilities":["chat"]}'
+    monkeypatch.setattr(agentcard, "_MAX_CARD_BYTES", len(data))
+    url = "https://example.com/agent-card.json"
+    response = BytesIO(data + suffix)
+    monkeypatch.setattr(agentcard._SAFE_OPENER, "open", lambda req, timeout: response)
+    if suffix:
+        with pytest.raises(ValueError, match="byte limit"):
+            fetch_agent_card(url)
+    else:
+        assert fetch_agent_card(url).name == "agent"
+    assert response.closed
+
+
+def test_card_fetch_retries_after_incomplete_answer(monkeypatch, card_dns):
+    from http.client import IncompleteRead
+
+    from agentleak.core import agentcard
+
+    paths = []
+
+    def fake_open(req, timeout):
+        paths.append(req.selector)
+        if len(paths) == 1:
+            raise IncompleteRead(b"partial")
+        return BytesIO(b'{"name":"fallback"}')
+
+    monkeypatch.setattr(agentcard._SAFE_OPENER, "open", fake_open)
+    assert fetch_agent_card("https://example.com").name == "fallback"
+    assert paths == list(agentcard.WELL_KNOWN_PATHS[:2])
