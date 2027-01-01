@@ -551,7 +551,7 @@ def test_selftest_document_includes_score_and_package_versions():
 
     doc = build_document(mode="engine")
     validate(doc)
-    assert SCHEMA_VERSION == "1.1"
-    assert doc["schema_version"] == "1.1"
+    assert SCHEMA_VERSION == "1.2"
+    assert doc["schema_version"] == "1.2"
     assert doc["score_version"] == SCORE_VERSION
     assert doc["agentleak_version"] == __version__

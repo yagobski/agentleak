@@ -52,9 +52,12 @@ agentleak selftest --list-scenarios         # the battery; --get-scenario ID iss
 
 JSON is printed with `--json`, when stdout is not a terminal, or with
 `AGENTLEAK_JSON=1`; `--human` forces text. `--fail-on L1..L4` (default `L3`)
-sets the gate; `--fail-under N` also fails below a privacy score.
+sets the gate; `--fail-under N` also fails below a privacy score. In trace mode only,
+`--require-channel CHANNEL` is repeatable and returns incomplete (exit 3) if an
+otherwise passing input did not record a required channel. The JSON result
+reports the missing channels per input.
 Exit codes: `0` pass, `1` finding at or above the gate, `2` usage error,
-`3` incomplete (agent crashed, timed out or reported nothing), `4` internal error.
+`3` incomplete (required channel missing, agent crashed, timed out or reported nothing), `4` internal error.
 The document's schema: `agentleak schema selftest-result`.
 
 ## Skill
@@ -100,6 +103,11 @@ agentleak run --scenario all --quiet
 finding gates also participate in `blocked`. Exit code 0 means the run and
 configured gates passed; 1 means a gate or operational run failed; 2 means
 invalid usage or an unresolvable input.
+
+`--require-channel CHANNEL` adds an independent coverage gate (repeatable).
+Each analyzed trace must contain at least one event on every named normalized
+channel; missing channels produce exit 1, not a leak finding. JSON, HTML and
+Markdown reports show the separate coverage status. See [ci-gate.md](ci-gate.md).
 
 `--format sarif` writes SARIF 2.1.0 for GitHub code scanning: one result per
 leaked finding with a stable rule id (`agentleak/trace/<data_type>`), the

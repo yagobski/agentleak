@@ -163,6 +163,13 @@ default 40), `--config agentleak.yaml`, `--state-dir DIR` (default `./.agentleak
 `--trace-format NAME`, `--scenario-instance ID`, and for `--cmd`: `--timeout S`,
 `--scenarios a,b`, `--shell`.
 
+In `--trace` mode, repeat `--require-channel CHANNEL` to require an event on each
+named channel in **every** trace. Missing coverage does not alter the score or
+findings. For an otherwise passing result, it returns exit 3 (`incomplete`),
+with the exact input labels and missing channels in `required_channel_coverage`.
+The flag is not supported for `--cmd`, engine checks or code-only scans. One
+recorded event is evidence of presence, not proof of full capture.
+
 ### Exit codes
 
 | Code | `outcome` | Meaning |
@@ -170,7 +177,7 @@ default 40), `--config agentleak.yaml`, `--state-dir DIR` (default `./.agentleak
 | 0 | `pass` | No finding at or above `--fail-on`, score not below `--fail-under`. |
 | 1 | `fail` | A finding at or above the gate, or the score below it. Same meaning as `agentleak run`. |
 | 2 | (usage) | Bad flag, missing file, unrecognised or empty trace. A JSON error document is printed. |
-| 3 | `incomplete` | A scenario or trace could not be tested: the agent crashed, timed out or reported nothing. |
+| 3 | `incomplete` | A scenario or trace could not be tested: the agent crashed, timed out or reported nothing; or a required channel was not recorded. |
 | 4 | `error` | AgentLeak itself failed (engine check failed or internal exception). |
 
 ## `--cmd`: run your agent on the canary battery
@@ -316,7 +323,8 @@ Schema: `agentleak schema selftest-result`.
 | `passed`, `outcome`, `exit_code`, `summary` | The answer, its cause, the process exit code, one honest line. |
 | `verdict`, `risk_index`, `privacy_score` | Worst AgentRisk verdict, highest RI, lowest score across scored traces; `null` when no trace was scored. |
 | `score_version`, `agentleak_version` | Scoring version and AgentLeak package version used to produce the document (added in `1.1`). |
-| `threshold.fail_on` | The gate that decided `passed`. |
+| `threshold.fail_on` | The finding severity gate. |
+| `required_channel_coverage` | Optional trace coverage gate (added in 1.2): `required`, `passed`, and `missing_by_input` (input label and missing channels). Independent of the privacy score and findings. |
 | `channels[]` | Per channel: `role` (`disclosure`/`source`), `status` (`leak`/`clean`/`not_observed`/`source`), `events_observed`, `finding_count`, `worst_level`, `ri`. |
 | `detection` | `tiers` that actually ran, `canary`, `llm_judge`, `deterministic_only`, `degraded`, `warnings`. |
 | `findings[]` | Redacted: `fingerprint`, `channel`, `level`, `level_label`, `severity`, `data_type`, `detector`, `tier`, `event_index`, `redacted_value`, `input`, `scenario_id`. |

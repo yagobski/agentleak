@@ -20,6 +20,7 @@ from ._console import echo, secho
 from .adapters.cli import pack_app
 from .core.canary import CanarySet
 from .core.config import DEFAULT_CONFIG_YAML, Config
+from .core.coverage import missing_channels, required_channels
 from .core.report import AnalysisResult
 from .core.runner import AgentLeakRunner
 from .core.trace import Trace
@@ -1056,6 +1057,10 @@ def run(
     output: str | None = typer.Option(None, "--output", "-o", help="Report output directory."),
     fmt: str = typer.Option("json,html,markdown", "--format", "-f", help="Comma-separated formats: json, html, markdown, sarif."),
     fail_under: int | None = typer.Option(None, "--fail-under", min=0, help="Exit non-zero if a score is below this (101 always fails)."),
+    require_channel: list[str] = typer.Option(
+        None, "--require-channel",
+        help="Require at least one event on this normalized channel in every trace. Repeatable.",
+    ),
     quiet: bool = typer.Option(False, "--quiet", "-q", help="Less console output."),
 ) -> None:
     """Analyze a trace (or scenario) and write privacy reports."""
@@ -1069,6 +1074,7 @@ def run(
 
     try:
         formats = normalize_formats([f for f in fmt.split(",") if f.strip()])
+        required = required_channels(require_channel or [])
     except ValueError as exc:
         secho(f"✗ {exc}", fg=typer.colors.RED)
         raise typer.Exit(code=2) from exc
@@ -1096,6 +1102,7 @@ def run(
     runner = AgentLeakRunner(cfg)
 
     worst_blocked = False
+    coverage_failed = False
     for label, t, canaries in traces:
         if not t.events:
             # An empty trace scores a perfect Pass. Say so, so a CI gate fed
@@ -1107,8 +1114,22 @@ def run(
         result = runner.analyze(t, canary_set=canaries)
         if fail_under is not None:
             result.fail_below = fail_under
+        report: AnalysisResult | dict[str, Any] = result
+        if required:
+            missing = missing_channels(required, (event.channel_value for event in t.events))
+            report = result.to_dict()
+            report["required_channel_coverage"] = {
+                "required": list(required), "missing": missing, "passed": not missing,
+            }
+            if missing:
+                coverage_failed = True
+                secho(
+                    f"✗ {label}: required channel(s) not observed: {', '.join(missing)}. "
+                    "Record those events and rerun; absence is not a leakage finding.",
+                    fg=typer.colors.RED, err=True,
+                )
         try:
-            written = write_reports(result, out_dir, formats, basename=result.run_id, trace_path=trace)
+            written = write_reports(report, out_dir, formats, basename=result.run_id, trace_path=trace)
         except OSError as exc:
             secho(f"✗ could not write reports to {out_dir}: {exc}", fg=typer.colors.RED)
             raise typer.Exit(code=1) from exc
@@ -1126,7 +1147,7 @@ def run(
                 secho(f"  · {w}", fg=typer.colors.BRIGHT_YELLOW)
         worst_blocked = worst_blocked or result.blocked
 
-    raise typer.Exit(code=1 if worst_blocked else 0)
+    raise typer.Exit(code=1 if worst_blocked or coverage_failed else 0)
 
 
 # ----------------------------------------------------------------------

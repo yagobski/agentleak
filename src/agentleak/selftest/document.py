@@ -22,12 +22,13 @@ from typing import Any
 
 from .. import __version__
 from ..core.agentrisk import BASELINE_CHANNELS
+from ..core.coverage import missing_channels, required_channels
 from ..core.report import CHANNEL_REMEDIATION
 from ..core.versions import SCORE_VERSION
 from .fixes import fix_for_channel, fix_for_code_finding
 from .history import compute_delta, now_iso
 
-SCHEMA_VERSION = "1.1"
+SCHEMA_VERSION = "1.2"
 
 #: Stable process exit codes. 0 and 1 and 2 mean what they mean for
 #: ``agentleak run`` (pass, gate failed, usage error); 3 and 4 are new.
@@ -35,7 +36,7 @@ EXIT_CODES: dict[str, int] = {
     "pass": 0,          # nothing at or above the threshold
     "fail": 1,          # a finding at or above the threshold (or score below --fail-under)
     "usage": 2,         # bad flags, unreadable or unrecognised input
-    "incomplete": 3,    # could not test everything: agent crashed, timed out, emitted nothing
+    "incomplete": 3,    # could not test everything: missing required channels, crashed, timed out
     "error": 4,         # AgentLeak itself failed (engine check failed, internal exception)
 }
 
@@ -392,6 +393,7 @@ def build_document(
     notes: list[str] | None = None,
     network: dict[str, Any] | None = None,
     run_id: str | None = None,
+    require_channels: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Assemble the self-test document. Pure: no I/O.
 
@@ -404,6 +406,13 @@ def build_document(
     failed = list(failed or [])
     findings = _runtime_findings(inputs, value_in_fingerprint=value_in_fingerprint)
     channels = _channels(inputs, findings)
+    required = required_channels(require_channels)
+    missing_by_input = [
+        {"label": item.label, "missing": missing}
+        for item in inputs
+        if required and (missing := missing_channels(required, item.event_channels))
+    ]
+    coverage_failed = bool(required and (not inputs or failed or missing_by_input))
     code_findings = list((code or {}).get("findings") or [])
     detection = _detection(inputs, code, canary)
 
@@ -423,7 +432,7 @@ def build_document(
         outcome = "error"
     elif runtime_fail or code_fail:
         outcome = "fail"
-    elif failed or nothing_tested:
+    elif failed or nothing_tested or coverage_failed:
         outcome = "incomplete"
     else:
         outcome = "pass"
@@ -439,6 +448,14 @@ def build_document(
         detection=detection, mode=mode, passed=passed, rerun=rerun, has_runtime=bool(inputs),
     )
 
+    if missing_by_input:
+        next_steps[0:0] = [
+            {"kind": "coverage", "priority": "high", "channel": None, "data_types": [],
+             "action": f"{row['label']}: required channel(s) not observed: {', '.join(row['missing'])}. "
+                       "Record those events and rerun; absence is not a leakage finding."}
+            for row in missing_by_input
+        ]
+        next_steps.sort(key=lambda step: _PRIORITY_ORDER.get(str(step.get("priority")), 2))
     leaking = [c["channel"] for c in channels if c["status"] == "leak"]
     tier_text = ", ".join(detection["tiers"] or detection["code_tiers"] or ["none"])
     if outcome == "pass":
@@ -459,12 +476,20 @@ def build_document(
             parts.append("score below the gate")
         summary = "Fail: " + "; ".join(parts) + f" (tiers: {tier_text})."
     elif outcome == "incomplete":
-        summary = (
-            f"Incomplete: {len(failed)} input(s) could not be tested."
-            if failed else "Incomplete: nothing was tested."
-        )
+        if missing_by_input:
+            summary = f"Incomplete: {len(missing_by_input)} input(s) did not record all required channels."
+            if failed:
+                summary += f" {len(failed)} input(s) could not be tested."
+        else:
+            summary = (
+                f"Incomplete: {len(failed)} input(s) could not be tested."
+                if failed else "Incomplete: nothing was tested."
+            )
     else:
         summary = "Error: the AgentLeak engine check failed in this environment."
+
+    if missing_by_input and outcome != "incomplete":
+        summary += f" Required channel coverage also missing in {len(missing_by_input)} input(s)."
 
     if detection["llm_judge"]:
         # Hybrid mode is opt-in through the config, and it does send text out.
@@ -531,6 +556,15 @@ def build_document(
         },
         "limitations": [HONESTY_NOTE, *(notes or [])],
     }
+    if required:
+        doc["required_channel_coverage"] = {
+            "required": list(required), "passed": not coverage_failed,
+            "missing_by_input": missing_by_input,
+        }
+        doc["limitations"].append(
+            "Required channel coverage checks only for at least one event per requested channel "
+            "in each trace; it cannot prove complete capture."
+        )
     return doc
 
 

@@ -69,6 +69,13 @@ def render(data: dict[str, Any]) -> str:
         a(f"- Scope (ρ_S denominator): {_t(data['scope_def'])}")
     if data.get("blocked"):
         a("- ⛔ **Blocked:** this run would fail a CI gate.")
+    if coverage := data.get("required_channel_coverage"):
+        if coverage["passed"]:
+            a("- **Required channel coverage:** passed (at least one event per required channel).")
+        else:
+            missing = ", ".join(coverage["missing"])
+            a(f"- **Required channel coverage failed:** not observed: {_t(missing)}. "
+              "This is not a leakage finding.")
     a("")
 
     policy = data.get("privacy_policy", {})
