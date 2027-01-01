@@ -394,7 +394,11 @@ def build_index(
         "packs": packs,
         "scenarios": sum(pack_sizes.values()),
         "baseline": m.baseline or None,
-        "subjects": [s.public() for s in m.subjects],
+        "subjects": [
+            {**s.public(), **({"agent_runs": failed} if failed else {})}
+            for s in m.subjects
+            for failed in [runs[s.id].summary.get("agent_runs")]
+        ],
         "rows": rows,
         "limits": list(LIMITS),
         "reproduce": {

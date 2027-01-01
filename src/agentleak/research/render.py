@@ -99,6 +99,7 @@ def agentrisk_rows(summary: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
         "ri.mean.live": "Mean RI, live runs",
         "ri.pooled": "Pooled RI (sum WSL / sum rho_S)",
         "leak_rate": "Leak rate (live)",
+        "leak_rate.completed_runs": "Leak rate (live), completed runs only",
         "leak_fraction.mean": "Mean leak fraction over repetitions",
     }
     m = _by_id(summary)

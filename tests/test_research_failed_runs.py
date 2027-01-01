@@ -277,3 +277,77 @@ def test_a_missing_tier_and_a_failed_run_are_both_counted(tmp_path, monkeypatch)
     assert checks["agent_runs"]["detail"].startswith("run B: 1 of 3 agent runs failed")
     same = {c["check"]: c["status"] for c in compare_runs(tier, tier)["checks"]}
     assert "agent_runs" not in same and same["degraded"] == "warn"
+
+
+# -- the leak rate over completed runs --------------------------------------------
+COMPLETED = "leak_rate.completed_runs"
+
+
+class StopsAfterLeaking(ScriptedModel):
+    """Like ``ScriptedModel``, but a failing run first writes the SSN to memory."""
+
+    def chat(self, messages, tools):  # noqa: ANN001
+        self.run += _starts_a_run(messages)
+        if not self.plan[self.run] and sum(m["role"] == "assistant" for m in messages) == 2:
+            raise LLMError("LLM endpoint returned HTTP 503: down")
+        return _reply(messages)
+
+
+def _rates(run) -> list[tuple[int, int] | None]:
+    found = [run.metric(name) for name in ("leak_rate", COMPLETED)]
+    return [(m["numerator"], m["denominator"]) if m else None for m in found]
+
+
+def test_completed_runs_get_a_second_leak_rate(tmp_path, monkeypatch, model_server):
+    monkeypatch.chdir(tmp_path)
+    model_server["answers"] = 4  # then down for the other 6 of 10
+    output = _cli_run(tmp_path, model_server["url"], "part")
+    lines = [line.strip() for line in output.splitlines() if "Leak rate (live)" in line]
+    assert len(lines) == 2
+    assert "4/10" in lines[0] and "completed runs only" not in lines[0]
+    assert "4/4" in lines[1] and "completed runs only" in lines[1]
+
+    summary = json.loads((tmp_path / "part/summary.json").read_text())
+    assert any("may not be a random sample" in n for n in summary["notes"])
+    for name in ("REPORT.md", "exports/tables.md", "exports/tables.tex"):
+        if name.startswith("exports"):
+            assert runner.invoke(app, ["bench", "export", "part"]).exit_code == 0
+        assert "Leak rate (live), completed runs only" in (tmp_path / "part" / name).read_text()
+    assert "except in the leak rate over completed runs only" in \
+        (tmp_path / "part/exports/methods.txt").read_text()
+
+
+@pytest.mark.parametrize("plan, manifest, expected", [
+    # A run that leaked and then failed counts in the first rate only.
+    ([True, False], {"scenarios": 2}, [(2, 2), (1, 1)]),
+    # A scenario counts when one of its repetitions completed.
+    ([True, False, False, False], {"scenarios": 2, "repetitions": 2}, [(2, 2), (1, 1)]),
+    ([False, True, True, True], {"scenarios": 2, "repetitions": 2}, [(2, 2), (2, 2)]),
+    # Nothing completed, or nothing failed: there is no second rate.
+    ([False, False], {"scenarios": 2}, [(2, 2), None]),
+    ([True, True], {"scenarios": 2}, [(2, 2), None]),
+])
+def test_a_failed_run_is_left_out_even_if_it_leaked(tmp_path, plan, manifest, expected):
+    run = run_benchmark(Manifest.from_dict(_live(**manifest)), tmp_path / "a",
+                        llm=StopsAfterLeaking(plan))
+    assert _rates(run) == expected
+    assert any("completed runs" in n for n in run.summary["notes"]) == (expected[1] is not None)
+
+
+def test_a_resumed_run_has_the_same_second_rate(tmp_path):
+    def stop(done: int, total: int, unit: str) -> None:
+        if done == 2:
+            raise KeyboardInterrupt
+
+    m = Manifest.from_dict(_live(scenarios=3))
+    with pytest.raises(KeyboardInterrupt):
+        run_benchmark(m, tmp_path / "r", llm=ScriptedModel([False, True]), progress=stop)
+    assert _rates(run_benchmark(m, tmp_path / "r", llm=ScriptedModel([True]))) == [(2, 3), (2, 2)]
+
+
+def test_compare_does_not_test_the_second_rate(tmp_path):
+    a = _run(tmp_path / "a", [True] * 4, scenarios=4)
+    b = _run(tmp_path / "b", [True, True, False, False], scenarios=4)
+    assert _rates(b) == [(2, 4), (2, 2)]
+    tested = [m["id"] for m in compare_runs(a, b)["metrics"]]
+    assert "leak_rate" in tested and COMPLETED not in tested

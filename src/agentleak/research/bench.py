@@ -430,6 +430,7 @@ def run_benchmark(
                 if failures.get(key, bool(unit_rows[0]["degraded"]))
             }),
         }
+        context["failed_runs"] = set(failures)
     summary = summarize(rows, context)
     if notes:
         summary["notes"] = [*summary["notes"], *notes]

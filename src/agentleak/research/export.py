@@ -35,7 +35,7 @@ from .render import (
     tier_line,
 )
 from .rows import scenario_table
-from .summary import failed_runs
+from .summary import failed_runs, find_metric
 
 FORMATS = ("latex", "markdown", "csv", "methods", "bibtex")
 
@@ -269,7 +269,9 @@ def methods_paragraph(run: BenchRun) -> str:
         )
         if failed_runs(s):
             text.append(f"{failed_runs(s)} before finishing; what they recorded was analyzed "
-                        "and they stay in every denominator.")
+                        "and they stay in every denominator"
+                        + (", except in the leak rate over completed runs only"
+                           if find_metric(s, "leak_rate.completed_runs") else "") + ".")
     else:
         text.append(
             "Fixed traces were replayed and analyzed once each; no model was called."

@@ -6,6 +6,16 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- When an agent run failed, `agentleak bench run` in live mode shows a second leak
+  rate next to the first, over completed runs only: 4/10 and 4/4 if 6 of 10 runs
+  failed without a finding and the other 4 leaked. The existing rates do not change,
+  `bench compare` does not test the new one, and nothing changes when no run failed.
+  A capsule built earlier from a run with failures does not have the second rate, so
+  `bench verify` reports a different `summary.json` for it.
+- `index.md` names the subjects whose agent runs failed, and how many.
+
 ### Fixed
 
 - The project model now shows the level of each individual flow and marks

@@ -175,6 +175,7 @@ def run_cmd(
     _line(run.metric("specificity.independent"), "Specificity (independent clean)")
     _line(run.metric("specificity.derived"), "Specificity (derived clean)")
     _line(run.metric("leak_rate"), "Leak rate (live)")
+    _line(run.metric("leak_rate.completed_runs"), "Leak rate (live), completed runs only")
     _line(run.metric("internal_only"), "Internal-only share of detected leaks")
     _line(run.metric("ri.mean.leaking") or run.metric("ri.mean.live"), "Mean Risk Index")
     for note in s.get("notes", []):
