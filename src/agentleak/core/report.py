@@ -216,6 +216,7 @@ class AnalysisResult:
     benchmark: dict[str, Any] | None = None
     detection_engine: str = "agentleak"
     engine_min_score: float = 0.0
+    detection_evidence: dict[str, Any] | None = None
 
     # -- convenience accessors (used by the SDK and reporters) -----------
     @property
@@ -362,6 +363,7 @@ class AnalysisResult:
                 # recognise was not looked for, and a reader must be told.
                 **({"detectors_off": list(self.detectors_off)} if self.detectors_off else {}),
             },
+            **({"detection_evidence": self.detection_evidence} if self.detection_evidence is not None else {}),
             "warnings": list(self.warnings),
             "privacy_policy": self.policy_evaluation.to_dict(),
             **({"utility": self.utility()} if self.task_success is not None else {}),

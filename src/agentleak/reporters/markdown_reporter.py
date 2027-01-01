@@ -71,6 +71,45 @@ def render(data: dict[str, Any]) -> str:
         a("- ⛔ **Blocked:** this run would fail a CI gate.")
     a("")
 
+    a("## Detection evidence")
+    a("")
+    evidence = data.get("detection_evidence")
+    if not evidence:
+        a("Effective detector evidence not recorded (older report); a clean result does not prove absence.")
+    else:
+        a(f"- Requested mode: `{_c(evidence['requested_mode'])}`")
+        a(f"- Effective tiers: `{_c(', '.join(evidence['effective_tiers']) or 'not run')}`")
+        a(f"- Semantic texts failed: {evidence['semantic_failed_events']}; partial: {evidence['semantic_partial_events']}")
+        a(f"- Presidio texts failed: {evidence.get('presidio_failed_events', 0)}")
+        a("- Scanned events: " + (_t(", ".join(f"{c}: {n}" for c, n in evidence["scanned_events_by_channel"].items())) or "none"))
+        a(f"- {_t(evidence['limitations'])}")
+        for warning in data.get("warnings", []):
+            a(f"- Warning: {_t(warning)}")
+        if observed := evidence["observed_type_mechanisms"]:
+            a("")
+            a("Mechanisms observed in retained detections (including source events):")
+            a("")
+            a("| Data type | Detector | Mechanism | Count |")
+            a("| --- | --- | --- | ---: |")
+            for row in observed:
+                a(f"| {_t(row['data_type'])} | {_t(row['detector'])} | {_t(row['mechanism'])} | {row['count']} |")
+        controls = evidence["synthetic_controls"]
+        a("")
+        a(f"### Synthetic controls — {_t(controls['status'])}")
+        if controls.get("reason"):
+            a(f"- {_t(controls['reason'])}")
+        a(f"- {_t(controls['limitation'])}")
+        if controls["rows"]:
+            a("")
+            a("| Channel | Fixture | Expected any of | Observed types | Outcome | Mechanisms |")
+            a("| --- | --- | --- | --- | --- | --- |")
+            for row in controls["rows"]:
+                expected = ", ".join(row["expected_any_of"]) or "none"
+                observed = ", ".join(row["observed_types"]) or "none"
+                mechanisms = ", ".join(f"{m['data_type']}: {m['detector']} / {m['mechanism']}" for m in row["observed_mechanisms"]) or "none"
+                a(f"| {_t(row['channel'])} | {_t(row['fixture'])} | {_t(expected)} | {_t(observed)} | {_t(row['outcome'])} | {_t(mechanisms)} |")
+    a("")
+
     policy = data.get("privacy_policy", {})
     if policy.get("enabled"):
         status = "✅ passed" if policy.get("passed") else "⛔ failed"
@@ -119,7 +158,7 @@ def render(data: dict[str, Any]) -> str:
             level = cr.get("level_label", _LEVEL_LABEL.get(cr.get("level", "none"), cr.get("level")))
             a(f"| {_t(cr['channel'])} | {level} | {cr['finding_count']} | {cr.get('ri', 0):.3f} |")
     else:
-        a("_No leaks detected in any channel._")
+        a("_No leaks detected by the enabled detectors in scanned events._")
     a("")
 
     a("## Findings")

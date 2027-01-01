@@ -18,6 +18,42 @@ needed clever analysis. They needed somebody to count.
 This page is the count, and it prints the misses next to the hits. The same
 count in Spanish is in [Detection quality in Spanish](detection-quality-es.md).
 
+## Read a run's detection evidence
+
+Runtime JSON, HTML and Markdown reports distinguish the requested detector
+mode from the **effective tiers** on non-empty enabled events. A disabled
+or unavailable tier, or a trace with no scanned events, cannot be assumed
+to have covered the data. The report lists retained detection mechanisms
+by data type (including source events; disclosure-only counts are separately
+available in JSON). These are observed detections, not a catalogue of all
+recognisable data or a proof that unlisted types are absent.
+
+For a small, local diagnostic in the same configured event pipeline, enable
+synthetic controls in `agentleak.yaml`:
+
+```yaml
+detection:
+  synthetic_controls: true
+```
+
+```bash
+agentleak run --config agentleak.yaml --trace run.json --format json,html,markdown
+```
+
+For every scanned channel the report shows nine independent synthetic cases:
+a labelled positive, an independently worded prose positive and a benign
+negative each for email, healthcare and credentials. Expected and actually
+observed data types, detection mechanisms, misses and flagged negatives appear
+in a separate table. These controls test event detection, not capture of that
+channel by the agent, cross-event matching, canary handling or agent compliance.
+Their data never enters the audited trace, findings, vault, risk score, policy
+or release gate; they contain no actual personal data. They are a fixed
+diagnostic, not measured general recall or a certificate of absence. No extra
+semantic model calls, Presidio or alternate PII-engine inference, or budgeted request work
+are performed: those configurations report controls as not tested. Without
+opt-in, the report says the same explicitly. Older reports with no detection
+evidence do not gain it retrospectively when re-rendered.
+
 ## What is measured
 
 Every bundled pack scenario carries a `private_vault` of typed records. The

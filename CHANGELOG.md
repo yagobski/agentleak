@@ -6,6 +6,14 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Runtime reports now distinguish requested detection mode from effective tiers,
+  count scanned events and show mechanisms observed by data type. Opt in to
+  `detection.synthetic_controls` for isolated labelled, prose and benign
+  event probes in the local detector pipeline. Missed and untested cases
+  are explicit, without changing findings, scoring or gate decisions.
+
 ### Fixed
 
 - MCP tool pins now include annotations and the output schema in their

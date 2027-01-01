@@ -143,13 +143,13 @@ def build_brief(report: dict[str, Any]) -> dict[str, Any]:
     elif handled_values:
         status = "clean"
         headline = (
-            f"This agent handled {_plural(handled_values, 'sensitive value')} and none left it "
-            "on any channel in this trace."
+            f"This agent handled {_plural(handled_values, 'detected sensitive value')} and none left it "
+            "according to the enabled detectors on scanned channels."
         )
     else:
         status = "nothing_to_check"
         headline = (
-            "No sensitive data was found anywhere in this trace, so there was nothing to leak. "
+            "No sensitive data was detected in the scanned events; this does not establish that there was nothing to leak. "
             "Test a run in which the agent handles real-looking data."
         )
 
@@ -203,7 +203,25 @@ def build_brief(report: dict[str, Any]) -> dict[str, Any]:
             f"{'family' if len(off) == 1 else 'families'}. Data only "
             f"{'it recognises' if len(off) == 1 else 'they recognise'} ({only}) was not looked for."
         )
-    tiers = (report.get("detection") or {}).get("tiers") or []
+    evidence = report.get("detection_evidence")
+    tiers = (evidence or {}).get("effective_tiers") if evidence is not None else (
+        (report.get("detection") or {}).get("tiers") or []
+    )
+    if evidence is not None:
+        limits.append("Effective detection tiers: " + (_join(tiers) if tiers else "none ran") + ".")
+        if failed := evidence.get("presidio_failed_events"):
+            limits.append(f"Presidio produced no verdict on {failed} text(s).")
+        controls = evidence["synthetic_controls"]
+        if controls["status"] == "tested":
+            rows = controls["rows"]
+            missed = sum(row["outcome"] == "missed" for row in rows)
+            unexpected = sum(row["outcome"] == "unexpected_detection" for row in rows)
+            limits.append(
+                f"Synthetic event controls: {missed} missed positive(s), "
+                f"{unexpected} flagged negative(s); independent of the score."
+            )
+        else:
+            limits.append("Synthetic event controls not tested: " + str(controls["reason"]))
     if status != "leak" and tiers == ["regex"]:
         limits.append(
             "Only the deterministic tier ran. It finds identifiers, credentials and labelled "
