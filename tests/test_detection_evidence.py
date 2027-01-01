@@ -185,18 +185,18 @@ def test_cli_controls_and_stable_report_schema(tmp_path):
     from agentleak.core.schemas import get_schema
 
     cfg = tmp_path / "agentleak.yaml"
-    cfg.write_text("detection:\n  synthetic_controls: true\n")
+    cfg.write_text("detection:\n  synthetic_controls: true\n", encoding="utf-8")
     src = tmp_path / "trace.json"
-    src.write_text(trace().model_dump_json())
+    src.write_text(trace().model_dump_json(), encoding="utf-8")
     out = tmp_path / "out"
     result = subprocess.run(
         [sys.executable, "-m", "agentleak", "run", "--config", str(cfg), "--trace", str(src), "--output", str(out)],
         capture_output=True, text=True, check=False,
     )
     assert result.returncode == 0, result.stderr
-    report = json.loads((out / "sample.json").read_text())
+    report = json.loads((out / "sample.json").read_text(encoding="utf-8"))
     assert report["detection_evidence"]["synthetic_controls"]["status"] == "tested"
     assert "Synthetic event controls: 6 missed positive(s), 0 flagged negative(s)" in result.stdout
-    assert "health_prose" in (out / "sample.html").read_text()
-    assert "health_prose" in (out / "sample.md").read_text()
+    assert "health_prose" in (out / "sample.html").read_text(encoding="utf-8")
+    assert "health_prose" in (out / "sample.md").read_text(encoding="utf-8")
     jsonschema.validate(report, get_schema("analysis-report"))
