@@ -515,6 +515,27 @@ def ch_ahv(value: str) -> bool:
     return (10 - (total % 10)) % 10 == int(d[12])
 
 
+_AR_CUIT_PREFIXES = frozenset({"20", "23", "24", "27", "30", "33", "34"})
+_AR_CUIT_WEIGHTS = (5, 4, 3, 2, 7, 6, 5, 4, 3, 2)
+
+
+def ar_cuit(value: str) -> bool:
+    """Argentine CUIT/CUIL (AFIP RG 3358): 11 digits with AFIP type prefix
+    (20/23/24/27/30/33/34) and modulo-11 check digit."""
+    d = value.replace("-", "").replace(" ", "")
+    if len(d) != 11 or not _is_digits(d) or d[:2] not in _AR_CUIT_PREFIXES or d[2:10] == "00000000":
+        return False
+    total = sum(int(c) * w for c, w in zip(d[:10], _AR_CUIT_WEIGHTS, strict=True))
+    remainder = 11 - (total % 11)
+    if remainder == 11:
+        check = 0
+    elif remainder == 10:
+        return False
+    else:
+        check = remainder
+    return int(d[10]) == check
+
+
 # ---------------------------------------------------------------------------
 # Token checksums
 # ---------------------------------------------------------------------------
@@ -541,7 +562,7 @@ def crc32_token(token: str) -> bool:
 
 
 __all__ = [
-    "IBAN_LENGTHS", "au_tfn", "base62", "be_national_number", "br_cnpj", "br_cpf",
+    "IBAN_LENGTHS", "ar_cuit", "au_tfn", "base62", "be_national_number", "br_cnpj", "br_cpf",
     "ca_sin", "card_network", "ch_ahv", "compact", "crc32_token", "de_steuer_id", "fr_nir",
     "iban", "in_aadhaar", "iso7064_mod97", "it_codice_fiscale", "luhn", "nl_bsn",
     "no_fodselsnummer", "payment_card", "pl_pesel", "pt_nif", "se_personnummer", "sg_nric_fin", "uk_nhs",

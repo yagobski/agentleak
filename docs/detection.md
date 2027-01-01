@@ -75,6 +75,8 @@ naming keyword a few characters before the value.
 | `pt_nif_labelled` | Portugal, NIF | mod 11, weights 9..2 | yes |
 | `br_cpf`, `br_cpf_labelled` | Brazil, CPF | two mod-11 digits | formatted: no; bare: yes |
 | `br_cnpj` | Brazil, CNPJ, numeric or alphanumeric (reported as `business_identifier`, level 1) | two mod-11 digits | no |
+| `ar_cuit`, `ar_cuit_labelled` | Argentina, CUIT/CUIL (prefixes `20`/`23`/`24`/`27`) | mod 11, weights 5,4,3,2,7,6,5,4,3,2; valid type prefix | hyphenated: no; bare/spaced: yes |
+| `ar_cuit_company`, `ar_cuit_company_labelled` | Argentina, company CUIT (prefixes `30`/`33`/`34`; reported as `business_identifier`, level 1) | mod 11, weights 5,4,3,2,7,6,5,4,3,2; valid type prefix | hyphenated: no; bare/spaced: yes |
 | `in_aadhaar` | India, Aadhaar | Verhoeff | yes |
 | `au_tfn` | Australia, tax file number | weighted mod 11 | yes |
 | `za_id` | South Africa, identity number | Luhn, date of birth, citizenship digit 0 to 2 | yes |
