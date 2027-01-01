@@ -8,8 +8,11 @@ All notable changes to AgentLeak OSS are documented here. The format follows
 
 ### Added
 
-- `ar_cuit` and `ar_cuit_labelled`: detect Argentine CUIT/CUIL numbers with
-  AFIP type-prefix and modulo-11 check-digit validation.
+- `ar_cuit`, `ar_cuit_labelled`, `ar_cuit_company`, and
+  `ar_cuit_company_labelled`: detect Argentine CUIT/CUIL numbers with
+  AFIP type-prefix and modulo-11 check-digit validation (`20`/`23`/`24`/`27`
+  for people as `national_id`; `30`/`33`/`34` for companies as
+  `business_identifier`, level 1).
 
 ### Fixed
 

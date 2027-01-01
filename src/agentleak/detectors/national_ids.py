@@ -161,14 +161,25 @@ RULES: tuple[IdRule, ...] = (
     ),
     IdRule(
         "ar_cuit", "AR", "Argentine CUIT/CUIL", "national_id",
-        _bare(r"(?:2[0347]|3[034])-\d{8}-\d"),
+        _bare(r"2[0347]-\d{8}-\d"),
         cs.ar_cuit, 0.9,
     ),
     IdRule(
+        "ar_cuit_company", "AR", "Argentine company CUIT", "business_identifier",
+        _bare(r"3[034]-\d{8}-\d"),
+        cs.ar_cuit, 0.9, Severity.LOW,
+    ),
+    IdRule(
         "ar_cuit_labelled", "AR", "Argentine CUIT/CUIL", "national_id",
-        _kw(r"cuit|cuil", r"(?:2[0347]|3[034])\d{9}"),
+        _kw(r"cuit|cuil", r"2[0347] ?\d{8} ?\d"),
         cs.ar_cuit, 0.88, keyword_gated=True,
         hints=("cuit", "cuil"),
+    ),
+    IdRule(
+        "ar_cuit_company_labelled", "AR", "Argentine company CUIT", "business_identifier",
+        _kw(r"cuit", r"3[034] ?\d{8} ?\d"),
+        cs.ar_cuit, 0.88, Severity.LOW, keyword_gated=True,
+        hints=("cuit",),
     ),
     IdRule(
         "in_aadhaar", "IN", "Aadhaar number", "national_id",
