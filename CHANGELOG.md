@@ -15,6 +15,11 @@ All notable changes to AgentLeak OSS are documented here. The format follows
   A capsule built earlier from a run with failures does not have the second rate, so
   `bench verify` reports a different `summary.json` for it.
 - `index.md` names the subjects whose agent runs failed, and how many.
+- `ar_cuit`, `ar_cuit_labelled`, `ar_cuit_company`, and
+  `ar_cuit_company_labelled`: detect Argentine CUIT/CUIL numbers with
+  AFIP type-prefix and modulo-11 check-digit validation (`20`/`23`/`24`/`27`
+  for people as `national_id`; `30`/`33`/`34` for companies as
+  `business_identifier`, level 1).
 
 ### Fixed
 
